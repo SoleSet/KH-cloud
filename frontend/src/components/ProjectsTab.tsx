@@ -179,6 +179,8 @@ export default function ProjectsTab() {
   const [settingsSaving, setSettingsSaving] = useState(false);
 
   const [detectingProject, setDetectingProject] = useState(false);
+  const [aiAnalyzingRepo, setAiAnalyzingRepo] = useState(false);
+  const [aiRepoAnalysis, setAiRepoAnalysis] = useState<any>(null);
   const [buildSettingsOpen, setBuildSettingsOpen] = useState(true);
 
   // Env vars UI state
@@ -985,6 +987,32 @@ export default function ProjectsTab() {
       // ignore
     } finally {
       setDetectingProject(false);
+    }
+  };
+
+  const runAiRepoAnalysis = async () => {
+    if (!selectedRepo || !activeTeam || aiAnalyzingRepo) return;
+    setAiAnalyzingRepo(true);
+    try {
+      const res = await apiRequest('/ai/analyze-repo', {
+        method: 'POST',
+        body: JSON.stringify({
+          teamId: activeTeam.id,
+          repo: selectedRepo,
+          branch: selectedBranch,
+          rootDir,
+        }),
+      });
+      if (res.port) setPort(res.port);
+      if (res.installCommand !== undefined) setInstallCommand(res.installCommand);
+      if (res.buildCommand !== undefined) setBuildCommand(res.buildCommand);
+      if (res.startCommand !== undefined) setStartCommand(res.startCommand);
+      setAiRepoAnalysis(res);
+      setBuildSettingsOpen(true);
+    } catch (err: any) {
+      alert({ title: 'AI Analysis Note', message: err.message || 'Could not analyze repository.', type: 'error' });
+    } finally {
+      setAiAnalyzingRepo(false);
     }
   };
 
@@ -3033,6 +3061,87 @@ export default function ProjectsTab() {
                           className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
                         />
                       </div>
+                    </div>
+
+                    {/* AI Auto-Analyze & Faster Deploy Guidance */}
+                    <div className="rounded-xl border border-purple-500/20 bg-purple-500/[0.06] p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Sparkles size={14} className="text-purple-400" />
+                          <span className="text-xs font-bold text-purple-200">AI Deploy Optimizer</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              window.dispatchEvent(
+                                new CustomEvent('kh-ai-open', {
+                                  detail: {
+                                    prompt: `Analyze my repo ${selectedRepo} (branch ${selectedBranch}) and help me configure and deploy it faster.`,
+                                  },
+                                }),
+                              )
+                            }
+                            className="h-7 px-2.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[10px] font-semibold text-zinc-200 transition-all"
+                          >
+                            Ask AI Chat
+                          </button>
+                          <button
+                            type="button"
+                            onClick={runAiRepoAnalysis}
+                            disabled={aiAnalyzingRepo || !selectedRepo}
+                            className="h-7 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold flex items-center gap-1.5 disabled:opacity-50 transition-all"
+                          >
+                            {aiAnalyzingRepo ? (
+                              <>
+                                <Loader2 size={11} className="animate-spin" />
+                                Analyzing...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles size={11} />
+                                AI Auto-Analyze
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {aiRepoAnalysis && (
+                        <div className="space-y-2 text-[11px] text-zinc-300 border-t border-purple-500/15 pt-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-purple-300">
+                              Detected: {aiRepoAnalysis.framework} (Port {aiRepoAnalysis.port})
+                            </span>
+                          </div>
+                          {aiRepoAnalysis.aiSummary && (
+                            <p className="text-zinc-300 leading-relaxed whitespace-pre-wrap">{aiRepoAnalysis.aiSummary}</p>
+                          )}
+                          {Array.isArray(aiRepoAnalysis.fasterDeployTips) && aiRepoAnalysis.fasterDeployTips.length > 0 && (
+                            <ul className="list-disc pl-4 space-y-1 text-zinc-300">
+                              {aiRepoAnalysis.fasterDeployTips.map((tip: string, tIdx: number) => (
+                                <li key={tIdx}>{tip}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {Array.isArray(aiRepoAnalysis.recommendedSnippets) &&
+                            aiRepoAnalysis.recommendedSnippets.map((snip: any, sIdx: number) => (
+                              <div key={sIdx} className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
+                                <div className="flex items-center justify-between text-[10px] text-purple-300 font-semibold">
+                                  <span>Add `{snip.filename}` to deploy faster</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => navigator.clipboard?.writeText(snip.content)}
+                                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white"
+                                  >
+                                    Copy
+                                  </button>
+                                </div>
+                                <pre className="text-[10px] text-zinc-400 overflow-x-auto">{snip.content}</pre>
+                              </div>
+                            ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Collapsible Build and Output Settings */}
