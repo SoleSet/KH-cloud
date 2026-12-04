@@ -162,6 +162,13 @@ describe('Auth, Login & RBAC Suite', () => {
       prisma.project.findUnique.mockResolvedValue(null);
       await expect(rbac.verifyProjectAccess('user-1', 'missing-proj')).rejects.toThrow(NotFoundException);
     });
+
+    it('blocks unapproved users from deploying or creating team resources', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-pending', role: 'USER', isApproved: false });
+      await expect(rbac.verifyTeamRole('user-pending', 'team-1', 'DEVELOPER')).rejects.toThrow(
+        'Your account is pending admin approval. Please contact an admin to approve your access.',
+      );
+    });
   });
 
   describe('AppController (Email Register & Login)', () => {
@@ -226,25 +233,68 @@ describe('Auth, Login & RBAC Suite', () => {
       ).rejects.toThrow('Password must be at least 6 characters long.');
     });
 
-    it('normalizes email, prevents duplicates, and issues session cookies on valid registration', async () => {
+    it('creates new non-admin user with isApproved=false, withholds cookies, and asks to contact admin', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({
         id: 'u-1',
         name: 'Khawar',
         email: 'khawar@soleset.io',
         role: 'USER',
+        isApproved: false,
       });
       prisma.account.create.mockResolvedValue({});
 
-      const result = await controller.register(
-        { name: 'Khawar', email: '  Khawar@SoleSet.io ', password: 'strongPassword1!' },
-        res,
-      );
+      await expect(
+        controller.register(
+          { name: 'Khawar', email: '  Khawar@SoleSet.io ', password: 'strongPassword1!' },
+          res,
+        ),
+      ).rejects.toThrow('Account created. Please contact an admin to approve your access.');
 
       expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'khawar@soleset.io' } });
-      expect(result.user.email).toBe('khawar@soleset.io');
+      expect(prisma.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ email: 'khawar@soleset.io', isApproved: false }),
+      });
+      expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('blocks unapproved user from logging in until an admin approves them', async () => {
+      const hashed = await argon2.hash('correct-password');
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u-1',
+        name: 'Khawar',
+        email: 'khawar@soleset.io',
+        role: 'USER',
+        isApproved: false,
+        accounts: [{ password: hashed }],
+      });
+
+      await expect(
+        controller.login({ email: 'khawar@soleset.io', password: 'correct-password' }, res),
+      ).rejects.toThrow('Your account is pending approval. Please contact an admin to approve your access.');
+      expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('allows admin to approve a user and then allows login', async () => {
+      prisma.user.update = jest.fn().mockResolvedValue({ id: 'u-1', isApproved: true });
+      jest.spyOn(controller as any, 'verifyAdmin').mockResolvedValue('admin-1');
+
+      const approveRes = await controller.adminApproveUser('u-1', true, { headers: {}, cookies: {} } as any);
+      expect(approveRes).toEqual({ success: true, isApproved: true });
+
+      const hashed = await argon2.hash('correct-password');
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u-1',
+        name: 'Khawar',
+        email: 'khawar@soleset.io',
+        role: 'USER',
+        isApproved: true,
+        accounts: [{ password: hashed }],
+      });
+
+      const loginRes = await controller.login({ email: 'khawar@soleset.io', password: 'correct-password' }, res);
+      expect(loginRes.user.isApproved).toBe(true);
       expect(res.cookie).toHaveBeenCalledWith('kh_session', expect.any(String), expect.any(Object));
-      expect(res.cookie).toHaveBeenCalledWith('kh_refresh', expect.any(String), expect.any(Object));
     });
 
     it('rejects fake login when user does not exist or password is wrong', async () => {

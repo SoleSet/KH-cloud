@@ -115,7 +115,14 @@ export class AppController {
     }
 
     const isAdmin = process.env.PLATFORM_ADMIN_EMAIL && email.toLowerCase() === process.env.PLATFORM_ADMIN_EMAIL.toLowerCase();
-    const user = await this.prisma.user.create({ data: { name, email, role: isAdmin ? 'ADMIN' : 'USER' } });
+    const user = await this.prisma.user.create({
+      data: {
+        name,
+        email,
+        role: isAdmin ? 'ADMIN' : 'USER',
+        isApproved: Boolean(isAdmin),
+      },
+    });
 
     await this.prisma.account.create({
       data: {
@@ -128,7 +135,13 @@ export class AppController {
 
     const team = await this.teams.createTeam(`${name}'s Team`, user.id);
 
-    // Issue session immediately on registration
+    if (user.isApproved === false && user.role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Account created. Please contact an admin to approve your access.',
+      );
+    }
+
+    // Issue session immediately for auto-approved admin registration
     const [accessToken, refreshToken] = await Promise.all([
       this.tokens.signAccessToken(user.id),
       this.tokens.signRefreshToken(user.id),
@@ -161,6 +174,12 @@ export class AppController {
     const isValid = await argon2.verify(user.accounts[0].password, password).catch(() => false);
     if (!isValid) {
       throw new BadRequestException('Invalid email or password.');
+    }
+
+    if (user.isApproved === false && user.role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Your account is pending approval. Please contact an admin to approve your access.',
+      );
     }
 
     const teams = await this.teams.getTeams(user.id);
@@ -1195,6 +1214,7 @@ export class AppController {
             name: githubUser.name || githubUsername,
             email,
             role: isAdmin ? 'ADMIN' : 'USER',
+            isApproved: Boolean(isAdmin),
             githubAccessToken: githubOAuthToken,
             githubUsername,
           },
@@ -1211,6 +1231,12 @@ export class AppController {
           },
         });
       }
+    }
+
+    if (user.isApproved === false && user.role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Your account is pending approval. Please contact an admin to approve your access.',
+      );
     }
 
     const teams = await this.teams.getTeams(user.id);
@@ -1302,6 +1328,7 @@ export class AppController {
             name: googleUser.name || googleUser.given_name || email.split('@')[0],
             email,
             role: isAdmin ? 'ADMIN' : 'USER',
+            isApproved: Boolean(isAdmin),
             image: googleUser.picture || null,
           },
         });
@@ -1316,6 +1343,12 @@ export class AppController {
           },
         });
       }
+    }
+
+    if (user.isApproved === false && user.role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Your account is pending approval. Please contact an admin to approve your access.',
+      );
     }
 
     const teams = await this.teams.getTeams(user.id);
@@ -2261,6 +2294,7 @@ export class AppController {
         name: u.name,
         email: u.email,
         role: u.role,
+        isApproved: u.isApproved ?? true,
         createdAt: u.createdAt,
         projectsCount,
         databasesCount,
@@ -2287,6 +2321,21 @@ export class AppController {
       data: { role },
     });
     return { success: true, role: updated.role };
+  }
+
+  @Post('admin/users/:id/approve')
+  async adminApproveUser(
+    @Param('id') userId: string,
+    @Body('isApproved') isApproved: boolean = true,
+    @Req() req: express.Request,
+    @Query('adminUserId') adminUserId?: string,
+  ) {
+    await this.verifyAdmin(req, adminUserId);
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { isApproved: Boolean(isApproved) },
+    });
+    return { success: true, isApproved: updated.isApproved };
   }
 
   @Delete('admin/users/:id')
