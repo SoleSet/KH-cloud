@@ -10,6 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { GithubAppService } from '../github-app/github-app.service';
 import { NetworkingModule } from '../networking/networking.module';
+import { MailService } from '../mail/mail.service';
 
 @Module({
   imports: [PrismaModule, NetworkingModule],
@@ -21,6 +22,7 @@ import { NetworkingModule } from '../networking/networking.module';
     DatabasesService,
     EdgeFunctionsService,
     StorageService,
+    MailService,
     PlanLimitsService,
     GithubAppService,
   ],
