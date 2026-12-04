@@ -60,6 +60,22 @@ export class StorageService {
   private mockStoragePath = path.join(process.cwd(), 'local-storage');
   private readonly bucketLocks = new Map<string, Promise<void>>();
 
+  /**
+   * Resolves a local fallback file path and guarantees it cannot escape `bucketDir`.
+   */
+  private resolveSafeLocalFilePath(bucketDir: string, key: string): string {
+    if (!key || key.includes('\0') || key === '.' || key === '..' || key.split(/[\\/]/).includes('..')) {
+      throw new BadRequestException('Invalid object key: path traversal is not allowed.');
+    }
+    const safeName = key.replace(/[\\/]+/g, '_');
+    const resolvedDir = path.resolve(bucketDir);
+    const resolvedFile = path.resolve(resolvedDir, safeName);
+    if (!resolvedFile.startsWith(resolvedDir + path.sep)) {
+      throw new BadRequestException('Invalid object key: path escapes bucket directory.');
+    }
+    return resolvedFile;
+  }
+
   constructor(private prisma: PrismaService) {
     this.initS3();
   }
@@ -648,7 +664,7 @@ export class StorageService {
       if (!fs.existsSync(bucketDir)) {
         fs.mkdirSync(bucketDir, { recursive: true });
       }
-      const filePath = path.join(bucketDir, key.replace(/\//g, '_'));
+      const filePath = this.resolveSafeLocalFilePath(bucketDir, key);
       fs.writeFileSync(filePath, fileBuffer);
     } else {
       try {
@@ -667,7 +683,7 @@ export class StorageService {
         if (!fs.existsSync(bucketDir)) {
           fs.mkdirSync(bucketDir, { recursive: true });
         }
-        const filePath = path.join(bucketDir, key.replace(/\//g, '_'));
+        const filePath = this.resolveSafeLocalFilePath(bucketDir, key);
         fs.writeFileSync(filePath, fileBuffer);
       }
     }
@@ -769,8 +785,8 @@ export class StorageService {
     }
 
     // 2. Check local storage
-    const file1 = path.join(this.mockStoragePath, `${bucket.teamId}_${bucket.name}`, key.replace(/\//g, '_'));
-    const file2 = path.join(this.mockStoragePath, bucket.name, key.replace(/\//g, '_'));
+    const file1 = this.resolveSafeLocalFilePath(path.join(this.mockStoragePath, `${bucket.teamId}_${bucket.name}`), key);
+    const file2 = this.resolveSafeLocalFilePath(path.join(this.mockStoragePath, bucket.name), key);
     if (fs.existsSync(file1)) return fs.readFileSync(file1);
     if (fs.existsSync(file2)) return fs.readFileSync(file2);
 
