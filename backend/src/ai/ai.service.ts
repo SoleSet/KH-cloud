@@ -12,6 +12,8 @@ import { DatabasesService } from '../databases/databases.service';
 import { EdgeFunctionsService } from '../edge-functions/edge-functions.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { GithubAppService } from '../github-app/github-app.service';
+import { StorageService } from '../storage/storage.service';
+import { MailService } from '../mail/mail.service';
 
 export interface AiChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool';
@@ -146,6 +148,87 @@ const AI_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'create_s3_bucket',
+      description:
+        'Create an S3-compatible MinIO object storage bucket in the current team workspace and return its endpoint and setup info.',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Lowercase bucket name (3-63 chars, letters, numbers, dots, or hyphens).' },
+          isPublic: { type: 'boolean', description: 'Whether objects in the bucket are publicly readable (defaults to false).' },
+        },
+        required: ['name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'invoke_edge_function',
+      description: 'Invoke/test an existing Edge Function in the current team workspace.',
+      parameters: {
+        type: 'object',
+        properties: {
+          edgeFunctionId: { type: 'string', description: 'ID of the Edge Function.' },
+          method: { type: 'string', description: 'HTTP method (GET, POST, etc.).' },
+          path: { type: 'string', description: 'Request path (e.g. /).' },
+          body: { type: 'object', description: 'Optional JSON request body.' },
+        },
+        required: ['edgeFunctionId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'add_project_env_vars',
+      description: 'Add or update environment variables on a project in the current team workspace.',
+      parameters: {
+        type: 'object',
+        properties: {
+          projectId: { type: 'string', description: 'ID of the project.' },
+          envVars: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                key: { type: 'string' },
+                value: { type: 'string' },
+                isSecret: { type: 'boolean' },
+              },
+              required: ['key', 'value'],
+            },
+          },
+        },
+        required: ['projectId', 'envVars'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_mail_domain',
+      description: 'Register a transactional email domain in the current team workspace and return its SPF/DKIM/DMARC/MX DNS records.',
+      parameters: {
+        type: 'object',
+        properties: {
+          domain: { type: 'string', description: 'Domain name (e.g. example.com).' },
+        },
+        required: ['domain'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_mail_domains',
+      description: 'List all transactional email domains and verification status in the current team workspace.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
 ];
 
 @Injectable()
@@ -160,6 +243,8 @@ export class AiService {
     private readonly edgeFunctions: EdgeFunctionsService,
     private readonly planLimits: PlanLimitsService,
     private readonly githubApp: GithubAppService,
+    private readonly storage: StorageService,
+    private readonly mail: MailService,
   ) {}
 
   async chat(
@@ -198,7 +283,7 @@ export class AiService {
       `Current workspace: team="${auth.team.name}" (teamId="${teamId}"), userRole="${auth.role}".`,
       contextLine,
       'SECURITY RULE: You only have access to this user team workspace via the provided tools. Never claim access to other users or teams, and never ask for or reveal raw secret keys.',
-      'CAPABILITIES: Help the user inspect project structure/logs, suggest Dockerfile/build/start/env fixes, deploy websites, provision PostgreSQL/MySQL/Redis databases, create Edge Functions, and explain step-by-step how to connect apps to databases, S3 storage, and Edge Functions. Format replies cleanly with GitHub-flavored Markdown.',
+      'CAPABILITIES: Help the user inspect project structure/logs, suggest Dockerfile/build/start/env fixes, deploy websites, configure project env vars, create S3/MinIO storage buckets, provision PostgreSQL/MySQL/Redis databases, create & invoke Edge Functions, configure transactional Mail domains, and explain step-by-step how to connect everything. Format replies cleanly with GitHub-flavored Markdown.',
       'Keep answers concise, practical, and action-oriented.',
     ]
       .filter(Boolean)
@@ -505,6 +590,80 @@ export class AiService {
             success: true,
           });
           return analysis;
+        }
+
+        case 'create_s3_bucket': {
+          await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+          await this.planLimits.enforceStorageAccess(teamId);
+          const bucketName = String(args.name || '').trim().toLowerCase();
+          const bucket = await this.storage.createBucket(bucketName, Boolean(args.isPublic), teamId);
+          const baseDomain = process.env.BASE_DOMAIN || 'khawarahemad.com';
+          const endpoint =
+            process.env.NODE_ENV === 'production'
+              ? `https://s3.${baseDomain}`
+              : process.env.STORAGE_PUBLIC_ENDPOINT || 'http://localhost:9000';
+          actionsExecuted.push({ tool: toolName, summary: `Created S3 bucket ${bucket.name}`, success: true });
+          return {
+            bucket: {
+              id: bucket.id,
+              name: bucket.name,
+              isPublic: bucket.isPublic,
+              endpoint,
+              note: 'Generate or view your Access Key & Secret Key in Dashboard -> Storage -> Access Keys.',
+            },
+          };
+        }
+
+        case 'invoke_edge_function': {
+          await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+          const res = await this.edgeFunctions.invokeFunction(String(args.edgeFunctionId || ''), teamId, {
+            method: args.method ? String(args.method) : 'GET',
+            path: args.path ? String(args.path) : '/',
+            body: args.body,
+          });
+          actionsExecuted.push({ tool: toolName, summary: `Invoked Edge Function`, success: res.success });
+          return res;
+        }
+
+        case 'add_project_env_vars': {
+          await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+          const projectId = String(args.projectId || '');
+          const project = await this.prisma.project.findFirst({ where: { id: projectId, teamId } });
+          if (!project) return { error: 'Project not found in your workspace.' };
+          const items = Array.isArray(args.envVars) ? args.envVars : [];
+          for (const item of items) {
+            if (!item?.key) continue;
+            const key = String(item.key).trim();
+            const value = String(item.value ?? '');
+            const existing = await this.prisma.envVar.findFirst({ where: { projectId, key } });
+            if (existing) {
+              await this.prisma.envVar.update({ where: { id: existing.id }, data: { value } });
+            } else {
+              await this.prisma.envVar.create({
+                data: { projectId, key, value, isSecret: item.isSecret !== undefined ? Boolean(item.isSecret) : true },
+              });
+            }
+          }
+          actionsExecuted.push({
+            tool: toolName,
+            summary: `Updated ${items.length} env var(s) on ${project.name}`,
+            success: true,
+          });
+          return { success: true, projectId, updatedKeys: items.map((i: any) => i.key) };
+        }
+
+        case 'create_mail_domain': {
+          await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+          const domain = await this.mail.addDomain(teamId, String(args.domain || ''));
+          actionsExecuted.push({ tool: toolName, summary: `Added mail domain ${domain.domain}`, success: true });
+          return { domain };
+        }
+
+        case 'list_mail_domains': {
+          await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
+          const domains = await this.mail.getDomains(teamId);
+          actionsExecuted.push({ tool: toolName, summary: `Listed ${domains.length} mail domain(s)`, success: true });
+          return { domains };
         }
 
         default:
