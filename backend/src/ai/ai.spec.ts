@@ -14,6 +14,7 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
   let databases: any;
   let edgeFunctions: any;
   let planLimits: any;
+  let githubApp: any;
 
   beforeEach(() => {
     process.env.NVIDIA_NIM_API_KEY = 'nvapi-test-key';
@@ -24,6 +25,7 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
       databaseInstance: { findMany: jest.fn().mockResolvedValue([]) },
       edgeFunction: { findMany: jest.fn().mockResolvedValue([]) },
       bucket: { findMany: jest.fn().mockResolvedValue([]) },
+      githubInstallation: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     rbac = {
       verifyTeamRole: jest.fn().mockResolvedValue({
@@ -55,8 +57,12 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
       enforceDatabaseLimit: jest.fn().mockResolvedValue(undefined),
       enforceEdgeFunctionLimit: jest.fn().mockResolvedValue(undefined),
     };
+    githubApp = {
+      fetchRepoContents: jest.fn().mockResolvedValue([]),
+      fetchFileContent: jest.fn().mockResolvedValue(null),
+    };
 
-    service = new AiService(prisma, rbac, projects, databases, edgeFunctions, planLimits);
+    service = new AiService(prisma, rbac, projects, databases, edgeFunctions, planLimits, githubApp);
   });
 
   afterEach(() => {
@@ -169,5 +175,37 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
       [{ role: 'user', content: 'hi' }],
       { activeTab: 'projects' },
     );
+  });
+
+  it('analyzes user GitHub repo, detects Next.js + Prisma, and recommends .dockerignore', async () => {
+    prisma.githubInstallation.findFirst.mockResolvedValue({ installationId: 'inst-1' });
+    githubApp.fetchRepoContents.mockResolvedValue([
+      { name: 'package.json', download_url: 'https://example.com/package.json' },
+      { name: 'package-lock.json' },
+    ]);
+    githubApp.fetchFileContent.mockResolvedValue(
+      JSON.stringify({
+        scripts: { build: 'next build', start: 'next start' },
+        dependencies: { next: '15.5.29', '@prisma/client': '7.10.1' },
+      }),
+    );
+    mockedAxios.post.mockResolvedValueOnce({
+      data: { choices: [{ message: { content: 'Next.js app with Prisma.' } }] },
+    });
+
+    const analysis = await service.analyzeRepoForDeploy('user-1', 'team-1', {
+      repo: 'SoleSet/KH-cloud',
+      branch: 'main',
+    });
+
+    expect(prisma.githubInstallation.findFirst).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(analysis.framework).toBe('Next.js');
+    expect(analysis.installCommand).toBe('npm ci');
+    expect(analysis.buildCommand).toContain('npx prisma generate');
+    expect(analysis.hasDockerignore).toBe(false);
+    expect(analysis.recommendedSnippets[0]?.filename).toBe('.dockerignore');
   });
 });

@@ -18,4 +18,16 @@ export class AiController {
   ) {
     return this.aiService.chat(req.user.id, body.teamId, body.messages, body.context);
   }
+
+  @Post('analyze-repo')
+  async analyzeRepo(
+    @Req() req: Request & { user: { id: string } },
+    @Body() body: { teamId: string; repo: string; branch?: string; rootDir?: string },
+  ) {
+    return this.aiService.analyzeRepoForDeploy(req.user.id, body.teamId, {
+      repo: body.repo,
+      branch: body.branch,
+      rootDir: body.rootDir,
+    });
+  }
 }
