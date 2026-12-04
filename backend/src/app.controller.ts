@@ -1066,8 +1066,8 @@ export class AppController {
       } catch {}
     }
 
-    const clientId = process.env.GITHUB_CLIENT_ID || '';
-    const clientSecret = process.env.GITHUB_CLIENT_SECRET || '';
+    const clientId = process.env.GITHUB_CLIENT_ID || process.env.GITHUB_APP_CLIENT_ID || '';
+    const clientSecret = process.env.GITHUB_CLIENT_SECRET || process.env.GITHUB_APP_CLIENT_SECRET || '';
     if (!clientId || !clientSecret) {
       throw new BadRequestException('GitHub OAuth credentials not configured on the backend.');
     }
