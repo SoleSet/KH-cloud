@@ -15,6 +15,8 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
   let edgeFunctions: any;
   let planLimits: any;
   let githubApp: any;
+  let storage: any;
+  let mail: any;
 
   beforeEach(() => {
     process.env.NVIDIA_NIM_API_KEY = 'nvapi-test-key';
@@ -22,6 +24,7 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
 
     prisma = {
       project: { findMany: jest.fn(), findFirst: jest.fn() },
+      envVar: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
       databaseInstance: { findMany: jest.fn().mockResolvedValue([]) },
       edgeFunction: { findMany: jest.fn().mockResolvedValue([]) },
       bucket: { findMany: jest.fn().mockResolvedValue([]) },
@@ -56,13 +59,21 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
       enforceProjectLimit: jest.fn().mockResolvedValue(undefined),
       enforceDatabaseLimit: jest.fn().mockResolvedValue(undefined),
       enforceEdgeFunctionLimit: jest.fn().mockResolvedValue(undefined),
+      enforceStorageAccess: jest.fn().mockResolvedValue(undefined),
     };
     githubApp = {
       fetchRepoContents: jest.fn().mockResolvedValue([]),
       fetchFileContent: jest.fn().mockResolvedValue(null),
     };
+    storage = {
+      createBucket: jest.fn().mockResolvedValue({ id: 'b-1', name: 'myapp-uploads', isPublic: false }),
+    };
+    mail = {
+      addDomain: jest.fn().mockResolvedValue({ id: 'md-1', domain: 'example.com' }),
+      getDomains: jest.fn().mockResolvedValue([{ id: 'md-1', domain: 'example.com' }]),
+    };
 
-    service = new AiService(prisma, rbac, projects, databases, edgeFunctions, planLimits, githubApp);
+    service = new AiService(prisma, rbac, projects, databases, edgeFunctions, planLimits, githubApp, storage, mail);
   });
 
   afterEach(() => {
@@ -207,5 +218,39 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
     expect(analysis.buildCommand).toContain('npx prisma generate');
     expect(analysis.hasDockerignore).toBe(false);
     expect(analysis.recommendedSnippets[0]?.filename).toBe('.dockerignore');
+  });
+
+  it('creates S3 bucket, mail domain, and project env vars strictly scoped to teamId', async () => {
+    const actions: any[] = [];
+    const s3Res = await service.executeScopedTool(
+      'user-1',
+      'team-1',
+      'create_s3_bucket',
+      { name: 'myapp-uploads', isPublic: false },
+      actions,
+    );
+    expect(planLimits.enforceStorageAccess).toHaveBeenCalledWith('team-1');
+    expect(storage.createBucket).toHaveBeenCalledWith('myapp-uploads', false, 'team-1');
+    expect(s3Res.bucket.name).toBe('myapp-uploads');
+
+    const mailRes = await service.executeScopedTool(
+      'user-1',
+      'team-1',
+      'create_mail_domain',
+      { domain: 'example.com' },
+      actions,
+    );
+    expect(mail.addDomain).toHaveBeenCalledWith('team-1', 'example.com');
+    expect(mailRes.domain.domain).toBe('example.com');
+
+    prisma.project.findFirst.mockResolvedValue(null);
+    const crossTeamEnv = await service.executeScopedTool(
+      'user-1',
+      'team-1',
+      'add_project_env_vars',
+      { projectId: 'other-team-proj', envVars: [{ key: 'FOO', value: 'bar' }] },
+      actions,
+    );
+    expect(crossTeamEnv.error).toContain('not found in your workspace');
   });
 });
