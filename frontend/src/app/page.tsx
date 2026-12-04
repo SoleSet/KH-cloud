@@ -17,6 +17,7 @@ import SettingsTab from '@/components/SettingsTab';
 import BackupsTab from '@/components/BackupsTab';
 import MailTab from '@/components/MailTab';
 import AiDeployChat from '@/components/AiDeployChat';
+import CustomNotFound from '@/components/CustomNotFound';
 import { apiRequest, getDomainUrl, getBaseDomain, getApiBase, getSafeRedirectUrl } from '@/lib/api';
 import { Shield } from 'lucide-react';
 
@@ -27,6 +28,7 @@ export default function Home() {
   const [view, setView] = useState<ViewMode>('landing');
   const [isAuthSubdomain, setIsAuthSubdomain] = useState(false);
   const [isAdminSubdomain, setIsAdminSubdomain] = useState(false);
+  const [isUnknownSubdomain, setIsUnknownSubdomain] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
   const [isInstallingGithub, setIsInstallingGithub] = useState(false);
   const [githubInstallStatus, setGithubInstallStatus] = useState<'linking' | 'success' | 'error'>('linking');
@@ -40,6 +42,23 @@ export default function Home() {
     const isAdmin = hostname.startsWith('admin.');
     setIsAuthSubdomain(isAuth);
     setIsAdminSubdomain(isAdmin);
+
+    const base = getBaseDomain();
+    const knownHosts = new Set([
+      base,
+      `www.${base}`,
+      `cloud.${base}`,
+      `cdn.${base}`,
+      `admin.${base}`,
+      `auth.${base}`,
+      'localhost',
+      '127.0.0.1',
+    ]);
+    if (!knownHosts.has(hostname)) {
+      setIsUnknownSubdomain(true);
+      setLoadingSession(false);
+      return;
+    }
 
     const params = new URLSearchParams(window.location.search);
     const logoutParam = params.get('logout');
@@ -332,6 +351,10 @@ export default function Home() {
         </div>
       </div>
     );
+  }
+
+  if (isUnknownSubdomain) {
+    return <CustomNotFound />;
   }
 
   if (view === 'landing') {
