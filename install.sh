@@ -16,7 +16,7 @@ DIM='\033[2m'
 NC='\033[0m' # No Color
 
 INSTALL_DIR="${KH_CLOUD_DIR:-/opt/kh-cloud}"
-REPO_URL="https://github.com/khawarahemad/KH-cloude.git"
+REPO_URL="https://github.com/SoleSet/KH-cloud.git"
 
 print_banner() {
   echo -e "${CYAN}"

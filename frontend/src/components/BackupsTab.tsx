@@ -48,7 +48,7 @@ export default function BackupsTab() {
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const restoreCommand = 'curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/restore.sh | bash';
+  const restoreCommand = 'curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash';
 
   const fetchBackups = async () => {
     try {
