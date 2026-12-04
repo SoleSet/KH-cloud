@@ -177,12 +177,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               Features
             </a>
             <a
-              href="#pricing"
-              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
-            >
-              Pricing
-            </a>
-            <a
               href="https://github.com/SoleSet/KH-cloud"
               target="_blank"
               rel="noopener noreferrer"
@@ -226,13 +220,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
             >
               Features
-            </a>
-            <a
-              href="#pricing"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
-            >
-              Pricing
             </a>
             <a
               href="https://github.com/SoleSet/KH-cloud"
@@ -326,7 +313,7 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
 
           <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              { label: 'Active Projects', value: '12', color: '#7c3aed', icon: Layers },
+              { label: 'App Deployments', value: 'GitOps CI/CD', color: '#7c3aed', icon: Layers },
               { label: 'Managed Databases', value: '4 Engines', color: '#3b82f6', icon: Database },
               { label: 'S3 Object Storage', value: 'MinIO S3', color: '#22c55e', icon: HardDrive },
               { label: 'Edge & Mail APIs', value: 'Isolated', color: '#f59e0b', icon: Zap },
@@ -381,85 +368,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               </div>
             );
           })}
-        </div>
-      </section>
-
-      {/* ─── Pricing ────────────────────────────────────────────────────── */}
-      <section id="pricing" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16 pb-20">
-        <div className="mb-10 sm:mb-12">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
-            Pricing
-          </div>
-          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
-            Simple, transparent plans
-          </h2>
-          <p className="text-sm sm:text-[15px] text-[#9ba3af]">
-            Start on Hobby once approved by an admin. Upgrade your workspace anytime.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-          {plans.map((plan) => (
-            <div
-              key={plan.name}
-              className={`relative rounded-[14px] p-6 flex flex-col justify-between ${
-                plan.featured
-                  ? 'bg-[#13111a] border border-[#7c3aed]/40 shadow-[0_8px_32px_rgba(124,58,237,0.15)]'
-                  : 'bg-[#111318] border border-white/[0.07]'
-              }`}
-            >
-              {plan.featured && (
-                <>
-                  <div
-                    className="absolute -top-px left-5 right-5 h-[2px]"
-                    style={{ background: 'linear-gradient(90deg, transparent, #7c3aed, transparent)' }}
-                  />
-                  <div className="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#7c3aed]/20 text-[#a78bfa] border border-[#7c3aed]/30">
-                    Popular
-                  </div>
-                </>
-              )}
-
-              <div>
-                <div className="mb-5">
-                  <div className={`text-[13px] font-medium mb-2 ${plan.featured ? 'text-[#c4b5fd]' : 'text-[#9ba3af]'}`}>
-                    {plan.name}
-                  </div>
-                  <div className="flex items-baseline gap-1 mb-2">
-                    <span className="text-4xl font-bold tracking-tight text-[#f1f3f6]">{plan.price}</span>
-                    <span className="text-[13px] text-[#6b7280]">{plan.period}</span>
-                  </div>
-                  <p className="text-xs text-[#6b7280]">{plan.desc}</p>
-                </div>
-
-                <div className="mb-6 flex flex-col gap-2.5">
-                  {plan.items.map((item) => (
-                    <div key={item} className="flex items-center gap-2.5 text-[13px] text-[#d1d5db]">
-                      <div
-                        className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
-                          plan.featured ? 'bg-[#7c3aed]/20' : 'bg-white/[0.06]'
-                        }`}
-                      >
-                        <Check size={9} className={plan.featured ? 'text-[#a78bfa]' : 'text-[#6b7280]'} />
-                      </div>
-                      {item}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                onClick={onEnterApp}
-                className={`w-full h-10 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  plan.featured
-                    ? 'bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white shadow-[0_2px_8px_rgba(124,58,237,0.3)]'
-                    : 'bg-[#181b22] hover:bg-[#1e222c] border border-white/10 text-[#d1d5db]'
-                }`}
-              >
-                {plan.cta} <ArrowRight size={13} />
-              </button>
-            </div>
-          ))}
         </div>
       </section>
 
