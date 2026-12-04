@@ -3,6 +3,7 @@ export class UserDto {
   name: string;
   email: string;
   role: string;
+  isApproved: boolean;
   avatar: string | null;
   githubUsername: string | null;
   discordNotifyDeploys: boolean;
@@ -16,6 +17,7 @@ export class UserDto {
     dto.name = user.name;
     dto.email = user.email;
     dto.role = user.role ?? 'USER';
+    dto.isApproved = user.isApproved ?? true;
     dto.avatar = user.avatar ?? null;
     dto.githubUsername = user.githubUsername ?? null;
     dto.discordNotifyDeploys = user.discordNotifyDeploys ?? true;

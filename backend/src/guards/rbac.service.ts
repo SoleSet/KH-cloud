@@ -49,6 +49,12 @@ export class RbacService {
       return { user, team, role: 'OWNER' as TeamRole, isPlatformAdmin: true };
     }
 
+    if (user.isApproved === false) {
+      throw new ForbiddenException(
+        'Your account is pending admin approval. Please contact an admin to approve your access.',
+      );
+    }
+
     const member = await this.prisma.teamMember.findUnique({
       where: { teamId_userId: { teamId, userId } },
       include: { team: true },
