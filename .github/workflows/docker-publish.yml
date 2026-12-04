@@ -31,7 +31,7 @@ jobs:
 
       - name: Extract Metadata for Backend
         id: meta-backend
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/kh-cloud-backend
           tags: |
@@ -71,7 +71,7 @@ jobs:
 
       - name: Extract Metadata for Frontend
         id: meta-frontend
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository_owner }}/kh-cloud-frontend
           tags: |
