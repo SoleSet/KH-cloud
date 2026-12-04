@@ -18,6 +18,7 @@ import { BackupModule } from './backup/backup.module';
 import { AuthModule } from './auth/auth.module';
 import { NetworkingModule } from './networking/networking.module';
 import { MailModule } from './mail/mail.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { MailModule } from './mail/mail.module';
     BackupModule, // Automated Disaster Recovery & Remote Backups
     NetworkingModule, // Networking and proxy orchestration
     MailModule,   // High-performance transactional email & embedded SMTP service
+    AiModule,     // Tenant-isolated NVIDIA NIM AI Deploy & Guide Assistant
   ],
   controllers: [AppController, StoragePublicController],
   providers: [
