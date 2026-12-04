@@ -1244,7 +1244,7 @@ func main() {
       <div className="rw-page-header">
         <div>
           <h1 className="rw-page-title">Databases</h1>
-          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>Provision managed PostgreSQL, Redis, or MySQL database instances.</p>
+          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>Provision managed PostgreSQL, Redis, MySQL, or MongoDB database instances.</p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <button onClick={() => fetchDatabases()} style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', cursor: 'pointer', transition: 'all 0.12s' }} className="hover:bg-white/5 hover:text-white">
@@ -1266,7 +1266,7 @@ func main() {
           <div className="rw-empty">
             <div className="rw-empty-icon"><Database size={20} style={{ color: '#6b7280' }} /></div>
             <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6' }}>No databases provisioned</h3>
-            <p style={{ fontSize: '13px', color: '#6b7280', maxWidth: '320px' }}>Launch production-ready PostgreSQL, MySQL, or Redis instances in one click.</p>
+            <p style={{ fontSize: '13px', color: '#6b7280', maxWidth: '320px' }}>Launch production-ready PostgreSQL, MySQL, Redis, or MongoDB instances in one click.</p>
             <button onClick={() => setProvisionOpen(true)} className="rw-btn rw-btn-primary rw-btn-lg" style={{ marginTop: '4px' }}><Plus size={14} /> Provision database</button>
           </div>
         ) : (
@@ -1347,7 +1347,7 @@ func main() {
               </div>
               <div>
                 <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Database Engine</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {(['POSTGRESQL', 'REDIS', 'MYSQL', 'MONGODB'] as const).map((type) => (
                     <button
                       key={type}
@@ -1359,7 +1359,7 @@ func main() {
                         color: dbType === type ? '#c4b5fd' : '#8a929e'
                       }}
                     >
-                      {type === 'POSTGRESQL' ? 'Postgres' : type === 'REDIS' ? 'Redis' : 'MySQL'}
+                      {type === 'POSTGRESQL' ? 'Postgres' : type === 'REDIS' ? 'Redis' : type === 'MONGODB' ? 'MongoDB' : 'MySQL'}
                     </button>
                   ))}
                 </div>
