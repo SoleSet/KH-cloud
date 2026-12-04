@@ -16,6 +16,7 @@ import EdgeFunctionsTab from '@/components/EdgeFunctionsTab';
 import SettingsTab from '@/components/SettingsTab';
 import BackupsTab from '@/components/BackupsTab';
 import MailTab from '@/components/MailTab';
+import AiDeployChat from '@/components/AiDeployChat';
 import { apiRequest, getDomainUrl, getBaseDomain, getApiBase, getSafeRedirectUrl } from '@/lib/api';
 import { Shield } from 'lucide-react';
 
@@ -367,6 +368,7 @@ export default function Home() {
           {renderActiveTab()}
         </main>
       </div>
+      <AiDeployChat />
     </div>
   );
 }
