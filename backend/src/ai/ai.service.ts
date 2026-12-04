@@ -11,6 +11,7 @@ import { ProjectsService } from '../projects/projects.service';
 import { DatabasesService } from '../databases/databases.service';
 import { EdgeFunctionsService } from '../edge-functions/edge-functions.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
+import { GithubAppService } from '../github-app/github-app.service';
 
 export interface AiChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool';
@@ -128,6 +129,23 @@ const AI_TOOLS = [
       parameters: { type: 'object', properties: {}, required: [] },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'analyze_github_repo',
+      description:
+        'Analyze a GitHub repository owned by the current user to detect framework, optimal install/build/start commands, port, and suggest optimizations (like .dockerignore, caching, or standalone output) to deploy faster.',
+      parameters: {
+        type: 'object',
+        properties: {
+          repo: { type: 'string', description: 'GitHub repository full name (owner/repo).' },
+          branch: { type: 'string', description: 'Git branch (defaults to main).' },
+          rootDir: { type: 'string', description: 'Optional subdirectory path.' },
+        },
+        required: ['repo'],
+      },
+    },
+  },
 ];
 
 @Injectable()
@@ -141,6 +159,7 @@ export class AiService {
     private readonly databases: DatabasesService,
     private readonly edgeFunctions: EdgeFunctionsService,
     private readonly planLimits: PlanLimitsService,
+    private readonly githubApp: GithubAppService,
   ) {}
 
   async chat(
@@ -474,6 +493,20 @@ export class AiService {
           return { databases, edgeFunctions, buckets };
         }
 
+        case 'analyze_github_repo': {
+          const analysis = await this.analyzeRepoForDeploy(userId, teamId, {
+            repo: String(args.repo || ''),
+            branch: args.branch ? String(args.branch) : 'main',
+            rootDir: args.rootDir ? String(args.rootDir) : '',
+          });
+          actionsExecuted.push({
+            tool: toolName,
+            summary: `Analyzed ${args.repo} (${analysis.framework})`,
+            success: true,
+          });
+          return analysis;
+        }
+
         default:
           return { error: `Unknown tool: ${toolName}` };
       }
@@ -482,5 +515,175 @@ export class AiService {
       actionsExecuted.push({ tool: toolName, summary: err.message || 'Tool failed', success: false });
       return { error: err.message || 'Action failed.' };
     }
+  }
+
+  /**
+   * Analyzes a GitHub repository owned by the authenticated user and returns
+   * optimal build/deploy settings plus actionable tips to deploy faster.
+   */
+  async analyzeRepoForDeploy(
+    userId: string,
+    teamId: string,
+    params: { repo: string; branch?: string; rootDir?: string },
+  ) {
+    if (!teamId || !params.repo) {
+      throw new BadRequestException('teamId and repo are required.');
+    }
+    await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+
+    const branch = params.branch || 'main';
+    const rootDir = (params.rootDir || '').trim();
+
+    // Only use an installation belonging to this authenticated user
+    const userInstall = await (this.prisma.githubInstallation as any).findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let files: any[] = [];
+    const readFileMap: Record<string, string> = {};
+
+    if (userInstall?.installationId) {
+      files = await this.githubApp.fetchRepoContents(
+        String(userInstall.installationId),
+        params.repo,
+        rootDir,
+        branch,
+      );
+
+      const wanted = ['package.json', 'Dockerfile', '.dockerignore', '.env.example', 'requirements.txt'];
+      await Promise.all(
+        files
+          .filter((f: any) => wanted.includes(f.name) && f.download_url)
+          .map(async (f: any) => {
+            const content = await this.githubApp.fetchFileContent(
+              String(userInstall.installationId),
+              f.download_url,
+            );
+            if (content) readFileMap[f.name] = content.slice(0, 4000);
+          }),
+      );
+    }
+
+    const fileNames = files.map((f: any) => f.name);
+    const hasDockerfile = fileNames.includes('Dockerfile');
+    const hasDockerignore = fileNames.includes('.dockerignore');
+    const hasLockfile = fileNames.includes('package-lock.json');
+    const hasPnpmLock = fileNames.includes('pnpm-lock.yaml');
+    const hasYarnLock = fileNames.includes('yarn.lock');
+
+    let framework = 'Node.js';
+    let port = 3000;
+    let installCommand = hasPnpmLock ? 'pnpm install --frozen-lockfile' : hasYarnLock ? 'yarn install --frozen-lockfile' : hasLockfile ? 'npm ci' : 'npm install';
+    let buildCommand = hasPnpmLock ? 'pnpm build' : hasYarnLock ? 'yarn build' : 'npm run build';
+    let startCommand = hasPnpmLock ? 'pnpm start' : hasYarnLock ? 'yarn start' : 'npm start';
+    const fasterDeployTips: string[] = [];
+    const recommendedSnippets: { filename: string; content: string; reason: string }[] = [];
+
+    if (readFileMap['package.json']) {
+      try {
+        const pkg = JSON.parse(readFileMap['package.json']);
+        const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+        if (deps['next']) framework = 'Next.js';
+        else if (deps['@nestjs/core']) framework = 'NestJS';
+        else if (deps['express']) framework = 'Express';
+        else if (deps['vite']) framework = 'Vite';
+
+        if (!pkg.scripts?.build) buildCommand = '';
+        if (deps['prisma'] || deps['@prisma/client']) {
+          buildCommand = buildCommand ? `npx prisma generate && ${buildCommand}` : 'npx prisma generate';
+          fasterDeployTips.push('Detected Prisma: include `npx prisma generate` in Build Command so the client is ready at runtime.');
+        }
+        if (deps['next']) {
+          fasterDeployTips.push('For Next.js: add `output: "standalone"` in next.config to shrink the production Docker image and speed up deploys.');
+        }
+      } catch {}
+    } else if (fileNames.includes('requirements.txt')) {
+      framework = 'Python';
+      port = 8000;
+      installCommand = 'pip install -r requirements.txt';
+      buildCommand = '';
+      startCommand = 'uvicorn main:app --host 0.0.0.0 --port 8000';
+    }
+
+    if (!hasDockerignore) {
+      fasterDeployTips.push('Add a `.dockerignore` file to skip `node_modules`, `.git`, and `.next` — this cuts build context transfer time significantly.');
+      recommendedSnippets.push({
+        filename: '.dockerignore',
+        reason: 'Speeds up Docker builds by excluding local dependencies and git history.',
+        content: 'node_modules\n.git\n.next\ndist\n.env\n*.log\n',
+      });
+    }
+
+    if (hasLockfile && !hasPnpmLock && !hasYarnLock) {
+      fasterDeployTips.push('Use `npm ci` instead of `npm install` for faster, deterministic installs in CI/Docker.');
+    }
+
+    if (readFileMap['.env.example']) {
+      const envKeys = readFileMap['.env.example']
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('#') && l.includes('='))
+        .map((l) => l.split('=')[0].trim())
+        .slice(0, 10);
+      if (envKeys.length > 0) {
+        fasterDeployTips.push(`Detected \`.env.example\` keys (${envKeys.join(', ')}). Remember to add them in Step 3 (Environment).`);
+      }
+    }
+
+    if (hasDockerfile) {
+      fasterDeployTips.push('Custom `Dockerfile` detected — KH-Cloud will build directly from it.');
+    }
+
+    // Optionally enrich with NVIDIA NIM summary if API key is configured
+    let aiSummary = `Detected ${framework} project on port ${port}.`;
+    const apiKey = process.env.NVIDIA_NIM_API_KEY;
+    if (apiKey && fileNames.length > 0) {
+      try {
+        const baseUrl = (process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
+        const model = process.env.NVIDIA_NIM_MODEL || 'meta/llama-3.1-70b-instruct';
+        const nimRes = await axios.post(
+          `${baseUrl}/chat/completions`,
+          {
+            model,
+            messages: [
+              {
+                role: 'system',
+                content: 'You are a concise DevOps assistant. Given a repo file list and package.json, give a 2-sentence summary and 2-3 short tips to deploy faster on Docker. Reply in plain Markdown.',
+              },
+              {
+                role: 'user',
+                content: `Repo: ${params.repo} (branch: ${branch})\nFiles: ${fileNames.join(', ')}\npackage.json:\n${(readFileMap['package.json'] || 'none').slice(0, 1500)}`,
+              },
+            ],
+            temperature: 0.2,
+            max_tokens: 280,
+          },
+          {
+            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+            timeout: 15000,
+          },
+        );
+        const content = nimRes.data?.choices?.[0]?.message?.content;
+        if (content) aiSummary = content;
+      } catch (err: any) {
+        this.logger.warn(`NVIDIA NIM repo analysis note: ${err?.message}`);
+      }
+    }
+
+    return {
+      repo: params.repo,
+      branch,
+      framework,
+      port,
+      installCommand,
+      buildCommand,
+      startCommand,
+      hasDockerfile,
+      hasDockerignore,
+      fasterDeployTips,
+      recommendedSnippets,
+      aiSummary,
+    };
   }
 }
