@@ -26,6 +26,27 @@ async function hashPassword(password: string): Promise<string> {
   return argon2.hash(password);
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'tempmail.com',
+  'temp-mail.org',
+  'mailinator.com',
+  'guerrillamail.com',
+  '10minutemail.com',
+  'yopmail.com',
+  'throwaway.email',
+  'trashmail.com',
+  'sharklasers.com',
+  'getnada.com',
+  'dispostable.com',
+  'maildrop.cc',
+  'fakeinbox.com',
+  'example.com',
+  'example.org',
+  'example.net',
+  'test.com',
+]);
+
 @Controller('api')
 export class AppController {
   constructor(
@@ -72,9 +93,20 @@ export class AppController {
   @Public()
   @Post('auth/register')
   async register(@Body() body: any, @Res({ passthrough: true }) res: Response) {
-    const { name, email, password } = body;
+    const { name, password } = body;
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!name || !email || !password) {
       throw new BadRequestException('Name, email and password are required.');
+    }
+    if (!EMAIL_REGEX.test(email)) {
+      throw new BadRequestException('Please provide a valid email address.');
+    }
+    const domain = email.split('@')[1];
+    if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+      throw new BadRequestException('Disposable or fake email addresses are not allowed.');
+    }
+    if (String(password).length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters long.');
     }
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -109,9 +141,13 @@ export class AppController {
   @Public()
   @Post('auth/login')
   async login(@Body() body: any, @Res({ passthrough: true }) res: Response) {
-    const { email, password } = body;
+    const { password } = body;
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!email || !password) {
       throw new BadRequestException('Email and password are required.');
+    }
+    if (!EMAIL_REGEX.test(email)) {
+      throw new BadRequestException('Invalid email or password.');
     }
 
     const user = await this.prisma.user.findUnique({
