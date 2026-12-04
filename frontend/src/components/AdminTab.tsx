@@ -159,6 +159,22 @@ export default function AdminTab() {
     }
   };
 
+  const handleToggleApproval = async (targetUserId: string, currentApproved: boolean) => {
+    if (!user) return;
+    setActingId(targetUserId);
+    try {
+      await apiRequest(`/admin/users/${targetUserId}/approve?adminUserId=${user.id}`, {
+        method: 'POST',
+        body: JSON.stringify({ isApproved: !currentApproved }),
+      });
+      fetchAdminData();
+    } catch (err: any) {
+      alert({ title: 'Error', message: err.message || 'Failed to update user approval.', type: 'error' });
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const handleDeleteUser = async (targetUserId: string) => {
     if (!user) return;
     const confirmed = await confirm({
@@ -443,7 +459,21 @@ export default function AdminTab() {
                           </div>
                         </div>
                         
-                        <div style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                          {u.role !== 'ADMIN' && (
+                            <button
+                              onClick={() => handleToggleApproval(u.id, u.isApproved !== false)}
+                              disabled={actingId !== null}
+                              style={{
+                                height: '24px', padding: '0 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, cursor: 'pointer',
+                                backgroundColor: u.isApproved === false ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.12)',
+                                border: u.isApproved === false ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(245,158,11,0.35)',
+                                color: u.isApproved === false ? '#4ade80' : '#fbbf24',
+                              }}
+                            >
+                              {u.isApproved === false ? 'Approve' : 'Revoke'}
+                            </button>
+                          )}
                           <button
                             onClick={() => handleDeleteUser(u.id)}
                             disabled={actingId !== null}
