@@ -32,6 +32,8 @@ export class ProjectsService implements OnModuleInit {
     }
   >();
 
+  private readonly recentWebhookDebounce = new Set<string>();
+
   constructor(
     private prisma: PrismaService,
     private githubApp: GithubAppService,
@@ -485,6 +487,14 @@ export class ProjectsService implements OnModuleInit {
     const triggeredByName = pusher ? `GitHub Push by ${pusher}` : 'GitHub Push';
 
     for (const project of matching) {
+      const dedupKey = `${project.id}:${branch}:${commitHash || 'latest'}`;
+      if (this.recentWebhookDebounce.has(dedupKey)) {
+        this.logger.log(`GitOps: Ignoring duplicate webhook for ${project.name} (${dedupKey}) within debounce window.`);
+        continue;
+      }
+      this.recentWebhookDebounce.add(dedupKey);
+      setTimeout(() => this.recentWebhookDebounce.delete(dedupKey), 30000);
+
       this.logger.log(`GitOps: Match found! Auto-deploying project "${project.name}" (${project.id}) — commit ${commitHash || 'unknown'}`);
       this.triggerDeployment(project.id, project.teamId, {
         triggeredBy: 'GITOPS',
