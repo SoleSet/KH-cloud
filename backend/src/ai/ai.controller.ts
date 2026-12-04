@@ -9,8 +9,13 @@ export class AiController {
   @Post('chat')
   async chat(
     @Req() req: Request & { user: { id: string } },
-    @Body() body: { teamId: string; messages: AiChatMessage[] },
+    @Body()
+    body: {
+      teamId: string;
+      messages: AiChatMessage[];
+      context?: { activeTab?: string; selectedProjectId?: string; selectedBucketId?: string };
+    },
   ) {
-    return this.aiService.chat(req.user.id, body.teamId, body.messages);
+    return this.aiService.chat(req.user.id, body.teamId, body.messages, body.context);
   }
 }

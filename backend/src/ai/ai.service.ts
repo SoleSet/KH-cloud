@@ -143,7 +143,12 @@ export class AiService {
     private readonly planLimits: PlanLimitsService,
   ) {}
 
-  async chat(userId: string, teamId: string, userMessages: AiChatMessage[]) {
+  async chat(
+    userId: string,
+    teamId: string,
+    userMessages: AiChatMessage[],
+    context?: { activeTab?: string; selectedProjectId?: string; selectedBucketId?: string },
+  ) {
     if (!teamId) {
       throw new BadRequestException('teamId is required.');
     }
@@ -165,13 +170,20 @@ export class AiService {
       (process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
     const model = process.env.NVIDIA_NIM_MODEL || 'meta/llama-3.1-70b-instruct';
 
+    const contextLine = context?.activeTab
+      ? `User UI context: activeTab="${context.activeTab}"${context.selectedProjectId ? `, selectedProjectId="${context.selectedProjectId}"` : ''}${context.selectedBucketId ? `, selectedBucketId="${context.selectedBucketId}"` : ''}.`
+      : '';
+
     const systemPrompt = [
       'You are KH-Cloud AI Deploy Assistant, helping the user inside their own isolated workspace.',
       `Current workspace: team="${auth.team.name}" (teamId="${teamId}"), userRole="${auth.role}".`,
+      contextLine,
       'SECURITY RULE: You only have access to this user team workspace via the provided tools. Never claim access to other users or teams, and never ask for or reveal raw secret keys.',
-      'CAPABILITIES: Help the user inspect project structure/logs, suggest Dockerfile/build/start/env fixes, deploy websites, provision PostgreSQL/MySQL/Redis databases, create Edge Functions, and explain step-by-step how to connect apps to databases, S3 storage, and Edge Functions.',
+      'CAPABILITIES: Help the user inspect project structure/logs, suggest Dockerfile/build/start/env fixes, deploy websites, provision PostgreSQL/MySQL/Redis databases, create Edge Functions, and explain step-by-step how to connect apps to databases, S3 storage, and Edge Functions. Format replies cleanly with GitHub-flavored Markdown.',
       'Keep answers concise, practical, and action-oriented.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     // Only keep user/assistant text turns from client input to prevent prompt/tool spoofing
     const sanitizedHistory: AiChatMessage[] = userMessages
