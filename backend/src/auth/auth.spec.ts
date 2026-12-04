@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import * as argon2 from 'argon2';
 import { TokenService } from './token.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RbacService } from '../guards/rbac.service';
+import { AppController } from '../app.controller';
 
 describe('Auth, Login & RBAC Suite', () => {
   describe('TokenService', () => {
@@ -159,6 +161,141 @@ describe('Auth, Login & RBAC Suite', () => {
     it('throws NotFoundException when verifying missing project', async () => {
       prisma.project.findUnique.mockResolvedValue(null);
       await expect(rbac.verifyProjectAccess('user-1', 'missing-proj')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('AppController (Email Register & Login)', () => {
+    let controller: AppController;
+    let prisma: any;
+    let teams: any;
+    let tokenService: TokenService;
+    let res: any;
+
+    beforeEach(() => {
+      process.env.JWT_SECRET = 'super-secure-test-secret-key-at-least-32-chars';
+      tokenService = new TokenService();
+      tokenService.onModuleInit();
+
+      prisma = {
+        user: { findUnique: jest.fn(), create: jest.fn() },
+        account: { create: jest.fn() },
+      };
+      teams = {
+        createTeam: jest.fn().mockResolvedValue({ id: 'team-1', name: "User's Team" }),
+        getTeams: jest.fn().mockResolvedValue([{ id: 'team-1', name: "User's Team" }]),
+      };
+      res = { cookie: jest.fn(), clearCookie: jest.fn() };
+
+      controller = new AppController(
+        prisma,
+        {} as any,
+        {} as any,
+        {} as any,
+        teams,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        tokenService,
+      );
+    });
+
+    it('rejects registration with invalid email format', async () => {
+      await expect(
+        controller.register({ name: 'Test', email: 'not-an-email', password: 'password123' }, res),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        controller.register({ name: 'Test', email: 'user@', password: 'password123' }, res),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects registration with fake or disposable email domains', async () => {
+      for (const fakeEmail of ['a@mailinator.com', 'b@tempmail.com', 'c@yopmail.com', 'd@example.com']) {
+        await expect(
+          controller.register({ name: 'Fake', email: fakeEmail, password: 'password123' }, res),
+        ).rejects.toThrow('Disposable or fake email addresses are not allowed.');
+      }
+    });
+
+    it('rejects registration with password shorter than 6 characters', async () => {
+      await expect(
+        controller.register({ name: 'Test', email: 'real@company.io', password: '123' }, res),
+      ).rejects.toThrow('Password must be at least 6 characters long.');
+    });
+
+    it('normalizes email, prevents duplicates, and issues session cookies on valid registration', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({
+        id: 'u-1',
+        name: 'Khawar',
+        email: 'khawar@soleset.io',
+        role: 'USER',
+      });
+      prisma.account.create.mockResolvedValue({});
+
+      const result = await controller.register(
+        { name: 'Khawar', email: '  Khawar@SoleSet.io ', password: 'strongPassword1!' },
+        res,
+      );
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'khawar@soleset.io' } });
+      expect(result.user.email).toBe('khawar@soleset.io');
+      expect(res.cookie).toHaveBeenCalledWith('kh_session', expect.any(String), expect.any(Object));
+      expect(res.cookie).toHaveBeenCalledWith('kh_refresh', expect.any(String), expect.any(Object));
+    });
+
+    it('rejects fake login when user does not exist or password is wrong', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(
+        controller.login({ email: 'ghost@soleset.io', password: 'password123' }, res),
+      ).rejects.toThrow('Invalid email or password.');
+
+      const hashed = await argon2.hash('correct-password');
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u-1',
+        email: 'khawar@soleset.io',
+        accounts: [{ password: hashed }],
+      });
+      await expect(
+        controller.login({ email: 'khawar@soleset.io', password: 'wrong-password' }, res),
+      ).rejects.toThrow('Invalid email or password.');
+    });
+
+    it('rejects fake login for OAuth-only accounts with no password', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u-oauth',
+        email: 'oauth@soleset.io',
+        accounts: [{ providerId: 'github', password: null }],
+      });
+      await expect(
+        controller.login({ email: 'oauth@soleset.io', password: 'any-password' }, res),
+      ).rejects.toThrow('Invalid email or password.');
+    });
+
+    it('logs in valid user with case-insensitive normalized email and sets cookies', async () => {
+      const hashed = await argon2.hash('correct-password');
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'u-1',
+        name: 'Khawar',
+        email: 'khawar@soleset.io',
+        role: 'USER',
+        accounts: [{ password: hashed }],
+      });
+
+      const result = await controller.login(
+        { email: '  KHAWAR@SoleSet.io ', password: 'correct-password' },
+        res,
+      );
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'khawar@soleset.io' },
+        include: { accounts: true },
+      });
+      expect(result.user.email).toBe('khawar@soleset.io');
+      expect(res.cookie).toHaveBeenCalledWith('kh_session', expect.any(String), expect.any(Object));
     });
   });
 });
