@@ -35,7 +35,7 @@
     "bullmq": "^6.7.12",
     "cookie-parser": "^1.4.7",
     "ioredis": "^6.1.1",
-    "isolated-vm": "^6.2.0",
+    "isolated-vm": "^7.0.2",
     "jose": "^6.2.10",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.3.1",
