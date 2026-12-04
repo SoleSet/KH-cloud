@@ -1,14 +1,16 @@
-import { Injectable, Logger, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ConflictException, InternalServerErrorException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DatabaseType } from '@prisma/client';
 import { sendDiscordNotification } from '../utils/discord-webhook';
 import { Client as PgClient } from 'pg';
 import * as mysql from 'mysql2/promise';
+import * as crypto from 'crypto';
 import Redis from 'ioredis';
 
 @Injectable()
 export class DatabasesService implements OnModuleInit {
   private readonly logger = new Logger(DatabasesService.name);
+  private readonly engineUserLocks = new Map<string, Promise<void>>();
 
   constructor(private prisma: PrismaService) {}
 
@@ -73,6 +75,9 @@ export class DatabasesService implements OnModuleInit {
     }
   }
 
+  /**
+   * Provisions a new isolated database instance (PostgreSQL, MySQL, or Redis) for a team.
+   */
   async createDatabase(data: {
     name: string;
     type: DatabaseType;
@@ -87,18 +92,22 @@ export class DatabasesService implements OnModuleInit {
       throw new BadRequestException(`A database named "${data.name}" already exists in your team workspace.`);
     }
 
-    const teamPrefix = data.teamId ? data.teamId.substring(0, 8).toLowerCase().replace(/[^a-z0-9]/g, '') : 'kh';
-    const cleanDbName = data.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const dbId = crypto.randomUUID();
+    const cleanTeamId = (data.teamId || 'kh').toLowerCase().replace(/[^a-z0-9]/g, '') || 'kh';
+    const teamPrefix = cleanTeamId.substring(0, 8);
+    const idPrefix = dbId.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 6);
+    const cleanDbName = data.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'db';
     const baseDomain = process.env.BASE_DOMAIN || 'khawarahemad.com';
     const host = `${cleanDbName}-${teamPrefix}-${data.type.toLowerCase()}.db.${baseDomain}`;
     const port = data.type === 'POSTGRESQL' ? 5432 : data.type === 'REDIS' ? 6379 : 3306;
-    const username = data.type === 'REDIS' ? `${cleanDbName}_user` : `${cleanDbName}_user`;
-    const crypto = require('crypto');
+    // Scope engine credentials by both teamId and database ID (<= 28 chars for MySQL 32-char username limit)
+    const username = `${cleanDbName.substring(0, 12)}_${cleanTeamId.substring(0, 6)}_${idPrefix}_u`;
     const password = crypto.randomBytes(32).toString('hex');
-    const dbName = data.type === 'REDIS' ? '0' : `${data.name.toLowerCase()}_db`;
+    const dbName = data.type === 'REDIS' ? '0' : `${cleanDbName.substring(0, 36)}_${cleanTeamId.substring(0, 6)}_${idPrefix}_db`;
 
     const db = await this.prisma.databaseInstance.create({
       data: {
+        id: dbId,
         name: data.name,
         type: data.type,
         host,
@@ -112,13 +121,7 @@ export class DatabasesService implements OnModuleInit {
       },
     });
 
-    if (data.type === 'POSTGRESQL') {
-      await this.provisionPostgresDatabase(username, password, dbName);
-    } else if (data.type === 'MYSQL') {
-      await this.provisionMysqlDatabase(username, password, dbName);
-    } else if (data.type === 'REDIS') {
-      await this.provisionRedisDatabase(username, password);
-    }
+    await this.provisionDatabaseEngine(data.type, username, password, dbName);
 
     // Provision complete
     setTimeout(async () => {
@@ -169,24 +172,212 @@ export class DatabasesService implements OnModuleInit {
     return dbs;
   }
 
+  /**
+   * Returns true if the username belongs to a shared platform-level account that must not be rotated.
+   */
+  private isManagedPlatformUser(type: DatabaseType, username?: string | null): boolean {
+    const safeUser = (username || (type === 'REDIS' ? 'default' : '')).replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
+    if (!safeUser) return true;
+    if (type === 'POSTGRESQL') {
+      const pgRoot = (process.env.POSTGRES_USER || 'khclouduser').toLowerCase();
+      return safeUser === pgRoot || safeUser === 'postgres';
+    }
+    if (type === 'MYSQL') {
+      return safeUser === 'root';
+    }
+    if (type === 'REDIS') {
+      return safeUser === 'default';
+    }
+    return false;
+  }
+
+  /**
+   * Serializes engine provisioning and rotation operations per engine user to prevent stale password writes.
+   */
+  private async withEngineUserLock<T>(
+    type: DatabaseType,
+    username: string | null | undefined,
+    fallbackId: string,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const userKey = this.normalizeEngineIdentifier(username) || fallbackId;
+    const lockKey = `${type}:${userKey}`;
+    const prev = this.engineUserLocks.get(lockKey) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = prev.catch(() => undefined).then(() => current);
+    this.engineUserLocks.set(lockKey, chained);
+
+    await prev.catch(() => undefined);
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.engineUserLocks.get(lockKey) === chained) {
+        this.engineUserLocks.delete(lockKey);
+      }
+    }
+  }
+
+  /**
+   * Applies database role and schema provisioning on the target database engine container.
+   */
+  private async provisionDatabaseEngine(
+    type: DatabaseType,
+    username?: string | null,
+    password?: string | null,
+    dbName?: string | null,
+  ): Promise<boolean> {
+    if (type === 'POSTGRESQL') {
+      return this.provisionPostgresDatabase(username, password, dbName);
+    }
+    if (type === 'MYSQL') {
+      return this.provisionMysqlDatabase(username, password, dbName);
+    }
+    if (type === 'REDIS') {
+      return this.provisionRedisDatabase(username || 'default', password);
+    }
+    return false;
+  }
+
+  /**
+   * Retrieves database connection credentials, ensuring the engine role matches the latest stored record.
+   */
   async getDatabaseCredentials(id: string, teamId: string) {
-    const db = await this.prisma.databaseInstance.findFirst({
+    const initial = await this.prisma.databaseInstance.findFirst({
       where: { id, teamId },
     });
-    if (!db) throw new NotFoundException('Database not found.');
-    if (db.type === 'POSTGRESQL') {
-      await this.provisionPostgresDatabase(db.username, db.password, db.dbName);
-    } else if (db.type === 'MYSQL') {
-      await this.provisionMysqlDatabase(db.username, db.password, db.dbName);
-    } else if (db.type === 'REDIS') {
-      await this.provisionRedisDatabase(db.username || 'default', db.password);
+    if (!initial) throw new NotFoundException('Database not found.');
+
+    return this.withEngineUserLock(initial.type, initial.username, initial.id, async () => {
+      const db = await this.prisma.databaseInstance.findFirst({
+        where: { id, teamId },
+      });
+      if (!db) throw new NotFoundException('Database not found.');
+      await this.provisionDatabaseEngine(db.type, db.username, db.password, db.dbName);
+      return {
+        host: db.host,
+        port: db.port,
+        username: db.username,
+        password: db.password,
+      };
+    });
+  }
+
+  /**
+   * Normalizes an engine identifier using the same character set enforced during provisioning.
+   */
+  private normalizeEngineIdentifier(value?: string | null): string {
+    return (value || '').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
+  }
+
+  /**
+   * Blocks credential rotation if another database instance of the same engine shares the
+   * normalized engine username or (for SQL engines) database name.
+   */
+  private async assertIsolatedEngineIdentity(db: {
+    id: string;
+    type: DatabaseType;
+    username?: string | null;
+    dbName?: string | null;
+  }): Promise<void> {
+    const targetUser = this.normalizeEngineIdentifier(db.username);
+    const targetDbName = db.type === 'REDIS' ? '' : this.normalizeEngineIdentifier(db.dbName);
+
+    const peers = await this.prisma.databaseInstance.findMany({
+      where: { type: db.type, id: { not: db.id } },
+      select: { id: true, username: true, dbName: true },
+    });
+
+    const hasCollision = peers.some((peer) => {
+      const peerUser = this.normalizeEngineIdentifier(peer.username);
+      if (targetUser && peerUser === targetUser) return true;
+      if (db.type !== 'REDIS' && targetDbName) {
+        return this.normalizeEngineIdentifier(peer.dbName) === targetDbName;
+      }
+      return false;
+    });
+
+    if (hasCollision) {
+      throw new ConflictException(
+        'Cannot rotate password because this database shares an engine username or database name with another instance. Resolve the collision or migrate to isolated database credentials first.',
+      );
     }
-    return {
-      host: db.host,
-      port: db.port,
-      username: db.username,
-      password: db.password,
-    };
+  }
+
+  /**
+   * Generates a new random password for an isolated database user, updates the live engine,
+   * persists the change atomically with an audit log, and rolls back the engine on DB failure.
+   */
+  async rotateDatabasePassword(id: string, actorUserId?: string) {
+    const initial = await this.prisma.databaseInstance.findUnique({
+      where: { id },
+      include: { project: true },
+    });
+    if (!initial) throw new NotFoundException('Database not found.');
+
+    return this.withEngineUserLock(initial.type, initial.username, initial.id, async () => {
+      const db = await this.prisma.databaseInstance.findUnique({
+        where: { id },
+        include: { project: true },
+      });
+      if (!db) throw new NotFoundException('Database not found.');
+
+      if (this.isManagedPlatformUser(db.type, db.username)) {
+        throw new BadRequestException(
+          'Cannot rotate password for a shared platform default user. Provision a dedicated database instance.',
+        );
+      }
+
+      await this.assertIsolatedEngineIdentity(db);
+
+      const newPassword = crypto.randomBytes(32).toString('hex');
+      const synced = await this.provisionDatabaseEngine(db.type, db.username, newPassword, db.dbName);
+      if (!synced) {
+        throw new InternalServerErrorException(
+          'Failed to update password in database engine; existing password preserved.',
+        );
+      }
+
+      try {
+        const updated = await this.prisma.$transaction(async (tx) => {
+          const saved = await tx.databaseInstance.update({
+            where: { id },
+            data: { password: newPassword },
+            include: { project: true },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              teamId: db.teamId,
+              userId: actorUserId,
+              action: 'DATABASE.ROTATE_PASSWORD',
+              targetType: 'DATABASE',
+              targetId: db.id,
+              details: JSON.stringify({ name: db.name, type: db.type, synced: true }),
+            },
+          });
+
+          return saved;
+        });
+
+        return {
+          ...updated,
+          synced: true,
+        };
+      } catch (err) {
+        // Restore prior engine password if DB persistence fails so stored & live credentials match
+        if (db.password) {
+          const restored = await this.provisionDatabaseEngine(db.type, db.username, db.password, db.dbName);
+          if (!restored) {
+            this.logger.error(`Failed to restore previous engine password for database ${db.id} after persistence error`);
+          }
+        }
+        throw err;
+      }
+    });
   }
 
   async deleteDatabase(id: string, teamId: string) {
@@ -1082,6 +1273,9 @@ FLUSH PRIVILEGES;
     }
   }
 
+  /**
+   * Provisions or updates a Redis ACL user with a single password replacing any previous passwords.
+   */
   async provisionRedisDatabase(username?: string | null, password?: string | null): Promise<boolean> {
     if (!password) return false;
     try {
@@ -1097,8 +1291,8 @@ FLUSH PRIVILEGES;
         return true;
       }
 
-      // Configure ACL for this instance-specific user
-      const cmd = `docker exec -i kh-cloud-redis redis-cli ACL SETUSER ${safeUser} on ">${safePass}" "~*" "+@all"`;
+      // Replace any prior user passwords before setting the new password while preserving other ACL settings
+      const cmd = `docker exec -i kh-cloud-redis redis-cli ACL SETUSER ${safeUser} resetpass on ">${safePass}" "~*" "+@all"`;
       await execAsync(cmd, { timeout: 10000 });
       this.logger.log(`Provisioned Redis ACL user "${safeUser}" in kh-cloud-redis`);
       return true;

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   S3Client,
@@ -58,6 +58,7 @@ export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private useMock = false;
   private mockStoragePath = path.join(process.cwd(), 'local-storage');
+  private readonly bucketLocks = new Map<string, Promise<void>>();
 
   constructor(private prisma: PrismaService) {
     this.initS3();
@@ -131,11 +132,10 @@ export class StorageService {
     return `kh-${prefix}-${cleanName}`.substring(0, 63);
   }
 
-  async provisionMinioServiceAccount(
-    physicalBucketName: string,
-    accessKey: string,
-    secretKey: string,
-  ): Promise<boolean> {
+  /**
+   * Resolves MinIO root credentials and internal endpoint for `mc` admin commands.
+   */
+  private getMinioAdminConfig() {
     const rootUser =
       process.env.MINIO_ROOT_USER ||
       process.env.MINIO_ACCESS_KEY ||
@@ -149,7 +149,123 @@ export class StorageService {
       'khcloudrootpassword';
 
     const minioHost = process.env.NODE_ENV === 'production' ? 'http://minio:9000' : 'http://localhost:9000';
+    return { rootUser, rootPassword, minioHost };
+  }
 
+  /**
+   * Executes a MinIO `mc` shell snippet via local `mc`, the `kh-cloud-minio` container, or host `mc`.
+   */
+  private async runMinioMcScript(
+    buildScript: (mcHost: string, rootUser: string, rootPassword: string) => string,
+  ): Promise<{ ok: boolean; via?: string }> {
+    const { rootUser, rootPassword, minioHost } = this.getMinioAdminConfig();
+    const { exec } = require('child_process');
+    const util = require('util');
+    const execAsync = util.promisify(exec);
+
+    const hasLocalMc = await execAsync('which mc').catch(() => null);
+    if (hasLocalMc && hasLocalMc.stdout?.trim()) {
+      const script = buildScript(minioHost, rootUser, rootPassword);
+      await execAsync(`sh -c "${script}"`, { timeout: 15000 });
+      return { ok: true, via: 'local mc' };
+    }
+
+    const hasContainerMc = await execAsync('docker exec kh-cloud-minio which mc').catch(() => null);
+    if (hasContainerMc && hasContainerMc.stdout?.trim()) {
+      const script = buildScript('http://localhost:9000', rootUser, rootPassword);
+      await execAsync(`docker exec kh-cloud-minio sh -c "${script}"`, { timeout: 15000 });
+      return { ok: true, via: 'container mc' };
+    }
+
+    const hasHostMc = await execAsync('mc --version').catch(() => null);
+    if (hasHostMc && hasHostMc.stdout?.trim()) {
+      const script = buildScript(minioHost, rootUser, rootPassword);
+      await execAsync(`sh -c "${script}"`, { timeout: 15000 });
+      return { ok: true, via: 'host mc' };
+    }
+
+    return { ok: false };
+  }
+
+  /**
+   * Generates a random MinIO-compatible S3 accessKey (3-20 chars) and secretKey (8-40 chars).
+   */
+  private generateBucketCredentials(teamId?: string) {
+    // MinIO strictly requires access key length between 3 and 20 chars
+    const cleanPrefix = teamId ? teamId.substring(0, 4).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    const accessKey = `kh_${cleanPrefix}${crypto.randomBytes(6).toString('hex')}`.substring(0, 20);
+    // MinIO strictly requires secret key length between 8 and 40 chars
+    const secretKey = `kh_sk_${crypto.randomBytes(16).toString('hex')}`;
+    return { accessKey, secretKey };
+  }
+
+  /**
+   * Serializes credential provisioning, reads, and rotations per bucket ID.
+   */
+  private async withBucketLock<T>(bucketId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.bucketLocks.get(bucketId) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = prev.catch(() => undefined).then(() => current);
+    this.bucketLocks.set(bucketId, chained);
+
+    await prev.catch(() => undefined);
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.bucketLocks.get(bucketId) === chained) {
+        this.bucketLocks.delete(bucketId);
+      }
+    }
+  }
+
+  /**
+   * Formats bucket S3 endpoint, quota, and credential metadata into the API response payload.
+   */
+  private formatBucketCredentialsResponse<TExtra extends Record<string, unknown> = Record<string, never>>(
+    bucket: { id: string; name: string; teamId: string; sizeLimit: any; sizeUsed: any; isPublic: boolean },
+    bucketKey: { accessKey: string; secretKey: string },
+    extra?: TExtra,
+  ) {
+    const baseDomain = process.env.BASE_DOMAIN || 'khawarahemad.com';
+    const s3Endpoint =
+      process.env.NODE_ENV === 'production'
+        ? `https://s3.${baseDomain}`
+        : process.env.STORAGE_PUBLIC_ENDPOINT || 'http://localhost:9000';
+
+    const region =
+      process.env.STORAGE_REGION ||
+      process.env.MINIO_REGION ||
+      'us-east-1';
+
+    return {
+      bucketId: bucket.id,
+      bucketName: bucket.name,
+      physicalBucketName: this.getPhysicalBucketName(bucket),
+      endpoint: s3Endpoint,
+      region,
+      accessKey: bucketKey.accessKey,
+      secretKey: bucketKey.secretKey,
+      forcePathStyle: true,
+      sizeLimitBytes: Number(bucket.sizeLimit),
+      sizeUsedBytes: Number(bucket.sizeUsed),
+      sizeLimitFormatted: `${(Number(bucket.sizeLimit) / (1024 * 1024 * 1024)).toFixed(0)} GB`,
+      isPublic: bucket.isPublic,
+      ...(extra as TExtra),
+    };
+  }
+
+  /**
+   * Creates a bucket-scoped MinIO service account for the supplied S3 access and secret keys.
+   */
+  async provisionMinioServiceAccount(
+    physicalBucketName: string,
+    accessKey: string,
+    secretKey: string,
+  ): Promise<boolean> {
     const policy = JSON.stringify({
       Version: '2012-10-17',
       Statement: [
@@ -167,37 +283,14 @@ export class StorageService {
     const policyBase64 = Buffer.from(policy).toString('base64');
 
     try {
-      const { exec } = require('child_process');
-      const util = require('util');
-      const execAsync = util.promisify(exec);
-
-      // 1. Direct local mc execution (inside backend container)
-      const hasLocalMc = await execAsync('which mc').catch(() => null);
-      if (hasLocalMc && hasLocalMc.stdout?.trim()) {
-        const cmd = `sh -c "echo '${policyBase64}' | base64 -d > /tmp/p_${accessKey}.json && mc alias set local ${minioHost} '${rootUser}' '${rootPassword}' && (mc admin user svcacct add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json || mc admin accesskey add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json) && rm -f /tmp/p_${accessKey}.json"`;
-        await execAsync(cmd, { timeout: 15000 });
-        this.logger.log(`Provisioned MinIO service account ${accessKey} for ${physicalBucketName} via local mc`);
+      const result = await this.runMinioMcScript(
+        (mcHost, rootUser, rootPassword) =>
+          `echo '${policyBase64}' | base64 -d > /tmp/p_${accessKey}.json && mc alias set local ${mcHost} '${rootUser}' '${rootPassword}' && (mc admin user svcacct add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json || mc admin accesskey add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json) && rm -f /tmp/p_${accessKey}.json`,
+      );
+      if (result.ok) {
+        this.logger.log(`Provisioned MinIO service account ${accessKey} for ${physicalBucketName} via ${result.via}`);
         return true;
       }
-
-      // 2. Check if mc exists in minio container
-      const hasMc = await execAsync('docker exec kh-cloud-minio which mc').catch(() => null);
-      if (hasMc && hasMc.stdout?.trim()) {
-        const cmd = `docker exec kh-cloud-minio sh -c "echo '${policyBase64}' | base64 -d > /tmp/p_${accessKey}.json && mc alias set local http://localhost:9000 '${rootUser}' '${rootPassword}' && (mc admin user svcacct add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json || mc admin accesskey add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json) && rm -f /tmp/p_${accessKey}.json"`;
-        await execAsync(cmd, { timeout: 15000 });
-        this.logger.log(`Provisioned MinIO service account ${accessKey} for ${physicalBucketName} via container mc`);
-        return true;
-      }
-
-      // 3. Fallback: run via host docker if mc is available on host
-      const hasHostMc = await execAsync('mc --version').catch(() => null);
-      if (hasHostMc && hasHostMc.stdout?.trim()) {
-        const cmd = `sh -c "echo '${policyBase64}' | base64 -d > /tmp/p_${accessKey}.json && mc alias set local ${minioHost} '${rootUser}' '${rootPassword}' && (mc admin user svcacct add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json || mc admin accesskey add local '${rootUser}' --access-key '${accessKey}' --secret-key '${secretKey}' --policy /tmp/p_${accessKey}.json) && rm -f /tmp/p_${accessKey}.json"`;
-        await execAsync(cmd, { timeout: 15000 });
-        this.logger.log(`Provisioned MinIO service account ${accessKey} for ${physicalBucketName} via host mc`);
-        return true;
-      }
-
       return false;
     } catch (err: any) {
       if (
@@ -213,103 +306,183 @@ export class StorageService {
     }
   }
 
+  /**
+   * Revokes an existing MinIO service account / access key during credential rotation.
+   */
+  async revokeMinioServiceAccount(accessKey: string): Promise<boolean> {
+    const safeKey = accessKey.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeKey) return false;
+
+    try {
+      const result = await this.runMinioMcScript(
+        (mcHost, rootUser, rootPassword) =>
+          `mc alias set local ${mcHost} '${rootUser}' '${rootPassword}' && (mc admin user svcacct rm local '${safeKey}' || mc admin accesskey rm local '${safeKey}')`,
+      );
+      if (result.ok) {
+        this.logger.log(`Revoked old MinIO service account ${safeKey} via ${result.via}`);
+        return true;
+      }
+      return false;
+    } catch (err: any) {
+      this.logger.warn(`MinIO revoke note for ${safeKey}: ${err.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Retrieves (or initializes/migrates if missing or length-invalid) S3 credentials for a bucket.
+   */
   async getBucketCredentials(bucketId: string, teamId: string) {
-    const bucket = await this.prisma.bucket.findUnique({
-      where: { id: bucketId },
+    return this.withBucketLock(bucketId, async () => {
+      const bucket = await this.prisma.bucket.findUnique({
+        where: { id: bucketId },
+      });
+      if (!bucket) {
+        throw new NotFoundException('Bucket not found.');
+      }
+
+      const physicalBucketName = this.getPhysicalBucketName(bucket);
+
+      // If MinIO client is active, ensure the bucket exists
+      if (!this.useMock && this.s3Client) {
+        try {
+          await this.s3Client.send(new CreateBucketCommand({ Bucket: physicalBucketName })).catch(() => {});
+        } catch {}
+      }
+
+      // Find or create unique, isolated S3 credentials for this specific bucket
+      let bucketKey = await this.prisma.bucketKey.findFirst({
+        where: { bucketId },
+      });
+
+      if (!bucketKey) {
+        const { accessKey, secretKey } = this.generateBucketCredentials(bucket.teamId);
+
+        bucketKey = await this.prisma.bucketKey.create({
+          data: {
+            bucketId,
+            name: 'Primary S3 Key',
+            accessKey,
+            secretKey,
+            permission: 'READWRITE',
+          },
+        });
+
+        // Register isolated service account in MinIO
+        await this.provisionMinioServiceAccount(physicalBucketName, accessKey, secretKey);
+      } else if (
+        bucketKey.accessKey.length > 20 ||
+        bucketKey.accessKey.length < 3 ||
+        bucketKey.secretKey.length > 40 ||
+        bucketKey.secretKey.length < 8
+      ) {
+        // Auto-migrate any existing keys that violate MinIO's 3-20 / 8-40 length constraints
+        const { accessKey, secretKey } = this.generateBucketCredentials(bucket.teamId);
+        const updatedAccessKey =
+          bucketKey.accessKey.length > 20 || bucketKey.accessKey.length < 3 ? accessKey : bucketKey.accessKey;
+        const updatedSecretKey =
+          bucketKey.secretKey.length > 40 || bucketKey.secretKey.length < 8 ? secretKey : bucketKey.secretKey;
+
+        bucketKey = await this.prisma.bucketKey.update({
+          where: { id: bucketKey.id },
+          data: {
+            accessKey: updatedAccessKey,
+            secretKey: updatedSecretKey,
+          },
+        });
+        await this.provisionMinioServiceAccount(physicalBucketName, updatedAccessKey, updatedSecretKey);
+      }
+
+      return this.formatBucketCredentialsResponse(bucket, bucketKey);
     });
-    if (!bucket) {
-      throw new NotFoundException('Bucket not found.');
-    }
+  }
 
-    const baseDomain = process.env.BASE_DOMAIN || 'khawarahemad.com';
-    const s3Endpoint =
-      process.env.NODE_ENV === 'production'
-        ? `https://s3.${baseDomain}`
-        : process.env.STORAGE_PUBLIC_ENDPOINT || 'http://localhost:9000';
+  /**
+   * Rotates S3 accessKey/secretKey for a bucket: confirms MinIO provisioning of the replacement
+   * key and revocation of the old key before committing the updated record and audit log.
+   */
+  async rotateBucketCredentials(bucketId: string, actorUserId?: string) {
+    return this.withBucketLock(bucketId, async () => {
+      const bucket = await this.prisma.bucket.findUnique({
+        where: { id: bucketId },
+      });
+      if (!bucket) {
+        throw new NotFoundException('Bucket not found.');
+      }
 
-    const region =
-      process.env.STORAGE_REGION ||
-      process.env.MINIO_REGION ||
-      'us-east-1';
-
-    const physicalBucketName = this.getPhysicalBucketName(bucket);
-
-    // If MinIO client is active, ensure the bucket exists
-    if (!this.useMock && this.s3Client) {
-      try {
+      const physicalBucketName = this.getPhysicalBucketName(bucket);
+      if (!this.useMock && this.s3Client) {
         await this.s3Client.send(new CreateBucketCommand({ Bucket: physicalBucketName })).catch(() => {});
-      } catch {}
-    }
+      }
 
-    // Find or create unique, isolated S3 credentials for this specific bucket
-    let bucketKey = await this.prisma.bucketKey.findFirst({
-      where: { bucketId },
+      const existingKey = await this.prisma.bucketKey.findFirst({
+        where: { bucketId },
+      });
+      const oldAccessKey = existingKey?.accessKey;
+
+      const { accessKey, secretKey } = this.generateBucketCredentials(bucket.teamId);
+      const provisioned = await this.provisionMinioServiceAccount(physicalBucketName, accessKey, secretKey);
+      if (!provisioned) {
+        throw new InternalServerErrorException(
+          'Failed to provision replacement S3 credentials in MinIO; existing keys preserved.',
+        );
+      }
+
+      if (oldAccessKey && oldAccessKey !== accessKey) {
+        const revoked = await this.revokeMinioServiceAccount(oldAccessKey);
+        if (!revoked) {
+          // Clean up unused replacement key and preserve oldAccessKey in DB so retry remains actionable
+          await this.revokeMinioServiceAccount(accessKey).catch(() => false);
+          throw new InternalServerErrorException(
+            'Failed to revoke previous S3 access key in MinIO; existing key record retained until removal succeeds.',
+          );
+        }
+      }
+
+      try {
+        const bucketKey = await this.prisma.$transaction(async (tx) => {
+          const saved = existingKey
+            ? await tx.bucketKey.update({
+                where: { id: existingKey.id },
+                data: { accessKey, secretKey },
+              })
+            : await tx.bucketKey.create({
+                data: {
+                  bucketId,
+                  name: 'Primary S3 Key',
+                  accessKey,
+                  secretKey,
+                  permission: 'READWRITE',
+                },
+              });
+
+          await tx.auditLog.create({
+            data: {
+              teamId: bucket.teamId,
+              userId: actorUserId,
+              action: 'STORAGE.ROTATE_CREDENTIALS',
+              targetType: 'BUCKET',
+              targetId: bucket.id,
+              details: JSON.stringify({ name: bucket.name, synced: true }),
+            },
+          });
+
+          return saved;
+        });
+
+        return this.formatBucketCredentialsResponse(bucket, bucketKey, { synced: true });
+      } catch (err) {
+        if (existingKey?.accessKey && existingKey?.secretKey) {
+          await this.provisionMinioServiceAccount(
+            physicalBucketName,
+            existingKey.accessKey,
+            existingKey.secretKey,
+          ).catch(() => false);
+        }
+        await this.revokeMinioServiceAccount(accessKey).catch(() => false);
+        throw err;
+      }
     });
-
-    const generateValidCredentials = () => {
-      // MinIO strictly requires access key length between 3 and 20 chars
-      const cleanPrefix = bucket.teamId ? bucket.teamId.substring(0, 4).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-      const accessKey = `kh_${cleanPrefix}${crypto.randomBytes(6).toString('hex')}`.substring(0, 20);
-      // MinIO strictly requires secret key length between 8 and 40 chars
-      const secretKey = `kh_sk_${crypto.randomBytes(16).toString('hex')}`;
-      return { accessKey, secretKey };
-    };
-
-    if (!bucketKey) {
-      const { accessKey, secretKey } = generateValidCredentials();
-
-      bucketKey = await this.prisma.bucketKey.create({
-        data: {
-          bucketId,
-          name: 'Primary S3 Key',
-          accessKey,
-          secretKey,
-          permission: 'READWRITE',
-        },
-      });
-
-      // Register isolated service account in MinIO
-      await this.provisionMinioServiceAccount(physicalBucketName, accessKey, secretKey);
-    } else if (
-      bucketKey.accessKey.length > 20 ||
-      bucketKey.accessKey.length < 3 ||
-      bucketKey.secretKey.length > 40 ||
-      bucketKey.secretKey.length < 8
-    ) {
-      // Auto-migrate any existing keys that violate MinIO's 3-20 / 8-40 length constraints
-      const { accessKey, secretKey } = generateValidCredentials();
-      const updatedAccessKey =
-        bucketKey.accessKey.length > 20 || bucketKey.accessKey.length < 3 ? accessKey : bucketKey.accessKey;
-      const updatedSecretKey =
-        bucketKey.secretKey.length > 40 || bucketKey.secretKey.length < 8 ? secretKey : bucketKey.secretKey;
-
-      bucketKey = await this.prisma.bucketKey.update({
-        where: { id: bucketKey.id },
-        data: {
-          accessKey: updatedAccessKey,
-          secretKey: updatedSecretKey,
-        },
-      });
-      await this.provisionMinioServiceAccount(physicalBucketName, updatedAccessKey, updatedSecretKey);
-    } else {
-      // Ensure existing bucket key is registered in MinIO (idempotent background check)
-      this.provisionMinioServiceAccount(physicalBucketName, bucketKey.accessKey, bucketKey.secretKey).catch(() => {});
-    }
-
-    return {
-      bucketId: bucket.id,
-      bucketName: bucket.name,
-      physicalBucketName,
-      endpoint: s3Endpoint,
-      region,
-      accessKey: bucketKey.accessKey,
-      secretKey: bucketKey.secretKey,
-      forcePathStyle: true,
-      sizeLimitBytes: Number(bucket.sizeLimit),
-      sizeUsedBytes: Number(bucket.sizeUsed),
-      sizeLimitFormatted: `${(Number(bucket.sizeLimit) / (1024 * 1024 * 1024)).toFixed(0)} GB`,
-      isPublic: bucket.isPublic,
-    };
   }
 
   async createBucket(name: string, isPublic: boolean, teamId: string) {

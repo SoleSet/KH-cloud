@@ -6,7 +6,7 @@ import { apiRequest, getDomainUrl, getBaseDomain, getApiBase } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
 import {
   HardDrive, Plus, Folder, File as FileIcon, ArrowLeft, Loader2, Upload, Trash,
-  Copy, Check, Eye, EyeOff, Download, Code, BookOpen, Zap, Link, Calendar, Search, Lock, Globe
+  Copy, Check, Eye, EyeOff, Download, Code, BookOpen, Zap, Link, Calendar, Search, Lock, Globe, RefreshCw
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
 
@@ -25,6 +25,8 @@ export default function StorageTab() {
   const [newFolderName, setNewFolderName] = useState('');
 
   const [activeBucket, setActiveBucket] = useState<any | null>(null);
+  const activeBucketIdRef = useRef<string | null>(null);
+  activeBucketIdRef.current = activeBucket?.id ?? null;
   const [files, setFiles] = useState<any[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [currentPrefix, setCurrentPrefix] = useState('');
@@ -37,6 +39,7 @@ export default function StorageTab() {
   const [previewFile, setPreviewFile] = useState<any | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [showSecret, setShowSecret] = useState(false);
+  const [rotatingS3, setRotatingS3] = useState(false);
   const [sdkLanguage, setSdkLanguage] = useState<'curl' | 'node' | 'python' | 'go' | 'rust'>('curl');
   const [copiedText, setCopiedText] = useState<string | null>(null);
 
@@ -91,6 +94,48 @@ export default function StorageTab() {
       } catch (err) {
         console.error('Failed to load team API keys:', err);
       }
+    }
+  };
+
+  /**
+   * Rotates S3 access and secret keys for the initiating bucket, discarding stale responses if switched.
+   */
+  const handleRotateS3Credentials = async () => {
+    if (!activeBucket || rotatingS3) return;
+    const initiatingBucketId = activeBucket.id;
+    const confirmed = await confirm({
+      title: 'Rotate S3 Credentials',
+      message: `Generating a new Access Key and Secret Key for "${activeBucket.name}" will immediately revoke the current MinIO keys. Update all S3 clients using this bucket. Continue?`,
+      confirmText: 'Rotate S3 Keys',
+      isDanger: true,
+    });
+    if (!confirmed) return;
+
+    setRotatingS3(true);
+    try {
+      const updated = await apiRequest(`/storage/buckets/${initiatingBucketId}/rotate-credentials`, {
+        method: 'POST',
+      });
+      if (updated?.bucketId === activeBucketIdRef.current && activeBucketIdRef.current === initiatingBucketId) {
+        setS3Credentials(updated);
+        setShowSecret(true);
+      }
+      alert({
+        title: updated.synced === false ? 'S3 Keys Rotated (MinIO Sync Note)' : 'S3 Credentials Rotated',
+        message:
+          updated.synced === false
+            ? 'Credentials rotated in KH Cloud, but MinIO admin CLI could not be reached. Retry or check MinIO container status.'
+            : 'New Access Key and Secret Key are active and old keys have been revoked.',
+        type: updated.synced === false ? 'warning' : 'success',
+      });
+    } catch (err: any) {
+      alert({
+        title: 'Rotation Failed',
+        message: err.message || 'Failed to rotate S3 credentials.',
+        type: 'error',
+      });
+    } finally {
+      setRotatingS3(false);
     }
   };
 
@@ -571,13 +616,33 @@ export default function StorageTab() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'sticky', top: '24px' }}>
               {/* S3 Config */}
               <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>
                     <Code size={14} style={{ color: '#a78bfa' }} /> Native MinIO S3
                   </div>
-                  <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)', fontWeight: 600 }}>
-                    5 GB Storage
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {canWrite && s3Credentials && (
+                      <button
+                        onClick={handleRotateS3Credentials}
+                        disabled={rotatingS3}
+                        title="Rotate S3 Access & Secret Keys"
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '4px',
+                          height: '22px', padding: '0 8px', borderRadius: '5px',
+                          backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.22)',
+                          color: '#f87171', fontSize: '10px', fontWeight: 600,
+                          cursor: rotatingS3 ? 'not-allowed' : 'pointer',
+                          opacity: rotatingS3 ? 0.6 : 1,
+                        }}
+                      >
+                        <RefreshCw size={10} className={rotatingS3 ? 'animate-spin' : ''} />
+                        {rotatingS3 ? 'Rotating...' : 'Rotate Keys'}
+                      </button>
+                    )}
+                    <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.2)', fontWeight: 600 }}>
+                      5 GB Storage
+                    </span>
+                  </div>
                 </div>
 
                 {/* Quota Progress */}

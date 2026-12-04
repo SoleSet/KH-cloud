@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TeamRole } from '@prisma/client';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class TeamsService {
@@ -79,6 +80,20 @@ export class TeamsService {
     return team;
   }
 
+  /**
+   * Generates a fresh ANON/SERVICE_ROLE raw key pair along with their SHA-256 storage hashes.
+   */
+  private generateApiKeyPair() {
+    const anonRaw = 'kh_anon_' + crypto.randomBytes(32).toString('hex');
+    const serviceRaw = 'kh_service_' + crypto.randomBytes(32).toString('hex');
+    const anonHash = crypto.createHash('sha256').update(anonRaw).digest('hex');
+    const serviceHash = crypto.createHash('sha256').update(serviceRaw).digest('hex');
+    return { anonRaw, serviceRaw, anonHash, serviceHash };
+  }
+
+  /**
+   * Returns existing hashed API key metadata for a team, or creates and returns raw keys once.
+   */
   async getOrCreateApiKeys(teamId: string) {
     const existing = await this.prisma.apiKey.findMany({
       where: { teamId },
@@ -95,12 +110,7 @@ export class TeamsService {
       }));
     }
 
-    const crypto = require('crypto');
-    const anonRaw = 'kh_anon_' + crypto.randomBytes(32).toString('hex');
-    const serviceRaw = 'kh_service_' + crypto.randomBytes(32).toString('hex');
-
-    const anonHash = crypto.createHash('sha256').update(anonRaw).digest('hex');
-    const serviceHash = crypto.createHash('sha256').update(serviceRaw).digest('hex');
+    const { anonRaw, serviceRaw, anonHash, serviceHash } = this.generateApiKeyPair();
 
     await Promise.all([
       this.prisma.apiKey.create({
@@ -124,7 +134,44 @@ export class TeamsService {
     // Only return the raw keys once upon creation
     return [
       { name: 'anon', key: anonRaw, role: 'ANON' },
-      { name: 'service_role', key: serviceRaw, role: 'SERVICE_ROLE' }
+      { name: 'service_role', key: serviceRaw, role: 'SERVICE_ROLE' },
+    ];
+  }
+
+  /**
+   * Atomically replaces the team's ANON and SERVICE_ROLE API keys, returning the new raw
+   * credentials once upon rotation and recording an audit log entry.
+   */
+  async rotateApiKeys(teamId: string, actorUserId?: string) {
+    const team = await this.prisma.team.findUnique({ where: { id: teamId } });
+    if (!team) throw new NotFoundException('Team not found.');
+
+    const { anonRaw, serviceRaw, anonHash, serviceHash } = this.generateApiKeyPair();
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.apiKey.deleteMany({
+        where: { teamId, role: { in: ['ANON', 'SERVICE_ROLE'] } },
+      });
+      await tx.apiKey.createMany({
+        data: [
+          { teamId, name: 'anon', key: anonHash, role: 'ANON' },
+          { teamId, name: 'service_role', key: serviceHash, role: 'SERVICE_ROLE' },
+        ],
+      });
+      await tx.auditLog.create({
+        data: {
+          teamId,
+          userId: actorUserId,
+          action: 'TEAM.ROTATE_API_KEYS',
+          targetType: 'TEAM',
+          targetId: teamId,
+        },
+      });
+    });
+
+    return [
+      { name: 'anon', key: anonRaw, role: 'ANON' },
+      { name: 'service_role', key: serviceRaw, role: 'SERVICE_ROLE' },
     ];
   }
 
