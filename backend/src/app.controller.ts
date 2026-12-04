@@ -352,6 +352,17 @@ export class AppController {
     return this.teams.getOrCreateApiKeys(teamId);
   }
 
+  /**
+   * Rotates a team's ANON and SERVICE_ROLE API keys (requires ADMIN role).
+   */
+  @Post('teams/:teamId/keys/rotate')
+  async rotateTeamKeys(@Param('teamId') teamId: string, @Req() req: express.Request) {
+    const userId = (req as any).user.id as string;
+
+    await this.rbac.verifyTeamRole(userId, teamId, 'ADMIN');
+    return this.teams.rotateApiKeys(teamId, userId);
+  }
+
   // --- PROJECTS ENDPOINTS ---
 
   @Post('projects')
@@ -672,6 +683,19 @@ export class AppController {
     return this.databases.getDatabaseCredentials(id, teamId);
   }
 
+  /**
+   * Rotates a database instance's password (requires DEVELOPER access).
+   */
+  @Post('databases/:id/rotate-password')
+  async rotateDatabasePassword(
+    @Param('id') id: string,
+    @Req() req: express.Request,
+  ) {
+    const userId = (req as any).user.id as string;
+    await this.rbac.verifyDatabaseAccess(userId, id, 'DEVELOPER');
+    return this.databases.rotateDatabasePassword(id, userId);
+  }
+
   @Get('databases/:id/network')
   async getDatabaseNetworkRules(
     @Param('id') id: string,
@@ -799,6 +823,19 @@ export class AppController {
 
     await this.rbac.verifyBucketAccess(userId, id, 'DEVELOPER');
     return this.storage.getBucketCredentials(id, bucket.teamId);
+  }
+
+  /**
+   * Rotates a storage bucket's MinIO S3 access and secret keys (requires DEVELOPER access).
+   */
+  @Post('storage/buckets/:id/rotate-credentials')
+  async rotateBucketCredentials(
+    @Param('id') id: string,
+    @Req() req: express.Request,
+  ) {
+    const userId = (req as any).user.id as string;
+    await this.rbac.verifyBucketAccess(userId, id, 'DEVELOPER');
+    return this.storage.rotateBucketCredentials(id, userId);
   }
 
   @Public()
