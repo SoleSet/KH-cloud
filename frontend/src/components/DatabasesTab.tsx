@@ -21,7 +21,7 @@ export default function DatabasesTab() {
   const [loading, setLoading] = useState(databases === null);
   const [provisionOpen, setProvisionOpen] = useState(false);
   const [dbName, setDbName] = useState('');
-  const [dbType, setDbType] = useState<'POSTGRESQL' | 'REDIS' | 'MYSQL'>('POSTGRESQL');
+  const [dbType, setDbType] = useState<'POSTGRESQL' | 'REDIS' | 'MYSQL' | 'MONGODB'>('POSTGRESQL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Active database manager state
@@ -1348,7 +1348,7 @@ func main() {
               <div>
                 <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Database Engine</label>
                 <div className="grid grid-cols-3 gap-2">
-                  {(['POSTGRESQL', 'REDIS', 'MYSQL'] as const).map((type) => (
+                  {(['POSTGRESQL', 'REDIS', 'MYSQL', 'MONGODB'] as const).map((type) => (
                     <button
                       key={type}
                       type="button"
