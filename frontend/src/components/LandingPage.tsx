@@ -3,8 +3,19 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ArrowRight, Server, Database, Layers, Zap, HardDrive, Network,
-  Check, Globe, Terminal
+  ArrowRight,
+  Server,
+  Database,
+  Layers,
+  Zap,
+  HardDrive,
+  Mail,
+  Check,
+  Globe,
+  Sparkles,
+  ShieldCheck,
+  Menu,
+  X,
 } from 'lucide-react';
 import { getBaseDomain } from '@/lib/api';
 
@@ -28,8 +39,16 @@ const features = [
     color: '#7c3aed',
     bg: 'rgba(124,58,237,0.12)',
     border: 'rgba(124,58,237,0.2)',
-    title: 'Deploy from Git',
-    desc: 'Connect any repository and deploy in seconds. Automatic CI/CD with instant rollbacks.',
+    title: 'Zero-Downtime GitOps Deploys',
+    desc: 'Connect GitHub repositories and deploy with blue-green container staging, live build logs, and instant rollbacks.',
+  },
+  {
+    icon: Sparkles,
+    color: '#a78bfa',
+    bg: 'rgba(167,139,250,0.12)',
+    border: 'rgba(167,139,250,0.2)',
+    title: 'AI Deploy Assistant',
+    desc: 'Tenant-isolated AI powered by NVIDIA NIM that auto-analyzes repos, suggests faster Docker builds, and provisions resources.',
   },
   {
     icon: Database,
@@ -37,15 +56,15 @@ const features = [
     bg: 'rgba(59,130,246,0.12)',
     border: 'rgba(59,130,246,0.2)',
     title: 'Managed Databases',
-    desc: 'PostgreSQL, Redis, and MySQL with automatic backups, connection pooling, and metrics.',
+    desc: 'Isolated PostgreSQL, MySQL, Redis, and MongoDB instances with credential rotation and built-in query tools.',
   },
   {
     icon: HardDrive,
     color: '#22c55e',
     bg: 'rgba(34,197,94,0.12)',
     border: 'rgba(34,197,94,0.2)',
-    title: 'Object Storage',
-    desc: 'S3-compatible storage built into your workflow. Upload, preview, and share assets.',
+    title: 'S3 Object Storage',
+    desc: 'MinIO S3-compatible buckets with per-bucket isolated access keys, quota tracking, and instant asset previews.',
   },
   {
     icon: Zap,
@@ -53,23 +72,31 @@ const features = [
     bg: 'rgba(245,158,11,0.12)',
     border: 'rgba(245,158,11,0.2)',
     title: 'Edge Functions',
-    desc: 'Write and deploy serverless handlers at the edge. Zero cold starts, instant response.',
+    desc: 'Run sandboxed serverless JavaScript handlers in isolated V8 isolates with SSRF protection and live console logs.',
+  },
+  {
+    icon: Mail,
+    color: '#ec4899',
+    bg: 'rgba(236,72,153,0.12)',
+    border: 'rgba(236,72,153,0.2)',
+    title: 'Transactional Mail & SMTP',
+    desc: 'Built-in SMTP server and Resend-compatible REST API with custom domains and SPF/DKIM/DMARC verification.',
   },
   {
     icon: Globe,
     color: '#06b6d4',
     bg: 'rgba(6,182,212,0.12)',
     border: 'rgba(6,182,212,0.2)',
-    title: 'Custom Domains',
-    desc: 'Bring your own domain with automatic SSL, smart routing, and global CDN.',
+    title: 'Custom Domains & SSL',
+    desc: 'Attach custom domains with automatic Let’s Encrypt TLS, Traefik routing, and branded 404 fallback pages.',
   },
   {
-    icon: Network,
-    color: '#ec4899',
-    bg: 'rgba(236,72,153,0.12)',
-    border: 'rgba(236,72,153,0.2)',
-    title: 'Team Collaboration',
-    desc: 'Invite team members, set roles, and manage access across all your projects.',
+    icon: ShieldCheck,
+    color: '#10b981',
+    bg: 'rgba(16,185,129,0.12)',
+    border: 'rgba(16,185,129,0.2)',
+    title: 'Security & Encrypted Backups',
+    desc: 'Admin-approved access, team RBAC, Redis DDoS rate limiting, and AES-256 encrypted disaster recovery snapshots.',
   },
 ];
 
@@ -79,8 +106,8 @@ const plans = [
     price: '$0',
     period: '/mo',
     desc: 'For personal projects and experiments.',
-    items: ['1 team member', '3 active projects', '5 GB storage', 'Community support'],
-    cta: 'Start for free',
+    items: ['1 active project', '1 managed database', '1 edge function', 'AI Deploy Assistant', 'Community support'],
+    cta: 'Request access',
     featured: false,
   },
   {
@@ -88,16 +115,28 @@ const plans = [
     price: '$29',
     period: '/mo',
     desc: 'For teams shipping production apps.',
-    items: ['Unlimited teammates', '25 active projects', '50 GB storage', 'Custom domains', 'Priority support'],
-    cta: 'Start Pro trial',
+    items: [
+      '10 active projects',
+      '5 managed databases',
+      '10 edge functions',
+      '10 GB S3 object storage',
+      'Custom domains & SSL',
+      'Priority support',
+    ],
+    cta: 'Start Pro',
     featured: true,
   },
   {
     name: 'Enterprise',
     price: '$250',
     period: '/mo',
-    desc: 'For organizations with custom needs.',
-    items: ['Dedicated infrastructure', 'Custom resource limits', 'SLA coverage', '24/7 support'],
+    desc: 'For organizations with custom scale needs.',
+    items: [
+      'Unlimited projects & databases',
+      'Unlimited edge functions & S3',
+      'Encrypted remote backups',
+      'Dedicated SLA & support',
+    ],
     cta: 'Contact us',
     featured: false,
   },
@@ -105,6 +144,7 @@ const plans = [
 
 export default function LandingPage({ onEnterApp }: LandingProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -113,93 +153,98 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0b0d11', color: '#f1f3f6', overflowX: 'hidden' }}>
-
+    <div className="min-h-screen bg-[#0b0d11] text-[#f1f3f6] overflow-x-hidden">
       {/* ─── Navigation ─────────────────────────────────────────────────── */}
       <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          height: '60px',
-          borderBottom: scrolled ? '1px solid rgba(255,255,255,0.08)' : '1px solid transparent',
-          backgroundColor: scrolled ? 'rgba(11,13,17,0.9)' : 'transparent',
-          backdropFilter: scrolled ? 'blur(12px)' : 'none',
-          transition: 'all 0.2s ease',
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0 24px',
-        }}
+        className={`sticky top-0 z-50 border-b transition-all duration-200 ${
+          scrolled
+            ? 'border-white/10 bg-[#0b0d11]/90 backdrop-blur-md'
+            : 'border-transparent bg-transparent'
+        }`}
       >
-        <div style={{ maxWidth: '1100px', margin: '0 auto', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <img
-              src="/logo.png"
-              alt="KH Cloud"
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '9px',
-              }}
-            />
-            <span style={{ fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em', color: '#f1f3f6' }}>KH Cloud</span>
+        <div className="max-w-[1100px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <img src="/logo.png" alt="KH Cloud" className="w-8 h-8 rounded-lg" />
+            <span className="text-[15px] font-bold tracking-tight text-[#f1f3f6]">KH Cloud</span>
           </div>
 
-          {/* Nav links */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {['Features', 'Pricing', 'Docs'].map((link) => (
-              <a
-                key={link}
-                href={`#${link.toLowerCase()}`}
-                style={{
-                  padding: '6px 12px', borderRadius: '6px', fontSize: '13px', fontWeight: 500,
-                  color: '#9ba3af', textDecoration: 'none', transition: 'color 0.12s, background-color 0.12s',
-                }}
-                onMouseEnter={e => {
-                  const el = e.currentTarget as HTMLElement;
-                  el.style.color = '#f1f3f6';
-                  el.style.backgroundColor = 'rgba(255,255,255,0.06)';
-                }}
-                onMouseLeave={e => {
-                  const el = e.currentTarget as HTMLElement;
-                  el.style.color = '#9ba3af';
-                  el.style.backgroundColor = 'transparent';
-                }}
-              >
-                {link}
-              </a>
-            ))}
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-1.5">
+            <a
+              href="#features"
+              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
+            >
+              Features
+            </a>
+            <a
+              href="#pricing"
+              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
+            >
+              Pricing
+            </a>
+            <a
+              href="https://github.com/SoleSet/KH-cloud"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
+            >
+              Docs
+            </a>
             <button
               onClick={onEnterApp}
-              style={{
-                marginLeft: '8px',
-                display: 'flex', alignItems: 'center', gap: '6px',
-                height: '34px', padding: '0 16px',
-                borderRadius: '8px',
-                backgroundColor: '#7c3aed',
-                border: '1px solid rgba(124,58,237,0.5)',
-                color: '#fff',
-                fontSize: '13px', fontWeight: 500,
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
-                transition: 'all 0.15s',
-              }}
-              onMouseEnter={e => {
-                const el = e.currentTarget as HTMLElement;
-                el.style.backgroundColor = '#6d28d9';
-                el.style.boxShadow = '0 4px 16px rgba(124,58,237,0.4)';
-              }}
-              onMouseLeave={e => {
-                const el = e.currentTarget as HTMLElement;
-                el.style.backgroundColor = '#7c3aed';
-                el.style.boxShadow = '0 1px 3px rgba(0,0,0,0.4)';
-              }}
+              className="ml-2 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white text-[13px] font-medium shadow-sm transition-all cursor-pointer"
             >
               Launch console <ArrowRight size={13} />
             </button>
           </nav>
+
+          {/* Mobile Menu Toggle */}
+          <div className="flex md:hidden items-center gap-2">
+            <button
+              onClick={onEnterApp}
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-[#7c3aed] text-white text-xs font-medium"
+            >
+              Console <ArrowRight size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="p-2 rounded-lg border border-white/10 bg-white/[0.04] text-zinc-300"
+            >
+              {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Dropdown */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-white/10 bg-[#0e1015] px-4 py-3 flex flex-col gap-2">
+            <a
+              href="#features"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+            >
+              Features
+            </a>
+            <a
+              href="#pricing"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+            >
+              Pricing
+            </a>
+            <a
+              href="https://github.com/SoleSet/KH-cloud"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+            >
+              Docs &amp; GitHub
+            </a>
+          </div>
+        )}
       </header>
 
       {/* ─── Hero ───────────────────────────────────────────────────────── */}
@@ -207,183 +252,96 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
         variants={stagger}
         initial="hidden"
         animate="visible"
-        style={{ maxWidth: '1100px', margin: '0 auto', padding: '96px 24px 80px', textAlign: 'center' }}
+        className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-14 sm:pt-24 pb-12 sm:pb-20 text-center"
       >
-        {/* Badge */}
-        <motion.div variants={fadeUp} style={{ display: 'flex', justifyContent: 'center', marginBottom: '28px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '7px',
-            padding: '5px 14px', borderRadius: '9999px',
-            backgroundColor: 'rgba(124,58,237,0.12)',
-            border: '1px solid rgba(124,58,237,0.3)',
-            fontSize: '12px', fontWeight: 500, color: '#c4b5fd',
-          }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#7c3aed', boxShadow: '0 0 8px rgba(124,58,237,0.8)' }} />
-            Now in production — deploy in seconds
+        <motion.div variants={fadeUp} className="flex justify-center mb-6 sm:mb-7">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#7c3aed]/15 border border-[#7c3aed]/30 text-xs font-medium text-[#c4b5fd]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#7c3aed] shadow-[0_0_8px_rgba(124,58,237,0.8)]" />
+            Self-hosted PaaS + AI Deploy Assistant
           </div>
         </motion.div>
 
-        {/* Headline */}
         <motion.h1
           variants={fadeUp}
-          style={{
-            fontSize: 'clamp(38px, 6vw, 68px)',
-            fontWeight: 700,
-            letterSpacing: '-0.04em',
-            lineHeight: 1.08,
-            color: '#f1f3f6',
-            marginBottom: '20px',
-            maxWidth: '800px',
-            margin: '0 auto 20px',
-          }}
+          className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] text-[#f1f3f6] max-w-[820px] mx-auto mb-5"
         >
           The cloud platform built for{' '}
-          <span style={{
-            background: 'linear-gradient(135deg, #a78bfa, #7c3aed)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-          }}>
+          <span className="bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] bg-clip-text text-transparent">
             teams that ship.
           </span>
         </motion.h1>
 
-        {/* Subtitle */}
         <motion.p
           variants={fadeUp}
-          style={{
-            fontSize: '16px', color: '#9ba3af', lineHeight: 1.7,
-            maxWidth: '560px', margin: '0 auto 36px',
-          }}
+          className="text-sm sm:text-base text-[#9ba3af] leading-relaxed max-w-[600px] mx-auto mb-8 sm:mb-9 px-2"
         >
-          Deploy apps, manage databases, store objects, and run edge functions — 
-          all from one beautifully designed control plane.
+          Deploy GitHub apps with zero-downtime blue-green builds, provision PostgreSQL, MySQL, Redis, and MongoDB,
+          store S3 objects, run Edge Functions, send transactional mail, and get instant help from your isolated AI Deploy Assistant.
         </motion.p>
 
-        {/* CTA buttons */}
-        <motion.div variants={fadeUp} style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-3 justify-center items-center">
           <button
             onClick={onEnterApp}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              height: '44px', padding: '0 24px',
-              borderRadius: '10px',
-              backgroundColor: '#7c3aed',
-              border: '1px solid rgba(124,58,237,0.5)',
-              color: '#fff', fontSize: '14px', fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 4px 20px rgba(124,58,237,0.35)',
-              transition: 'all 0.15s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#6d28d9';
-              el.style.boxShadow = '0 6px 28px rgba(124,58,237,0.5)';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#7c3aed';
-              el.style.boxShadow = '0 4px 20px rgba(124,58,237,0.35)';
-            }}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[10px] bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white text-sm font-semibold shadow-[0_4px_20px_rgba(124,58,237,0.35)] transition-all cursor-pointer"
           >
-            Get started free <ArrowRight size={15} />
+            Get started <ArrowRight size={15} />
           </button>
           <a
             href="#features"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              height: '44px', padding: '0 24px',
-              borderRadius: '10px',
-              backgroundColor: '#181b22',
-              border: '1px solid rgba(255,255,255,0.1)',
-              color: '#d1d5db', fontSize: '14px', fontWeight: 500,
-              cursor: 'pointer', textDecoration: 'none',
-              transition: 'all 0.15s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#1e222c';
-              el.style.borderColor = 'rgba(255,255,255,0.18)';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#181b22';
-              el.style.borderColor = 'rgba(255,255,255,0.1)';
-            }}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[10px] bg-[#181b22] hover:bg-[#1e222c] border border-white/10 hover:border-white/20 text-[#d1d5db] text-sm font-medium transition-all"
           >
-            View platform
+            Explore platform
           </a>
         </motion.div>
 
-        {/* Stats */}
         <motion.div
           variants={fadeUp}
-          style={{
-            display: 'flex', justifyContent: 'center', gap: '40px',
-            marginTop: '60px', flexWrap: 'wrap',
-          }}
+          className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-10 max-w-[700px] mx-auto mt-12 sm:mt-16"
         >
-          {[['10k+', 'Deployments'], ['99.9%', 'Uptime SLA'], ['<50ms', 'Response time'], ['24/7', 'Support']].map(([val, label]) => (
-            <div key={label} style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '22px', fontWeight: 700, color: '#f1f3f6', letterSpacing: '-0.03em' }}>{val}</div>
-              <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>{label}</div>
+          {[
+            ['4 Engines', 'Postgres · MySQL · Redis · Mongo'],
+            ['Zero-Downtime', 'Blue-Green Deploys'],
+            ['V8 Isolates', 'Sandboxed Edge Functions'],
+            ['AI Guided', 'Repo Auto-Analyze'],
+          ].map(([val, label]) => (
+            <div key={label} className="text-center">
+              <div className="text-lg sm:text-[22px] font-bold text-[#f1f3f6] tracking-tight">{val}</div>
+              <div className="text-[11px] sm:text-xs text-[#6b7280] mt-1">{label}</div>
             </div>
           ))}
         </motion.div>
       </motion.section>
 
       {/* ─── Dashboard preview card ───────────────────────────────────── */}
-      <section style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 24px 80px' }}>
-        <div style={{
-          backgroundColor: '#111318',
-          border: '1px solid rgba(255,255,255,0.08)',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          boxShadow: '0 32px 80px rgba(0,0,0,0.5)',
-        }}>
-          {/* Fake browser bar */}
-          <div style={{
-            height: '40px', backgroundColor: '#0e1015',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
-            display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
-          }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ef4444', opacity: 0.7 }} />
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f59e0b', opacity: 0.7 }} />
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#22c55e', opacity: 0.7 }} />
-            <div style={{
-              flex: 1, marginLeft: '8px', height: '22px',
-              backgroundColor: '#181b22', borderRadius: '6px',
-              border: '1px solid rgba(255,255,255,0.06)',
-              display: 'flex', alignItems: 'center', padding: '0 12px',
-              fontSize: '11px', color: '#4b5563',
-            }}>
+      <section className="max-w-[1100px] mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
+        <div className="bg-[#111318] border border-white/[0.08] rounded-2xl overflow-hidden shadow-[0_32px_80px_rgba(0,0,0,0.5)]">
+          <div className="h-10 bg-[#0e1015] border-b border-white/[0.06] flex items-center px-4 gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]/70" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e]/70" />
+            <div className="flex-1 ml-2 h-6 bg-[#181b22] rounded-md border border-white/[0.06] flex items-center px-3 text-[11px] text-[#6b7280] truncate">
               cloud.{getBaseDomain()}
             </div>
           </div>
 
-          {/* Fake dashboard content */}
-          <div style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+          <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { label: 'Active Projects', value: '12', color: '#7c3aed', icon: Layers },
-              { label: 'Databases', value: '4', color: '#3b82f6', icon: Database },
-              { label: 'Storage Used', value: '78 GB', color: '#22c55e', icon: HardDrive },
-              { label: 'Edge Functions', value: '22', color: '#f59e0b', icon: Zap },
+              { label: 'Managed Databases', value: '4 Engines', color: '#3b82f6', icon: Database },
+              { label: 'S3 Object Storage', value: 'MinIO S3', color: '#22c55e', icon: HardDrive },
+              { label: 'Edge & Mail APIs', value: 'Isolated', color: '#f59e0b', icon: Zap },
             ].map(({ label, value, color, icon: Icon }) => (
-              <div
-                key={label}
-                style={{
-                  backgroundColor: '#181b22',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: '10px',
-                  padding: '16px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', color: '#6b7280', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
-                  <div style={{ width: '28px', height: '28px', borderRadius: '7px', backgroundColor: `${color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div key={label} className="bg-[#181b22] border border-white/[0.07] rounded-[10px] p-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-[11px] text-[#6b7280] font-medium uppercase tracking-wider">{label}</span>
+                  <div
+                    className="w-7 h-7 rounded-[7px] flex items-center justify-center"
+                    style={{ backgroundColor: `${color}20` }}
+                  >
                     <Icon size={13} style={{ color }} />
                   </div>
                 </div>
-                <div style={{ fontSize: '24px', fontWeight: 700, color: '#f1f3f6', letterSpacing: '-0.03em' }}>{value}</div>
+                <div className="text-xl sm:text-2xl font-bold text-[#f1f3f6] tracking-tight">{value}</div>
               </div>
             ))}
           </div>
@@ -391,49 +349,35 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
       </section>
 
       {/* ─── Features ───────────────────────────────────────────────────── */}
-      <section id="features" style={{ maxWidth: '1100px', margin: '0 auto', padding: '40px 24px 80px' }}>
-        <div style={{ marginBottom: '48px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.08em',
-            color: '#7c3aed', marginBottom: '12px',
-          }}>
+      <section id="features" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16">
+        <div className="mb-10 sm:mb-12">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
             <Zap size={11} /> Platform features
           </div>
-          <h2 style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-0.03em', color: '#f1f3f6', marginBottom: '12px' }}>
-            Everything in one place
+          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
+            Everything in one control plane
           </h2>
-          <p style={{ fontSize: '15px', color: '#9ba3af', maxWidth: '520px' }}>
-            One control plane for all your infrastructure. No tab switching. No context loss.
+          <p className="text-sm sm:text-[15px] text-[#9ba3af] max-w-[560px]">
+            Built for speed, strict multi-tenant isolation, and full-stack productivity — from Git push to production SSL.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {features.map((f) => {
             const Icon = f.icon;
             return (
               <div
                 key={f.title}
-                style={{
-                  backgroundColor: '#111318',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  borderRadius: '12px',
-                  padding: '20px',
-                  transition: 'border-color 0.15s',
-                }}
-                onMouseEnter={e => ((e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.14)')}
-                onMouseLeave={e => ((e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.07)')}
+                className="bg-[#111318] border border-white/[0.07] hover:border-white/[0.15] rounded-xl p-5 transition-colors"
               >
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '9px',
-                  backgroundColor: f.bg, border: `1px solid ${f.border}`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  marginBottom: '14px',
-                }}>
+                <div
+                  className="w-9 h-9 rounded-[9px] flex items-center justify-center mb-3.5"
+                  style={{ backgroundColor: f.bg, border: `1px solid ${f.border}` }}
+                >
                   <Icon size={16} style={{ color: f.color }} />
                 </div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6', marginBottom: '6px' }}>{f.title}</h3>
-                <p style={{ fontSize: '13px', color: '#6b7280', lineHeight: 1.6 }}>{f.desc}</p>
+                <h3 className="text-sm font-semibold text-[#f1f3f6] mb-1.5">{f.title}</h3>
+                <p className="text-[13px] text-[#8a929e] leading-relaxed">{f.desc}</p>
               </div>
             );
           })}
@@ -441,90 +385,76 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
       </section>
 
       {/* ─── Pricing ────────────────────────────────────────────────────── */}
-      <section id="pricing" style={{ maxWidth: '1100px', margin: '0 auto', padding: '40px 24px 80px' }}>
-        <div style={{ marginBottom: '48px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.08em',
-            color: '#7c3aed', marginBottom: '12px',
-          }}>
+      <section id="pricing" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16 pb-20">
+        <div className="mb-10 sm:mb-12">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
             Pricing
           </div>
-          <h2 style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-0.03em', color: '#f1f3f6', marginBottom: '12px' }}>
-            Simple, transparent pricing
+          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
+            Simple, transparent plans
           </h2>
-          <p style={{ fontSize: '15px', color: '#9ba3af' }}>
-            Start free. Scale as you grow. No hidden fees.
+          <p className="text-sm sm:text-[15px] text-[#9ba3af]">
+            Start on Hobby once approved by an admin. Upgrade your workspace anytime.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', alignItems: 'start' }}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
           {plans.map((plan) => (
             <div
               key={plan.name}
-              style={{
-                backgroundColor: plan.featured ? '#13111a' : '#111318',
-                border: plan.featured ? '1px solid rgba(124,58,237,0.4)' : '1px solid rgba(255,255,255,0.07)',
-                borderRadius: '14px',
-                padding: '24px',
-                position: 'relative',
-                boxShadow: plan.featured ? '0 8px 32px rgba(124,58,237,0.15)' : 'none',
-              }}
+              className={`relative rounded-[14px] p-6 flex flex-col justify-between ${
+                plan.featured
+                  ? 'bg-[#13111a] border border-[#7c3aed]/40 shadow-[0_8px_32px_rgba(124,58,237,0.15)]'
+                  : 'bg-[#111318] border border-white/[0.07]'
+              }`}
             >
               {plan.featured && (
-                <div style={{
-                  position: 'absolute', top: '-1px', left: '20px', right: '20px',
-                  height: '2px', background: 'linear-gradient(90deg, transparent, #7c3aed, transparent)',
-                }} />
-              )}
-              {plan.featured && (
-                <div style={{
-                  position: 'absolute', top: '16px', right: '16px',
-                  padding: '3px 10px', borderRadius: '9999px', fontSize: '10px',
-                  fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em',
-                  backgroundColor: 'rgba(124,58,237,0.2)', color: '#a78bfa',
-                  border: '1px solid rgba(124,58,237,0.3)',
-                }}>
-                  Popular
-                </div>
-              )}
-              <div style={{ marginBottom: '20px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 500, color: plan.featured ? '#c4b5fd' : '#9ba3af', marginBottom: '8px' }}>
-                  {plan.name}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '36px', fontWeight: 700, letterSpacing: '-0.04em', color: '#f1f3f6' }}>{plan.price}</span>
-                  <span style={{ fontSize: '13px', color: '#6b7280' }}>{plan.period}</span>
-                </div>
-                <p style={{ fontSize: '12px', color: '#6b7280' }}>{plan.desc}</p>
-              </div>
-              <div style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {plan.items.map((item) => (
-                  <div key={item} style={{ display: 'flex', alignItems: 'center', gap: '9px', fontSize: '13px', color: '#d1d5db' }}>
-                    <div style={{
-                      width: '16px', height: '16px', borderRadius: '50%', flexShrink: 0,
-                      backgroundColor: plan.featured ? 'rgba(124,58,237,0.2)' : 'rgba(255,255,255,0.06)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      <Check size={9} style={{ color: plan.featured ? '#a78bfa' : '#6b7280' }} />
-                    </div>
-                    {item}
+                <>
+                  <div
+                    className="absolute -top-px left-5 right-5 h-[2px]"
+                    style={{ background: 'linear-gradient(90deg, transparent, #7c3aed, transparent)' }}
+                  />
+                  <div className="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-[#7c3aed]/20 text-[#a78bfa] border border-[#7c3aed]/30">
+                    Popular
                   </div>
-                ))}
+                </>
+              )}
+
+              <div>
+                <div className="mb-5">
+                  <div className={`text-[13px] font-medium mb-2 ${plan.featured ? 'text-[#c4b5fd]' : 'text-[#9ba3af]'}`}>
+                    {plan.name}
+                  </div>
+                  <div className="flex items-baseline gap-1 mb-2">
+                    <span className="text-4xl font-bold tracking-tight text-[#f1f3f6]">{plan.price}</span>
+                    <span className="text-[13px] text-[#6b7280]">{plan.period}</span>
+                  </div>
+                  <p className="text-xs text-[#6b7280]">{plan.desc}</p>
+                </div>
+
+                <div className="mb-6 flex flex-col gap-2.5">
+                  {plan.items.map((item) => (
+                    <div key={item} className="flex items-center gap-2.5 text-[13px] text-[#d1d5db]">
+                      <div
+                        className={`w-4 h-4 rounded-full shrink-0 flex items-center justify-center ${
+                          plan.featured ? 'bg-[#7c3aed]/20' : 'bg-white/[0.06]'
+                        }`}
+                      >
+                        <Check size={9} className={plan.featured ? 'text-[#a78bfa]' : 'text-[#6b7280]'} />
+                      </div>
+                      {item}
+                    </div>
+                  ))}
+                </div>
               </div>
+
               <button
                 onClick={onEnterApp}
-                style={{
-                  width: '100%', height: '38px',
-                  borderRadius: '8px',
-                  backgroundColor: plan.featured ? '#7c3aed' : '#181b22',
-                  border: plan.featured ? '1px solid rgba(124,58,237,0.5)' : '1px solid rgba(255,255,255,0.1)',
-                  color: plan.featured ? '#fff' : '#d1d5db',
-                  fontSize: '13px', fontWeight: 500,
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  transition: 'all 0.15s',
-                  boxShadow: plan.featured ? '0 2px 8px rgba(124,58,237,0.3)' : 'none',
-                }}
+                className={`w-full h-10 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  plan.featured
+                    ? 'bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white shadow-[0_2px_8px_rgba(124,58,237,0.3)]'
+                    : 'bg-[#181b22] hover:bg-[#1e222c] border border-white/10 text-[#d1d5db]'
+                }`}
               >
                 {plan.cta} <ArrowRight size={13} />
               </button>
@@ -534,37 +464,39 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
       </section>
 
       {/* ─── Footer ────────────────────────────────────────────────────── */}
-      <footer style={{
-        borderTop: '1px solid rgba(255,255,255,0.06)',
-        backgroundColor: '#0e1015',
-        padding: '32px 24px',
-      }}>
-        <div style={{
-          maxWidth: '1100px', margin: '0 auto',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: '24px', height: '24px', borderRadius: '7px',
-              background: 'linear-gradient(135deg, #7c3aed, #6d28d9)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <span style={{ fontSize: '9px', fontWeight: 800, color: '#fff' }}>KH</span>
+      <footer className="border-t border-white/[0.06] bg-[#0e1015] px-4 sm:px-6 py-8">
+        <div className="max-w-[1100px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="flex items-center gap-2.5">
+            <div className="w-6 h-6 rounded-[7px] bg-gradient-to-br from-[#7c3aed] to-[#6d28d9] flex items-center justify-center">
+              <span className="text-[9px] font-extrabold text-white">KH</span>
             </div>
-            <span style={{ fontSize: '13px', color: '#6b7280' }}>© 2026 KH Cloud. All rights reserved.</span>
+            <span className="text-[13px] text-[#6b7280]">© 2026 KH Cloud by SoleSet. All rights reserved.</span>
           </div>
-          <div style={{ display: 'flex', gap: '20px' }}>
-            {['Terms', 'Privacy', 'Status', 'Docs'].map((link) => (
-              <a
-                key={link}
-                href="#"
-                style={{ fontSize: '13px', color: '#6b7280', textDecoration: 'none', transition: 'color 0.12s' }}
-                onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#9ba3af')}
-                onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = '#6b7280')}
-              >
-                {link}
-              </a>
-            ))}
+          <div className="flex flex-wrap justify-center gap-5">
+            <a
+              href="https://github.com/SoleSet/KH-cloud"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
+            >
+              GitHub
+            </a>
+            <a
+              href="https://github.com/SoleSet/KH-cloud/blob/main/SECURITY.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
+            >
+              Security
+            </a>
+            <a
+              href="https://github.com/SoleSet/KH-cloud/blob/main/CONTRIBUTING.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
+            >
+              Contributing
+            </a>
           </div>
         </div>
       </footer>
