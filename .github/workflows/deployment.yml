@@ -72,7 +72,11 @@ jobs:
               export DOCKER_BUILDKIT=1
               export COMPOSE_DOCKER_CLI_BUILD=1
               docker compose -f docker-compose.prod.yml build backend frontend
-              docker compose -f docker-compose.prod.yml up -d
+              if ! docker compose -f docker-compose.prod.yml up -d; then
+                echo "Waiting for in-progress container removal before retrying..."
+                sleep 8
+                docker compose -f docker-compose.prod.yml up -d --remove-orphans
+              fi
             "
 
             echo "=== [3/4] Verifying container status & Prisma schema ==="
