@@ -161,8 +161,13 @@ describe('AiService & AiController (NVIDIA NIM + Tenant Isolation) Suite', () =>
     const controller = new AiController(service);
     await controller.chat(
       { user: { id: 'auth-user-1' } } as any,
-      { teamId: 'team-1', messages: [{ role: 'user', content: 'hi' }] },
+      { teamId: 'team-1', messages: [{ role: 'user', content: 'hi' }], context: { activeTab: 'projects' } },
     );
-    expect(chatSpy).toHaveBeenCalledWith('auth-user-1', 'team-1', [{ role: 'user', content: 'hi' }]);
+    expect(chatSpy).toHaveBeenCalledWith(
+      'auth-user-1',
+      'team-1',
+      [{ role: 'user', content: 'hi' }],
+      { activeTab: 'projects' },
+    );
   });
 });
