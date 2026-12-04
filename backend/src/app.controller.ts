@@ -598,7 +598,7 @@ export class AppController {
   }
 
   @Public()
-  @Post('github/webhook')
+  @Post(['github/webhook', 'webhooks/github'])
   async handleGithubWebhook(
     @Body() payload: any,
     @Headers('x-github-event') event: string,
