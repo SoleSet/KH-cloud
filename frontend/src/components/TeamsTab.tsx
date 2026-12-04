@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
 import {
   Plus, Loader2, Mail, Clock, Copy, Check, User, UserPlus, Shield,
-  UserCheck, UserX, AlertCircle, ChevronDown, Trash2, ArrowRight, Sparkles, Building
+  UserCheck, UserX, AlertCircle, ChevronDown, Trash2, ArrowRight, Sparkles, Building,
+  Key, RefreshCw
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
 
@@ -34,6 +35,8 @@ function RoleBadge({ role }: { role: string }) {
 
 export default function TeamsTab() {
   const { activeTeam, setActiveTeam, teams, setTeams, user } = useAppStore();
+  const activeTeamIdRef = useRef<string | null>(null);
+  activeTeamIdRef.current = activeTeam?.id ?? null;
   const { confirm, alert } = useDialog();
   const { canManageTeam, isOwner, isAdmin, isViewer, role } = useTeamRole();
 
@@ -41,6 +44,9 @@ export default function TeamsTab() {
   const [invites, setInvites] = useState<any[]>([]);
   const [incomingInvites, setIncomingInvites] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [apiKeys, setApiKeys] = useState<any[]>([]);
+  const [freshRawKeys, setFreshRawKeys] = useState<any[] | null>(null);
+  const [rotatingKeys, setRotatingKeys] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -78,14 +84,16 @@ export default function TeamsTab() {
     if (!activeTeam) return;
     setLoading(true);
     try {
-      const [membersData, invitesData, auditData] = await Promise.all([
+      const [membersData, invitesData, auditData, keysData] = await Promise.all([
         apiRequest(`/teams/${activeTeam.id}/members`),
         apiRequest(`/teams/${activeTeam.id}/invites`),
         apiRequest(`/teams/${activeTeam.id}/audit`),
+        apiRequest(`/teams/${activeTeam.id}/keys`).catch(() => []),
       ]);
       setMembers(Array.isArray(membersData) ? membersData : []);
       setInvites(Array.isArray(invitesData) ? invitesData : []);
       setAuditLogs(Array.isArray(auditData) ? auditData : []);
+      setApiKeys(Array.isArray(keysData) ? keysData : []);
     } catch (err) {
       console.error('Failed to fetch team data:', err);
     } finally {
@@ -94,9 +102,51 @@ export default function TeamsTab() {
   };
 
   useEffect(() => {
+    setFreshRawKeys(null);
     fetchData();
     fetchIncomingInvites();
   }, [activeTeam, user]);
+
+  /**
+   * Rotates ANON and SERVICE_ROLE API keys for the initiating team and reveals raw keys once if still active.
+   */
+  const handleRotateApiKeys = async () => {
+    if (!activeTeam || rotatingKeys) return;
+    const initiatingTeamId = activeTeam.id;
+    const confirmed = await confirm({
+      title: 'Rotate Team API Keys',
+      message: 'This immediately invalidates your current ANON and SERVICE_ROLE API keys across storage REST endpoints and edge functions. You will only see the new raw keys once. Continue?',
+      confirmText: 'Rotate API Keys',
+      isDanger: true,
+    });
+    if (!confirmed) return;
+
+    setRotatingKeys(true);
+    try {
+      const rotated = await apiRequest(`/teams/${initiatingTeamId}/keys/rotate`, {
+        method: 'POST',
+      });
+      if (Array.isArray(rotated) && activeTeamIdRef.current === initiatingTeamId) {
+        setFreshRawKeys(rotated);
+      }
+      if (activeTeamIdRef.current === initiatingTeamId) {
+        await fetchData();
+      }
+      alert({
+        title: 'Team API Keys Rotated',
+        message: 'Copy and store your new raw ANON and SERVICE_ROLE keys now — they will not be shown again.',
+        type: 'success',
+      });
+    } catch (err: any) {
+      alert({
+        title: 'Rotation Failed',
+        message: err.message || 'Failed to rotate team API keys.',
+        type: 'error',
+      });
+    } finally {
+      setRotatingKeys(false);
+    }
+  };
 
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -495,6 +545,103 @@ export default function TeamsTab() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Team API Keys */}
+              {(!isViewer || apiKeys.length > 0 || freshRawKeys) && (
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>
+                      Team API Keys (REST & Edge)
+                    </div>
+                    {isOwnerOrAdmin && (
+                      <button
+                        onClick={handleRotateApiKeys}
+                        disabled={rotatingKeys}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '5px',
+                          height: '24px', padding: '0 10px', borderRadius: '6px',
+                          backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.22)',
+                          color: '#f87171', fontSize: '11px', fontWeight: 600,
+                          cursor: rotatingKeys ? 'not-allowed' : 'pointer',
+                          opacity: rotatingKeys ? 0.6 : 1,
+                        }}
+                      >
+                        <RefreshCw size={11} className={rotatingKeys ? 'animate-spin' : ''} />
+                        {rotatingKeys ? 'Rotating...' : 'Rotate API Keys'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{
+                    backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+                    borderRadius: '12px', overflow: 'hidden',
+                  }}>
+                    {freshRawKeys && (
+                      <div style={{
+                        padding: '12px 16px',
+                        backgroundColor: 'rgba(245,158,11,0.08)',
+                        borderBottom: '1px solid rgba(245,158,11,0.2)',
+                        display: 'flex', flexDirection: 'column', gap: '8px',
+                      }}>
+                        <div style={{ fontSize: '11px', fontWeight: 600, color: '#fbbf24' }}>
+                          New raw API keys generated — copy them now; only SHA-256 hashes remain visible after reload.
+                        </div>
+                        {freshRawKeys.map((k: any) => (
+                          <div key={k.role} style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '7px', padding: '6px 10px' }}>
+                            <RoleBadge role={k.role} />
+                            <code style={{ flex: 1, fontSize: '11px', fontFamily: 'monospace', color: '#e5e7eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {k.key}
+                            </code>
+                            <button
+                              onClick={() => handleCopyText(k.key, `raw-${k.role}`)}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === `raw-${k.role}` ? '#22c55e' : '#9ba3af', display: 'flex' }}
+                              title="Copy raw API key"
+                            >
+                              {copiedId === `raw-${k.role}` ? <Check size={12} /> : <Copy size={12} />}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {apiKeys.length === 0 ? (
+                      <div style={{ padding: '24px', textAlign: 'center', color: '#4b5563', fontSize: '12px' }}>
+                        No API key records visible for your role.
+                      </div>
+                    ) : (
+                      apiKeys.map((k: any, i: number) => (
+                        <div key={k.id || k.role} style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                          padding: '12px 16px', gap: '12px',
+                          borderBottom: i < apiKeys.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                            <div style={{
+                              width: '28px', height: '28px', borderRadius: '7px', flexShrink: 0,
+                              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.08)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            }}>
+                              <Key size={12} style={{ color: '#a78bfa' }} />
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e5e7eb' }}>{k.name}</span>
+                                <RoleBadge role={k.role} />
+                              </div>
+                              <div style={{ fontSize: '10px', fontFamily: 'monospace', color: '#6b7280', marginTop: '2px' }}>
+                                SHA-256 fingerprint: {typeof k.key === 'string' ? `${k.key.substring(0, 16)}...` : 'Stored'}
+                              </div>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '10px', color: '#4b5563', flexShrink: 0 }}>
+                            {k.createdAt ? new Date(k.createdAt).toLocaleDateString() : 'Active'}
+                          </span>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               )}

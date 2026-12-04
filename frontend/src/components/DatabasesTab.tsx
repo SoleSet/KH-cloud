@@ -53,6 +53,7 @@ export default function DatabasesTab() {
   const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<any | null>(null);
   const [showDbPassword, setShowDbPassword] = useState(false);
+  const [rotatingPassword, setRotatingPassword] = useState(false);
 
   // Network & Firewall state
   const [networkRules, setNetworkRules] = useState<Array<{ ip: string; description: string; addedAt?: string }>>([]);
@@ -86,6 +87,51 @@ export default function DatabasesTab() {
       console.error(err);
     } finally {
       setTablesLoading(false);
+    }
+  };
+
+  /**
+   * Rotates the active database password via API and updates local state only if the same database remains active.
+   */
+  const handleRotateDbPassword = async () => {
+    if (!activeDb || rotatingPassword) return;
+    const initiatingDbId = activeDb.id;
+    const confirmed = await confirm({
+      title: 'Rotate Database Password',
+      message: `Generating a new password for "${activeDb.name}" will immediately invalidate the current password. Update your connected applications with the new URI. Continue?`,
+      confirmText: 'Rotate Password',
+      isDanger: true,
+    });
+    if (!confirmed) return;
+
+    setRotatingPassword(true);
+    try {
+      const updated = await apiRequest(`/databases/${initiatingDbId}/rotate-password`, {
+        method: 'POST',
+      });
+      setActiveDb((prev: any) =>
+        prev && prev.id === initiatingDbId ? { ...prev, ...updated, password: updated.password } : prev,
+      );
+      if (Array.isArray(databases)) {
+        setDatabases(databases.map((d: any) => (d.id === updated.id ? { ...d, password: updated.password } : d)));
+      }
+      setShowDbPassword(true);
+      alert({
+        title: updated.synced === false ? 'Password Rotated (Sync Pending)' : 'Database Password Rotated',
+        message:
+          updated.synced === false
+            ? 'Password was updated in KH Cloud, but the database container could not be reached. Open credentials or retry later to sync.'
+            : 'New database password is active. Copy your updated connection string.',
+        type: updated.synced === false ? 'warning' : 'success',
+      });
+    } catch (err: any) {
+      alert({
+        title: 'Rotation Failed',
+        message: err.message || 'Failed to rotate database password.',
+        type: 'error',
+      });
+    } finally {
+      setRotatingPassword(false);
     }
   };
 
@@ -806,6 +852,24 @@ export default function DatabasesTab() {
                         >
                           {copiedId === activeDb.id + '-pw' ? <Check size={12} /> : <Copy size={12} />}
                         </button>
+                        {canWrite && (
+                          <button
+                            onClick={handleRotateDbPassword}
+                            disabled={rotatingPassword}
+                            title="Rotate database password"
+                            style={{
+                              display: 'inline-flex', alignItems: 'center', gap: '4px',
+                              height: '22px', padding: '0 8px', borderRadius: '5px', flexShrink: 0,
+                              backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.22)',
+                              color: '#f87171', fontSize: '10px', fontWeight: 600,
+                              cursor: rotatingPassword ? 'not-allowed' : 'pointer',
+                              opacity: rotatingPassword ? 0.6 : 1,
+                            }}
+                          >
+                            <RefreshCw size={10} className={rotatingPassword ? 'animate-spin' : ''} />
+                            {rotatingPassword ? 'Rotating...' : 'Rotate'}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
