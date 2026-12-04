@@ -226,6 +226,7 @@ enum DatabaseType {
   POSTGRESQL
   REDIS
   MYSQL
+  MONGODB
 }
 
 model DatabaseInstance {

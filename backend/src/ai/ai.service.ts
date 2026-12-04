@@ -99,7 +99,7 @@ const AI_TOOLS = [
           name: { type: 'string', description: 'Database name.' },
           type: {
             type: 'string',
-            enum: ['POSTGRESQL', 'MYSQL', 'REDIS'],
+            enum: ['POSTGRESQL', 'MYSQL', 'REDIS', 'MONGODB'],
             description: 'Database engine type.',
           },
         },
@@ -582,7 +582,9 @@ export class AiService {
                   ? `postgresql://<username>:<password>@${db.host}:${db.port}/${db.dbName}`
                   : db.type === 'REDIS'
                     ? `redis://:<password>@${db.host}:${db.port}`
-                    : `mysql://<username>:<password>@${db.host}:${db.port}/${db.dbName}`,
+                    : db.type === 'MONGODB'
+                      ? `mongodb://<username>:<password>@${db.host}:${db.port}/${db.dbName}?authSource=${db.dbName}`
+                      : `mysql://<username>:<password>@${db.host}:${db.port}/${db.dbName}`,
             },
           };
         }

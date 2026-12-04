@@ -25,6 +25,9 @@ export class DatabasesService implements OnModuleInit {
     this.syncAllRedisDatabases().catch((err) => {
       this.logger.warn(`Redis initial sync note: ${err.message}`);
     });
+    this.syncAllMongoDatabases().catch((err) => {
+      this.logger.warn(`MongoDB initial sync note: ${err.message}`);
+    });
   }
 
   async syncAllPostgresDatabases() {
@@ -75,6 +78,22 @@ export class DatabasesService implements OnModuleInit {
     }
   }
 
+  async syncAllMongoDatabases() {
+    try {
+      const mongoDbs = await this.prisma.databaseInstance.findMany({
+        where: { type: 'MONGODB' as DatabaseType },
+      });
+      for (const db of mongoDbs) {
+        if (db.username && db.password && db.dbName) {
+          await this.provisionMongoDatabase(db.username, db.password, db.dbName);
+        }
+      }
+      this.logger.log(`Verified and synced ${mongoDbs.length} MongoDB instances in kh-cloud-mongodb`);
+    } catch (err: any) {
+      this.logger.warn(`Failed to sync MongoDB instances: ${err.message}`);
+    }
+  }
+
   /**
    * Provisions a new isolated database instance (PostgreSQL, MySQL, or Redis) for a team.
    */
@@ -99,7 +118,14 @@ export class DatabasesService implements OnModuleInit {
     const cleanDbName = data.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'db';
     const baseDomain = process.env.BASE_DOMAIN || 'khawarahemad.com';
     const host = `${cleanDbName}-${teamPrefix}-${data.type.toLowerCase()}.db.${baseDomain}`;
-    const port = data.type === 'POSTGRESQL' ? 5432 : data.type === 'REDIS' ? 6379 : 3306;
+    const port =
+      data.type === 'POSTGRESQL'
+        ? 5432
+        : data.type === 'REDIS'
+          ? 6379
+          : data.type === ('MONGODB' as DatabaseType)
+            ? 27017
+            : 3306;
     // Scope engine credentials by both teamId and database ID (<= 28 chars for MySQL 32-char username limit)
     const username = `${cleanDbName.substring(0, 12)}_${cleanTeamId.substring(0, 6)}_${idPrefix}_u`;
     const password = crypto.randomBytes(32).toString('hex');
@@ -188,6 +214,10 @@ export class DatabasesService implements OnModuleInit {
     if (type === 'REDIS') {
       return safeUser === 'default';
     }
+    if (type === ('MONGODB' as DatabaseType)) {
+      const mongoRoot = (process.env.MONGO_USER || 'khclouduser').toLowerCase();
+      return safeUser === 'root' || safeUser === mongoRoot;
+    }
     return false;
   }
 
@@ -238,6 +268,9 @@ export class DatabasesService implements OnModuleInit {
     }
     if (type === 'REDIS') {
       return this.provisionRedisDatabase(username || 'default', password);
+    }
+    if (type === ('MONGODB' as DatabaseType)) {
+      return this.provisionMongoDatabase(username, password, dbName);
     }
     return false;
   }
@@ -1298,6 +1331,43 @@ FLUSH PRIVILEGES;
       return true;
     } catch (e: any) {
       this.logger.warn(`Redis provision note for ${username}: ${e.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Provisions or updates an isolated MongoDB user with readWrite role on its dedicated database.
+   */
+  async provisionMongoDatabase(username?: string | null, password?: string | null, dbName?: string | null): Promise<boolean> {
+    if (!username || !password || !dbName) return false;
+    try {
+      const { exec } = require('child_process');
+      const util = require('util');
+      const execAsync = util.promisify(exec);
+
+      const safeUser = username.replace(/[^a-zA-Z0-9_]/g, '');
+      const safeDb = dbName.replace(/[^a-zA-Z0-9_]/g, '');
+      const safePass = password.replace(/["'\\]/g, '');
+
+      const rootUser = (process.env.MONGO_USER || 'khclouduser').replace(/[^a-zA-Z0-9_]/g, '');
+      const rootPass = (process.env.MONGO_PASSWORD || 'khcloudpassword').replace(/["'\\]/g, '');
+
+      const jsScript = `
+const targetDb = db.getSiblingDB(${JSON.stringify(safeDb)});
+const existing = targetDb.getUser(${JSON.stringify(safeUser)});
+if (existing) {
+  targetDb.updateUser(${JSON.stringify(safeUser)}, { pwd: ${JSON.stringify(safePass)}, roles: [{ role: "readWrite", db: ${JSON.stringify(safeDb)} }] });
+} else {
+  targetDb.createUser({ user: ${JSON.stringify(safeUser)}, pwd: ${JSON.stringify(safePass)}, roles: [{ role: "readWrite", db: ${JSON.stringify(safeDb)} }] });
+}
+`;
+      const b64 = Buffer.from(jsScript).toString('base64');
+      const cmd = `docker exec -i kh-cloud-mongodb sh -c "echo '${b64}' | base64 -d | mongosh --quiet --username '${rootUser}' --password '${rootPass}' --authenticationDatabase admin"`;
+      await execAsync(cmd, { timeout: 15000 });
+      this.logger.log(`Provisioned MongoDB user "${safeUser}" on database "${safeDb}" in kh-cloud-mongodb`);
+      return true;
+    } catch (e: any) {
+      this.logger.warn(`MongoDB provision note for ${username}: ${e.message}`);
       return false;
     }
   }

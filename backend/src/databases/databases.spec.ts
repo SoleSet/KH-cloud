@@ -25,6 +25,7 @@ describe('DatabasesService Suite', () => {
     jest.spyOn(service as any, 'provisionPostgresDatabase').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'provisionMysqlDatabase').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'provisionRedisDatabase').mockResolvedValue(undefined);
+    jest.spyOn(service as any, 'provisionMongoDatabase').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -64,7 +65,7 @@ describe('DatabasesService Suite', () => {
     expect(db).toBeDefined();
   });
 
-  it('provisions MySQL on port 3306 and Redis on port 6379', async () => {
+  it('provisions MySQL on port 3306, Redis on port 6379, and MongoDB on port 27017', async () => {
     prisma.databaseInstance.findFirst.mockResolvedValue(null);
     prisma.databaseInstance.create.mockImplementation(async ({ data }: any) => data);
     prisma.databaseInstance.update.mockImplementation(async ({ data }: any) => data);
@@ -77,6 +78,11 @@ describe('DatabasesService Suite', () => {
     await service.createDatabase({ name: 'cache', type: 'REDIS', teamId: 'team-1' });
     expect(prisma.databaseInstance.create).toHaveBeenLastCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ port: 6379, type: 'REDIS', dbName: '0' }) }),
+    );
+
+    await service.createDatabase({ name: 'docs', type: 'MONGODB' as any, teamId: 'team-1' });
+    expect(prisma.databaseInstance.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ port: 27017, type: 'MONGODB' }) }),
     );
   });
 
