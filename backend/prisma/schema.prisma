@@ -24,10 +24,11 @@ model User {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
-  sessions    Session[]
-  accounts    Account[]
-  teamMembers TeamMember[]
-  auditLogs   AuditLog[]
+  sessions            Session[]
+  accounts            Account[]
+  teamMembers         TeamMember[]
+  auditLogs           AuditLog[]
+  githubInstallations GithubInstallation[]
 
   @@map("user")
 }
@@ -379,15 +380,17 @@ model ApiKey {
 model GithubInstallation {
   id             String   @id @default(uuid())
   installationId String // GitHub App installation ID (numeric, stored as string)
-  teamId         String
-  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId         String?
+  team           Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
   accountLogin   String // GitHub account or org login
   accountType    String // "User" or "Organization"
   avatarUrl      String? // GitHub user/org avatar URL
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  @@unique([teamId, installationId])
+  @@unique([userId, installationId])
 }
 
 // --- Network Monitoring & Traffic Analytics Schema ---

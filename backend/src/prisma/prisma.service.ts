@@ -25,8 +25,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   private async ensureSchemaSync() {
     try {
-      // 1. Ensure avatarUrl column exists in GithubInstallation table
       const columns = (await this.$queryRawUnsafe(`PRAGMA table_info("GithubInstallation");`).catch(() => [])) as any[];
+
+      // 1. Ensure avatarUrl column exists in GithubInstallation table
       const hasAvatarUrl = Array.isArray(columns) && columns.some((c: any) => c.name === 'avatarUrl');
       if (!hasAvatarUrl) {
         this.logger.log('Auto-migrating SQLite: Adding avatarUrl column to GithubInstallation');
@@ -35,19 +36,43 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         );
       }
 
-      // 2. Drop old single-column unique constraint on teamId if present
+      // 2. Ensure userId column exists in GithubInstallation table for strict user-level isolation
+      const hasUserId = Array.isArray(columns) && columns.some((c: any) => c.name === 'userId');
+      if (!hasUserId) {
+        this.logger.log('Auto-migrating SQLite: Adding userId column to GithubInstallation');
+        await this.$executeRawUnsafe(`ALTER TABLE "GithubInstallation" ADD COLUMN "userId" TEXT;`).catch((e: any) =>
+          this.logger.warn(`Could not add userId column: ${e.message}`),
+        );
+      }
+
+      // 3. Backfill userId for existing installations: match by githubUsername or team owner
+      await this.$executeRawUnsafe(`
+        UPDATE "GithubInstallation"
+        SET "userId" = (
+          SELECT id FROM "user" WHERE LOWER("githubUsername") = LOWER("GithubInstallation"."accountLogin") LIMIT 1
+        )
+        WHERE "userId" IS NULL;
+      `).catch(() => null);
+
+      await this.$executeRawUnsafe(`
+        UPDATE "GithubInstallation"
+        SET "userId" = (
+          SELECT "userId" FROM "TeamMember" WHERE "teamId" = "GithubInstallation"."teamId" AND "role" = 'OWNER' LIMIT 1
+        )
+        WHERE "userId" IS NULL;
+      `).catch(() => null);
+
+      // Clean up any unlinked installations that have no userId
+      await this.$executeRawUnsafe(`DELETE FROM "GithubInstallation" WHERE "userId" IS NULL;`).catch(() => null);
+
+      // 4. Drop legacy indexes
       await this.$executeRawUnsafe(`DROP INDEX IF EXISTS "GithubInstallation_teamId_key";`).catch(() => null);
+      await this.$executeRawUnsafe(`DROP INDEX IF EXISTS "GithubInstallation_teamId_installationId_key";`).catch(() => null);
 
-      // 3. Ensure composite unique index exists for (teamId, installationId)
+      // 5. Ensure composite unique index exists for (userId, installationId)
       await this.$executeRawUnsafe(
-        `CREATE UNIQUE INDEX IF NOT EXISTS "GithubInstallation_teamId_installationId_key" ON "GithubInstallation"("teamId", "installationId");`,
+        `CREATE UNIQUE INDEX IF NOT EXISTS "GithubInstallation_userId_installationId_key" ON "GithubInstallation"("userId", "installationId");`,
       ).catch(() => null);
-
-      // 4. SECURITY: Purge cross-tenant installation leakage.
-      //    Any installationId shared across multiple teamIds means the old global-sync
-      //    bug wrote foreign accounts into all teams. Delete ALL copies — users must
-      //    reconnect via the GitHub App install flow for their own team.
-      await this.purgeOrphanedInstallations();
 
       this.logger.log('Database schema self-healing check complete.');
     } catch (err: any) {

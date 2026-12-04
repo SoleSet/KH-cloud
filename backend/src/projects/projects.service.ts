@@ -1485,12 +1485,16 @@ export class ProjectsService implements OnModuleInit {
           url.replace(/https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '').trim();
         const repoFullName = cleanRepoRef(repoUrl);
         const repoOwner = repoFullName.split('/')[0] || '';
-        const teamInstallations = await this.prisma.githubInstallation.findMany({
-          where: { teamId: project.teamId },
+        const candidateInstallations = await (this.prisma.githubInstallation as any).findMany({
+          where: {
+            OR: [
+              { teamId: project.teamId },
+              { accountLogin: repoOwner }
+            ]
+          },
         });
 
-        // ONLY collect candidate App installations that belong to this project's team!
-        // Strictly isolated: never look up installations globally across other users/teams.
+        // ONLY collect candidate App installations that belong to this project or repo owner!
         type InstallCandidate = {
           installationId: string;
           accountLogin: string;
@@ -1505,10 +1509,10 @@ export class ProjectsService implements OnModuleInit {
           candidates.push(c);
         };
 
-        // 1. Check if an installation belonging to this team matches the repo owner
+        // 1. Check if an installation matches the repo owner
         const matchingOwnerInst = repoOwner
-          ? teamInstallations.find(
-              (t) => t.accountLogin.toLowerCase() === repoOwner.toLowerCase(),
+          ? candidateInstallations.find(
+              (t: any) => t.accountLogin.toLowerCase() === repoOwner.toLowerCase(),
             )
           : null;
 
@@ -1517,15 +1521,15 @@ export class ProjectsService implements OnModuleInit {
             installationId: matchingOwnerInst.installationId,
             accountLogin: matchingOwnerInst.accountLogin,
             accountType: matchingOwnerInst.accountType,
-            via: 'team-owner-match',
+            via: 'repo-owner-match',
           });
           appendLog(
-            `Matched team GitHub App installation @${matchingOwnerInst.accountLogin} (${matchingOwnerInst.accountType}).`,
+            `Matched GitHub App installation @${matchingOwnerInst.accountLogin} (${matchingOwnerInst.accountType}).`,
           );
         }
 
-        // 2. Add any other installations linked to this team
-        for (const tInst of teamInstallations) {
+        // 2. Add any other installations linked to this team/context
+        for (const tInst of candidateInstallations) {
           pushCandidate({
             installationId: tInst.installationId,
             accountLogin: tInst.accountLogin,
