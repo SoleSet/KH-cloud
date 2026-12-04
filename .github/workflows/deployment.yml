@@ -73,7 +73,7 @@ jobs:
               export COMPOSE_DOCKER_CLI_BUILD=1
               docker compose -f docker-compose.prod.yml build backend frontend
               if ! docker compose -f docker-compose.prod.yml up -d; then
-                echo "Waiting for in-progress container removal before retrying..."
+                echo 'Waiting for in-progress container removal before retrying...'
                 sleep 8
                 docker compose -f docker-compose.prod.yml up -d --remove-orphans
               fi
