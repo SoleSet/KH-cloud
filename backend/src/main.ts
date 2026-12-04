@@ -64,6 +64,7 @@ async function bootstrap() {
   // -------------------------------------------------------------------------
   const expressInstance = app.getHttpAdapter().getInstance() as express.Express;
   expressInstance.set('trust proxy', 1);
+  expressInstance.disable('x-powered-by');
 
   // -------------------------------------------------------------------------
   // Security headers — applied to every response before any route handler.
