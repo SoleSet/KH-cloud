@@ -1,3 +1,4 @@
+
 name: CI & Build Verification
 
 on:
@@ -33,6 +34,9 @@ jobs:
 
       - name: Type Check & Build
         run: npm run build
+
+      - name: Run Unit Tests
+        run: npm test
 
       - name: Verify Docker Build
         run: docker build -t khcloud-backend-test .
