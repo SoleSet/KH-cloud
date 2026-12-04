@@ -93,6 +93,24 @@ describe('Projects, Deployments & Webhook Suite', () => {
         }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('rejects rootDirectory path traversal attempts', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(
+        service.createProject({
+          name: 'App',
+          teamId: 'team-1',
+          rootDirectory: '../../etc',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.createProject({
+          name: 'App',
+          teamId: 'team-1',
+          rootDirectory: '/etc',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('triggerDeployment & concurrency queue', () => {
