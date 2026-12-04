@@ -288,6 +288,15 @@ export class ProjectsService implements OnModuleInit {
       throw new BadRequestException('Invalid GitHub branch name.');
     }
 
+    if (
+      data.rootDirectory &&
+      (data.rootDirectory.startsWith('/') ||
+        data.rootDirectory.includes('\0') ||
+        data.rootDirectory.split(/[\\/]/).includes('..'))
+    ) {
+      throw new BadRequestException('Invalid rootDirectory: path traversal is not allowed.');
+    }
+
     const project = await this.prisma.project.create({
       data: {
         name: data.name,
@@ -1079,6 +1088,15 @@ export class ProjectsService implements OnModuleInit {
 
     if (data.githubBranch && !/^[a-zA-Z0-9._\/-]{1,255}$/.test(data.githubBranch)) {
       throw new BadRequestException('Invalid GitHub branch name.');
+    }
+
+    if (
+      data.rootDirectory &&
+      (data.rootDirectory.startsWith('/') ||
+        data.rootDirectory.includes('\0') ||
+        data.rootDirectory.split(/[\\/]/).includes('..'))
+    ) {
+      throw new BadRequestException('Invalid rootDirectory: path traversal is not allowed.');
     }
 
     const updated = await this.prisma.project.update({

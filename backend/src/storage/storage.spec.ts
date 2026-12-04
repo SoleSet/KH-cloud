@@ -97,4 +97,12 @@ describe('StorageService (S3 / MinIO) Suite', () => {
     expect(res).toHaveLength(1);
     expect(res[0]).toMatchObject({ key: 'logo.png', size: '1024' });
   });
+
+  it('blocks path traversal keys in local storage fallback', () => {
+    expect(() => (service as any).resolveSafeLocalFilePath('/tmp/kh-bucket', '../etc/passwd')).toThrow(
+      BadRequestException,
+    );
+    expect(() => (service as any).resolveSafeLocalFilePath('/tmp/kh-bucket', 'a\0b')).toThrow(BadRequestException);
+    expect(() => (service as any).resolveSafeLocalFilePath('/tmp/kh-bucket', '..')).toThrow(BadRequestException);
+  });
 });
