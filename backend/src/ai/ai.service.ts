@@ -183,24 +183,69 @@ export class AiService {
     const actionsExecuted: AiActionLog[] = [];
 
     for (let step = 0; step < 5; step++) {
-      const response = await axios.post(
-        `${baseUrl}/chat/completions`,
-        {
-          model,
-          messages: conversation,
-          tools: AI_TOOLS,
-          tool_choice: 'auto',
-          temperature: 0.2,
-          max_tokens: 1024,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
+      let response: any;
+      try {
+        response = await axios.post(
+          `${baseUrl}/chat/completions`,
+          {
+            model,
+            messages: conversation,
+            tools: AI_TOOLS,
+            tool_choice: 'auto',
+            temperature: 0.2,
+            max_tokens: 1024,
           },
-          timeout: 30000,
-        },
-      );
+          {
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            timeout: 30000,
+          },
+        );
+      } catch (err: any) {
+        const status = err?.response?.status;
+        const nimMsg =
+          err?.response?.data?.detail ||
+          err?.response?.data?.error?.message ||
+          err?.response?.data?.message ||
+          err?.message ||
+          'NVIDIA NIM request failed';
+        this.logger.error(`NVIDIA NIM API error (${status ?? 'network'}): ${nimMsg}`);
+
+        // Fallback without tool-calling if the selected model does not support tools
+        if (status === 400 || status === 422) {
+          try {
+            const plainResp = await axios.post(
+              `${baseUrl}/chat/completions`,
+              {
+                model,
+                messages: conversation.filter((m) => m.role !== 'tool').map((m) => ({
+                  role: m.role,
+                  content: m.content ?? '',
+                })),
+                temperature: 0.2,
+                max_tokens: 1024,
+              },
+              {
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                  'Content-Type': 'application/json',
+                },
+                timeout: 30000,
+              },
+            );
+            const fallbackMsg = plainResp.data?.choices?.[0]?.message?.content;
+            if (fallbackMsg) {
+              return { reply: fallbackMsg, actionsExecuted, model };
+            }
+          } catch (fallbackErr: any) {
+            this.logger.error(`NVIDIA NIM fallback error: ${fallbackErr?.message}`);
+          }
+        }
+
+        throw new ServiceUnavailableException(`NVIDIA NIM error (${status ?? 'network'}): ${nimMsg}`);
+      }
 
       const choice = response.data?.choices?.[0]?.message;
       if (!choice) {
