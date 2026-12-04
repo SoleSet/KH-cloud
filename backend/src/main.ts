@@ -131,7 +131,7 @@ async function bootstrap() {
         // Invalid origin URL format
       }
 
-      callback(new Error(`CORS blocked: origin "${origin}" is not allowed`));
+      callback(null, false);
     },
     allowedHeaders: [
       'Content-Type',
