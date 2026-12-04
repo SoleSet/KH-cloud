@@ -1292,28 +1292,28 @@ export class AppController {
   }
   // --- GITHUB APP ENDPOINTS ---
 
-  private async reconcileTeamGithubInstallations(teamId: string, userId: string): Promise<any[]> {
-    let teamInstalls = await (this.prisma.githubInstallation as any).findMany({
-      where: { teamId },
+  private async reconcileUserGithubInstallations(userId: string): Promise<any[]> {
+    let userInstalls = await (this.prisma.githubInstallation as any).findMany({
+      where: { userId },
       orderBy: { createdAt: 'asc' },
     });
 
-    if (teamInstalls.length === 0) {
+    if (userInstalls.length === 0) {
       try {
         const user = await this.prisma.user.findUnique({ where: { id: userId } });
         const verifiedGithubLogin = user?.githubUsername?.toLowerCase();
         if (!verifiedGithubLogin) {
-          return teamInstalls;
+          return userInstalls;
         }
 
         const allGithubInstalls = await this.githubApp.listAllInstallations();
         for (const gInst of allGithubInstalls) {
           if (gInst.accountLogin.toLowerCase() === verifiedGithubLogin) {
             await (this.prisma.githubInstallation as any).upsert({
-              where: { teamId_installationId: { teamId, installationId: gInst.installationId } },
+              where: { userId_installationId: { userId, installationId: gInst.installationId } },
               create: {
                 installationId: gInst.installationId,
-                teamId,
+                userId,
                 accountLogin: gInst.accountLogin,
                 accountType: gInst.accountType,
                 avatarUrl: gInst.avatarUrl,
@@ -1324,12 +1324,12 @@ export class AppController {
                 avatarUrl: gInst.avatarUrl,
               },
             });
-            this.logger.log(`Auto-reconciled GitHub installation ${gInst.installationId} (@${gInst.accountLogin}) for team ${teamId}.`);
+            this.logger.log(`Auto-reconciled GitHub installation ${gInst.installationId} (@${gInst.accountLogin}) for user ${userId}.`);
           }
         }
 
-        teamInstalls = await (this.prisma.githubInstallation as any).findMany({
-          where: { teamId },
+        userInstalls = await (this.prisma.githubInstallation as any).findMany({
+          where: { userId },
           orderBy: { createdAt: 'asc' },
         });
       } catch (err: any) {
@@ -1337,7 +1337,7 @@ export class AppController {
       }
     }
 
-    return teamInstalls;
+    return userInstalls;
   }
 
   @Get('github-app/install-url')
@@ -1524,19 +1524,19 @@ export class AppController {
 
     await this.rbac.verifyTeamRole(verifiedUserId, teamId, 'DEVELOPER');
 
-    // Upsert GithubInstallation for this team + installationId
+    // Upsert GithubInstallation strictly for this user + installationId
     await (this.prisma.githubInstallation as any).upsert({
       where: {
-        teamId_installationId: { teamId, installationId },
+        userId_installationId: { userId: verifiedUserId, installationId },
       },
-      create: { installationId, teamId, accountLogin, accountType, avatarUrl },
-      update: { accountLogin, accountType, avatarUrl },
+      create: { installationId, userId: verifiedUserId, teamId, accountLogin, accountType, avatarUrl },
+      update: { accountLogin, accountType, avatarUrl, teamId },
     });
 
-    this.logger.log(`GitHub App installation ${installationId} (@${accountLogin}) successfully linked to team ${teamId}.`);
+    this.logger.log(`GitHub App installation ${installationId} (@${accountLogin}) successfully linked to user ${verifiedUserId}.`);
 
     if (isHtml) {
-      return renderHtmlResponse(true, `Connected GitHub account @${accountLogin} to team "${team.name}". Closing window...`, {
+      return renderHtmlResponse(true, `Connected GitHub account @${accountLogin} to user "${verifiedUserId}". Closing window...`, {
         installationId,
         accountLogin,
         teamId,
@@ -1551,16 +1551,14 @@ export class AppController {
     @Query('teamId') teamId: string,
     @Req() req: express.Request,
   ) {
-    if (!teamId) throw new BadRequestException('teamId is required.');
     const userId = (req as any).user.id as string;
 
-    await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
-
-    const teamInstalls = await this.reconcileTeamGithubInstallations(teamId, userId);
+    // Strictly isolated by userId: other users in the team CANNOT see this user's installations!
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
 
     return {
-      connected: teamInstalls.length > 0,
-      installations: teamInstalls.map((inst: any) => ({
+      connected: userInstalls.length > 0,
+      installations: userInstalls.map((inst: any) => ({
         id: inst.id,
         installationId: inst.installationId,
         accountLogin: inst.accountLogin,
@@ -1576,13 +1574,12 @@ export class AppController {
     @Query('teamId') teamId: string,
     @Req() req: express.Request,
   ) {
-    if (!teamId || !installationId) throw new BadRequestException('teamId and installationId are required.');
+    if (!installationId) throw new BadRequestException('installationId is required.');
     const userId = (req as any).user.id as string;
 
-    await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
-
-    await this.prisma.githubInstallation.deleteMany({
-      where: { teamId, installationId },
+    // Strictly delete only for the authenticated user
+    await (this.prisma.githubInstallation as any).deleteMany({
+      where: { userId, installationId },
     });
 
     return { success: true };
@@ -1594,23 +1591,20 @@ export class AppController {
     @Query('installationId') installationId?: string,
     @Req() req?: express.Request,
   ) {
-    if (!teamId) throw new BadRequestException('teamId is required.');
     const userId = (req as any).user.id as string;
 
-    await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
+    // Strictly isolated by userId: teammates NEVER see each other's repos!
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
 
-    // Fetch installations belonging to this team (with auto-reconciliation fallback)
-    const teamInstalls = await this.reconcileTeamGithubInstallations(teamId, userId);
-
-    if (teamInstalls.length === 0) {
+    if (userInstalls.length === 0) {
       return { connected: false, installations: [], repos: [] };
     }
 
     // If a specific installation is requested (and not 'all')
     if (installationId && installationId !== 'all') {
-      const target = teamInstalls.find((i) => i.installationId === installationId);
+      const target = userInstalls.find((i) => i.installationId === installationId);
       if (!target) {
-        throw new NotFoundException('GitHub installation not found for this team.');
+        throw new NotFoundException('GitHub installation not found for your account.');
       }
 
       try {
@@ -1625,7 +1619,7 @@ export class AppController {
         }));
         return {
           connected: true,
-          installations: teamInstalls,
+          installations: userInstalls,
           installationId: target.installationId,
           accountLogin: target.accountLogin,
           accountType: target.accountType,
@@ -1637,7 +1631,7 @@ export class AppController {
       } catch (err: any) {
         return {
           connected: true,
-          installations: teamInstalls,
+          installations: userInstalls,
           installationId: target.installationId,
           accountLogin: target.accountLogin,
           accountType: target.accountType,
@@ -1650,9 +1644,9 @@ export class AppController {
       }
     }
 
-    // Default: fetch repos across all installations linked to this team
+    // Default: fetch repos across all installations owned strictly by this user
     const allRepos: any[] = [];
-    const fetchPromises = teamInstalls.map(async (inst) => {
+    const fetchPromises = userInstalls.map(async (inst) => {
       try {
         const { repos } = await this.githubApp.listInstallationRepos(inst.installationId);
         return repos.map((r) => ({
@@ -1675,10 +1669,10 @@ export class AppController {
 
     return {
       connected: true,
-      installations: teamInstalls,
+      installations: userInstalls,
       installationId: 'all',
-      accountLogin: teamInstalls.map((i) => i.accountLogin).join(', '),
-      accountType: teamInstalls.length > 1 ? 'Multiple' : teamInstalls[0]?.accountType || 'User',
+      accountLogin: userInstalls.map((i) => i.accountLogin).join(', '),
+      accountType: userInstalls.length > 1 ? 'Multiple' : userInstalls[0]?.accountType || 'User',
       repositorySelection: 'all',
       totalCount: allRepos.length,
       repos: allRepos,
@@ -1687,13 +1681,9 @@ export class AppController {
 
   @Get('github-app/installation')
   async getGithubAppInstallation(@Query('teamId') teamId: string, @Req() req?: express.Request) {
-    if (!teamId) throw new BadRequestException('teamId is required.');
     const userId = (req as any).user.id as string;
-
-    await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
-
-    const teamInstalls = await this.reconcileTeamGithubInstallations(teamId, userId);
-    const installation = teamInstalls[0] || null;
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
+    const installation = userInstalls[0] || null;
 
     return installation
       ? {
@@ -1713,34 +1703,30 @@ export class AppController {
     @Query('action') action?: string,
     @Req() req?: express.Request,
   ) {
-    if (!teamId) throw new BadRequestException('teamId is required.');
     const userId = (req as any).user.id as string;
-
-    await this.rbac.verifyTeamRole(userId, teamId, 'ADMIN');
-
     const appSlug = process.env.GITHUB_APP_SLUG || 'kh-cloud-app';
 
     if (action === 'install') {
       return {
-        url: this.githubApp.getInstallUrl(teamId, userId),
+        url: this.githubApp.getInstallUrl(teamId || '', userId),
         mode: 'install',
         connected: true,
       };
     }
 
-    const teamInstalls = await this.reconcileTeamGithubInstallations(teamId, userId);
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
 
     let installation = null;
     if (installationId) {
-      installation = teamInstalls.find((i) => i.installationId === installationId);
+      installation = userInstalls.find((i) => i.installationId === installationId);
     }
-    if (!installation && teamInstalls.length > 0) {
-      installation = teamInstalls[0];
+    if (!installation && userInstalls.length > 0) {
+      installation = userInstalls[0];
     }
 
     if (!installation) {
       return {
-        url: this.githubApp.getInstallUrl(teamId, userId),
+        url: this.githubApp.getInstallUrl(teamId || '', userId),
         mode: 'install',
         connected: false,
         accountLogin: null,
@@ -1766,10 +1752,8 @@ export class AppController {
     @Query('rootDir') rootDir?: string,
     @Req() req?: express.Request,
   ) {
-    if (!teamId || !repo) throw new BadRequestException('teamId and repo are required.');
+    if (!repo) throw new BadRequestException('repo is required.');
     const userId = (req as any).user.id as string;
-
-    await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
 
     const cleanRepoName = repo
       .replace(/https?:\/\/github\.com\//i, '')
@@ -1777,27 +1761,25 @@ export class AppController {
       .replace(/^\/+|\/+$/g, '')
       .trim();
 
-    const teamInstalls = await this.prisma.githubInstallation.findMany({
-      where: { teamId },
-    });
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
 
-    if (teamInstalls.length === 0) {
-      throw new BadRequestException('GitHub App is not connected to this team.');
+    if (userInstalls.length === 0) {
+      throw new BadRequestException('GitHub App is not connected to your account. Please connect your GitHub account first.');
     }
 
     let matchedInst = null;
     const owner = cleanRepoName.split('/')[0]?.toLowerCase();
     if (owner) {
-      matchedInst = teamInstalls.find(
+      matchedInst = userInstalls.find(
         (i) => i.accountLogin.toLowerCase() === owner,
       );
     }
-    if (!matchedInst && teamInstalls.length > 0) {
-      matchedInst = teamInstalls[0];
+    if (!matchedInst && userInstalls.length > 0) {
+      matchedInst = userInstalls[0];
     }
 
     if (!matchedInst) {
-      throw new BadRequestException('No suitable GitHub installation found for this team.');
+      throw new BadRequestException('No suitable GitHub installation found for your account.');
     }
 
     const installationId = matchedInst.installationId;
