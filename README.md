@@ -5,10 +5,10 @@
 **Enterprise-Grade, Open-Source Self-Hosted Cloud Platform**  
 *A complete self-hosted alternative to Vercel, Supabase, Railway, and Netlify.*
 
-[![CI & Build Verification](https://github.com/khawarahemad/KH-cloude/actions/workflows/ci.yml/badge.svg)](https://github.com/khawarahemad/KH-cloude/actions/workflows/ci.yml)
-[![Docker GHCR Backend](https://img.shields.io/badge/GHCR-Backend_Image-blue?logo=docker&logoColor=white)](https://github.com/khawarahemad/KH-cloude/pkgs/container/kh-cloud-backend)
-[![Docker GHCR Frontend](https://img.shields.io/badge/GHCR-Frontend_Image-blue?logo=docker&logoColor=white)](https://github.com/khawarahemad/KH-cloude/pkgs/container/kh-cloud-frontend)
-[![Latest Release](https://img.shields.io/github/v/release/khawarahemad/KH-cloude?color=emerald&logo=github)](https://github.com/khawarahemad/KH-cloude/releases/latest)
+[![CI & Build Verification](https://github.com/SoleSet/KH-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/SoleSet/KH-cloud/actions/workflows/ci.yml)
+[![Docker GHCR Backend](https://img.shields.io/badge/GHCR-Backend_Image-blue?logo=docker&logoColor=white)](https://github.com/SoleSet/KH-cloud/pkgs/container/kh-cloud-backend)
+[![Docker GHCR Frontend](https://img.shields.io/badge/GHCR-Frontend_Image-blue?logo=docker&logoColor=white)](https://github.com/SoleSet/KH-cloud/pkgs/container/kh-cloud-frontend)
+[![Latest Release](https://img.shields.io/github/v/release/SoleSet/KH-cloud?color=emerald&logo=github)](https://github.com/SoleSet/KH-cloud/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen?logo=node.js)](https://nodejs.org)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15.5-black?logo=next.js)](https://nextjs.org)
@@ -40,7 +40,7 @@ Deploy full-stack applications with automatic GitOps CI/CD, managed databases (P
 Deploy a complete, production-ready KH Cloud cluster on any Ubuntu/Debian VPS in under 3 minutes:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/install.sh | bash
 ```
 
 > **What the installer automates:**
@@ -58,7 +58,7 @@ curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/install
 To update an existing installation to the latest release with **zero downtime and zero data loss**:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/update.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/update.sh | bash
 ```
 
 *All persistent volumes (`/var/lib/kh-cloud/`), databases, storage files, and `.env` configuration remain completely intact across updates.*
@@ -137,7 +137,7 @@ flowchart TD
 - **Automated Remote Sync**: Daily or on-demand push to a **Private GitHub Backup Repository** (via GitHub Releases API) or **Remote S3 / Cloudflare R2 / AWS S3**.
 - **1-Command VPS Restore**: Restore your entire cloud onto a brand-new VPS with zero data loss in under 3 minutes:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/restore.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash
   ```
 
 ### 8. ✉️ Built-In Transactional Mail Delivery System (Resend/SendGrid Alternative)
@@ -163,7 +163,7 @@ If your VPS ever crashes, is destroyed, or you wish to migrate to a new hosting 
 ### Option 1: 1-Command Restore on a Fresh VPS
 On your replacement Ubuntu/Debian server:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khawarahemad/KH-cloude/main/restore.sh | bash
+curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash
 ```
 The wizard will:
 1. Automatically install Docker & Compose.
@@ -226,4 +226,4 @@ Once deployed with your `BASE_DOMAIN`, the following endpoints are automatically
 
 - **License**: Released under the [MIT License](LICENSE).
 - **Contributing**: Contributions, issues, and feature requests are welcome. Please open an issue or pull request on GitHub.
-- **Repository**: [https://github.com/khawarahemad/KH-cloude](https://github.com/khawarahemad/KH-cloude)
+- **Repository**: [https://github.com/SoleSet/KH-cloud](https://github.com/SoleSet/KH-cloud)
