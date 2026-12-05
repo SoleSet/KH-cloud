@@ -10,9 +10,9 @@
 [![Docker GHCR Frontend](https://img.shields.io/badge/GHCR-Frontend_Image-blue?logo=docker&logoColor=white)](https://github.com/SoleSet/KH-cloud/pkgs/container/kh-cloud-frontend)
 [![Latest Release](https://img.shields.io/github/v/release/SoleSet/KH-cloud?color=emerald&logo=github)](https://github.com/SoleSet/KH-cloud/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen?logo=node.js)](https://nodejs.org)
-[![Next.js 15](https://img.shields.io/badge/Next.js-15.5-black?logo=next.js)](https://nextjs.org)
-[![NestJS](https://img.shields.io/badge/NestJS-10.x-red?logo=nestjs)](https://nestjs.com)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen?logo=node.js)](https://nodejs.org)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.5-black?logo=next.js)](https://nextjs.org)
+[![NestJS](https://img.shields.io/badge/NestJS-11.x-red?logo=nestjs)](https://nestjs.com)
 
 <p align="center">
   <a href="#-quickstart-1-command-installation">Quickstart</a> •
@@ -31,7 +31,7 @@
 
 **KH Cloud** is a modern, full-stack cloud platform designed for developers, teams, and organizations who want the developer experience of **Vercel**, the database & storage capabilities of **Supabase**, and the infrastructure flexibility of **Railway**—hosted entirely on their own infrastructure with **zero vendor lock-in**.
 
-Deploy full-stack applications with automatic GitOps CI/CD, managed databases (PostgreSQL, MySQL, Redis), S3-compatible object storage, sandboxed edge functions, and multi-tier DDoS protection under your own custom domains with zero source code modifications.
+Deploy full-stack applications with automatic GitOps CI/CD, managed databases (PostgreSQL, MySQL, Redis, MongoDB), S3-compatible object storage, sandboxed V8 edge functions, built-in transactional email, a tenant-isolated NVIDIA NIM AI Deploy Assistant, and multi-tier DDoS protection under your own custom domains with zero vendor lock-in.
 
 ---
 
@@ -72,20 +72,22 @@ flowchart TD
     Client["Client / Developer Browser"] -->|"HTTPS (Port 443)"| Traefik["Traefik v3 Edge Router & SSL Engine"]
     
     subgraph CorePlatform["Core Platform Services"]
-        Traefik -->|"cloud.yourdomain.com"| Frontend["Next.js 15 Control Plane"]
-        Traefik -->|"api.yourdomain.com"| Backend["NestJS Cloud API Engine"]
+        Traefik -->|"cloud.yourdomain.com"| Frontend["Next.js 16 Control Plane"]
+        Traefik -->|"api.yourdomain.com"| Backend["NestJS 11 Cloud API Engine"]
         Traefik -->|"storage.yourdomain.com"| StorageCtrl["Object Storage Gateway"]
         Traefik -->|"auth.yourdomain.com"| Frontend
         Traefik -->|"admin.yourdomain.com"| Frontend
+        Traefik -->|"Unmatched Subdomains (Priority 1)"| Custom404["Branded 404 Fallback Page"]
         Backend -->|"Internal TCP"| Redis[("Redis Rate Limiter & Cache")]
         Backend -->|"Internal SQLite/Prisma"| DB[("System State Database")]
         Backend -->|"Internal :9000"| MinIO[("MinIO S3 Storage Cluster")]
+        Backend -->|"OpenAI-Compatible API"| NimAI["NVIDIA NIM AI Assistant"]
     end
 
     subgraph ManagedServices["Managed Cloud Workloads"]
         Backend -->|"Docker Engine Socket"| Containers["Deployed User Web Apps"]
-        Backend -->|"Managed Containers"| ManagedDatabases["PostgreSQL / MySQL / Redis Instances"]
-        Backend -->|"In-Process VM Sandbox"| EdgeFunctions["Edge Functions Runtime"]
+        Backend -->|"Managed Containers"| ManagedDatabases["PostgreSQL / MySQL / Redis / MongoDB"]
+        Backend -->|"In-Process V8 Sandbox"| EdgeFunctions["Edge Functions Runtime"]
     end
 
     GitHub["GitHub Webhooks"] -->|"GitOps Push Events"| Backend
@@ -98,11 +100,11 @@ flowchart TD
 ### 1. 🌐 Web App Hosting & Automated GitOps CI/CD
 - **Native GitHub App Integration**: Selectively grant repository permissions without exposing account-wide tokens.
 - **Automated Docker BuildKit Pipeline**: Push commits to your default branch to trigger automated container builds with isolated port allocation and zero-downtime rolling updates.
-- **Automatic SSL Provisioning**: Automated Let's Encrypt TLS certificate generation and renewal for all apex domains and wildcard subdomains.
+- **Automatic SSL & Custom 404 Fallback**: Automated Let's Encrypt TLS certificate generation and renewal for all apex domains and custom subdomains, plus a Traefik catch-all router (`frontend-catchall`) serving a branded 404 page for non-existent or stopped project subdomains.
 - **Secure Environment Injection**: Build-time `.env` synthesis for static client apps (Next.js, Vite, React) and runtime Docker `--env-file` isolation with instant one-click redeploy triggers.
 
-### 2. 🗃️ Managed Databases (PostgreSQL, MySQL, Redis)
-- **One-Click Provisioning**: Spin up isolated, containerized database instances instantly.
+### 2. 🗃️ Managed Databases (PostgreSQL, MySQL, Redis, MongoDB)
+- **One-Click Provisioning**: Spin up isolated PostgreSQL (`5432`), MySQL (`3306`), Redis (`6379`), and MongoDB 7 (`27017`) instances with auto-synced credentials.
 - **Interactive 2D Table Editor**: Spreadsheet-like data grid featuring sticky headers, column sorting, pagination, and inline CRUD record mutations.
 - **Embedded SQL Console**: Execute raw SQL queries with formatted tabular result sets and execution timing.
 - **HTTP REST Query Engine**: Securely perform database operations via RESTful endpoints authenticated by Team API keys (`kh_service_...` or `kh_anon_...`).
@@ -122,16 +124,18 @@ flowchart TD
 - **Pre-Bound Global Utilities**: Sandbox environment includes `req`, `env`, `storage` (S3 helpers), `db` (query runner), and `fetch`.
 - **Flexible Invocations**: Call edge functions publicly or restrict access via Team API keys.
 
-### 5. 👥 Multi-Tenant Team System & RBAC
+### 5. 👥 Multi-Tenant Team System, RBAC & Admin Approval
+- **Admin-Approved Access & Anti-Fake Signup**: Every new email/OAuth account requires explicit admin approval (`isApproved`) before logging in, deploying, or creating resources, with disposable/fake email domain blocking and email format validation.
 - **Isolated Team Namespaces**: Multi-tenant architecture prevents naming collisions across teams.
 - **Role-Based Access Control (RBAC)**: Enforces `OWNER`, `ADMIN`, `DEVELOPER`, and `VIEWER` permission hierarchies.
 - **Team Invitations**: Manage team growth with secure email invites and role pre-assignment.
 - **Scoped API Tokens**: Granular `anon` (client-safe) and `service_role` (elevated admin) tokens.
 
-### 6. 🛡️ Two-Tier DDoS Protection & Security Engine
+### 6. 🛡️ Two-Tier DDoS Protection & Hardened Security
 - **Edge Layer Protection**: Traefik network rate-limiting intercepts and throttles traffic before it reaches application processes.
 - **Application Layer Sliding-Window**: Redis-backed token bucket algorithm in NestJS handles granular route rate-limiting.
 - **Intelligent Auto-Ban Engine**: Automatically isolates abusive IP addresses with configurable TTL durations.
+- **Defense-in-Depth Hardening**: Path-traversal guards on `StorageService` and `rootDirectory`, HTTP security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `x-powered-by` disabled), and clean CORS rejection.
 ### 7. 🛡️ Automated Disaster Recovery & Encrypted Remote Backups
 - **AES-256-CBC PBKDF2 Encryption**: Complete snapshots bundling SQLite DB, MinIO object storage files, SSL certificates (`acme.json`), and platform configuration (`.env`).
 - **Automated Remote Sync**: Daily or on-demand push to a **Private GitHub Backup Repository** (via GitHub Releases API) or **Remote S3 / Cloudflare R2 / AWS S3**.
@@ -153,6 +157,23 @@ flowchart TD
 > 
 > * **If your VPS provider allows outbound Port 25**: You can send unlimited emails directly to all external inboxes with zero third-party dependencies.
 > * **If your VPS provider blocks Port 25** (e.g. HidenCloud, Hetzner, AWS, DigitalOcean default anti-spam policies): Direct outbound delivery to external inboxes will be blocked by your host's network router. In this case, you must request an unblock from your host or configure an upstream relay (`UPSTREAM_SMTP_HOST`) over open alternative ports like `2525` or `2587`.
+
+### 9. 🤖 AI Deploy Assistant (NVIDIA NIM)
+- **Context-Aware & Expandable Chat Drawer**: Floating AI assistant across the dashboard with GitHub-flavored Markdown rendering, quick-action prompts per tab, and an expandable view.
+- **AI Repo Auto-Analyze & Faster-Deploy Optimizer**: Directly inside the Create Project wizard, inspects the user's GitHub repository to auto-fill framework, port, install/build/start commands, and suggest optimizations (`.dockerignore`, `npm ci`, `npx prisma generate`, Next.js `standalone`).
+- **Full Platform Toolset**: Can list/inspect projects, create & deploy websites, update project env vars, attach custom domains, provision PostgreSQL/MySQL/Redis/MongoDB databases, create S3 buckets, create & invoke Edge Functions, and configure Mail domains.
+- **Strict Tenant Isolation & Guardrails**: Enforces `JwtAuthGuard`, `RbacService`, and `PlanLimitsService` on every tool call so each user can only access their own workspace, asks clarifying questions when details are missing, and blocks prompt-injection/malicious requests.
+
+---
+
+## 🧪 Testing, CI & Automated Dependency Updates
+
+- **Backend Unit Tests (Jest)**:
+  ```bash
+  cd backend && npx prisma generate && npm test
+  ```
+  Covers **10 test suites (89 tests)** across Auth/Login/Approval/RBAC, Projects/Deploy/Webhooks, Databases (PostgreSQL/MySQL/Redis/MongoDB), Edge Functions, S3 Storage, Mail, Plan Limits, DDoS Guard, Credential Rotation, Networking/Proxy drivers, and AI Assistant isolation & guardrails.
+- **Automated CI & Dependabot**: GitHub Actions (`.github/workflows/ci.yml`) runs Jest unit tests, NestJS/Next.js builds, and Docker image verification on every PR and push, while `.github/dependabot.yml` manages grouped weekly dependency updates.
 
 ---
 
@@ -203,6 +224,11 @@ To create an encrypted snapshot from the command line on your active server:
 | `DDOS_API_LIMIT` | API requests per minute before rate-limiting | `60` |
 | `DDOS_BAN_THRESHOLD` | Violations before IP auto-ban is enforced | `5` |
 | `DDOS_BAN_TTL_SECONDS` | Duration in seconds for temporary IP bans | `3600` |
+| `MONGO_USER` | MongoDB root username | `khclouduser` |
+| `MONGO_PASSWORD` | MongoDB root password | *(Generate strong random string)* |
+| `NVIDIA_NIM_API_KEY` | NVIDIA NIM API key for AI Deploy Assistant | `nvapi-...` |
+| `NVIDIA_NIM_BASE_URL` | NVIDIA NIM OpenAI-compatible base URL | `https://integrate.api.nvidia.com/v1` |
+| `NVIDIA_NIM_MODEL` | Model used by the AI Deploy Assistant | `meta/llama-3.1-70b-instruct` |
 
 ---
 
@@ -212,7 +238,7 @@ Once deployed with your `BASE_DOMAIN`, the following endpoints are automatically
 
 | Endpoint | Subdomain | Purpose |
 | :--- | :--- | :--- |
-| **Control Plane** | `https://cloud.yourdomain.com` | Next.js 15 Web Dashboard & Project Workspace |
+| **Control Plane** | `https://cloud.yourdomain.com` | Next.js 16 Web Dashboard & Project Workspace |
 | **Auth Hub** | `https://auth.yourdomain.com` | Dedicated OAuth Gateway & Session Router |
 | **Backend API** | `https://api.yourdomain.com` | NestJS REST API & GitHub Webhook Receiver |
 | **Object Storage** | `https://storage.yourdomain.com` | S3 Gateway & Media Streaming CDN |
@@ -225,5 +251,8 @@ Once deployed with your `BASE_DOMAIN`, the following endpoints are automatically
 ## 📄 License & Community
 
 - **License**: Released under the [MIT License](LICENSE).
-- **Contributing**: Contributions, issues, and feature requests are welcome. Please open an issue or pull request on GitHub.
+- **Code of Conduct**: See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Pull Request](.github/PULL_REQUEST_TEMPLATE.md) / [Issue](.github/ISSUE_TEMPLATE/config.yml) templates.
+- **Security Policy**: Report vulnerabilities privately via [SECURITY.md](SECURITY.md).
+- **Accessibility**: See [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - **Repository**: [https://github.com/SoleSet/KH-cloud](https://github.com/SoleSet/KH-cloud)
