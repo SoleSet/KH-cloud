@@ -177,6 +177,18 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               Features
             </a>
             <a
+              href="#how-it-works"
+              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
+            >
+              Architecture
+            </a>
+            <a
+              href="#security"
+              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
+            >
+              Security
+            </a>
+            <a
               href="https://github.com/SoleSet/KH-cloud"
               target="_blank"
               rel="noopener noreferrer"
@@ -220,6 +232,20 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
             >
               Features
+            </a>
+            <a
+              href="#how-it-works"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+            >
+              Architecture
+            </a>
+            <a
+              href="#security"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+            >
+              Security
             </a>
             <a
               href="https://github.com/SoleSet/KH-cloud"
@@ -368,6 +394,132 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* ─── How It Works ───────────────────────────────────────────────── */}
+      <section id="how-it-works" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16">
+        <div className="mb-8 sm:mb-10">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
+            <Layers size={11} /> Deployment workflow
+          </div>
+          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
+            From repository to production in four steps
+          </h2>
+          <p className="text-sm sm:text-[15px] text-[#9ba3af] max-w-[580px]">
+            Every deployment runs inside isolated Docker containers behind Traefik v3 with automated SSL and health verification.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              step: '01',
+              title: 'Connect & AI Analyze',
+              desc: 'Select a GitHub repository and let the AI Deploy Optimizer detect your framework, port, build commands, and faster-deploy tips.',
+            },
+            {
+              step: '02',
+              title: 'Blue-Green Container Build',
+              desc: 'Docker BuildKit builds and stages your new container with isolated env vars, cutting over only after health checks pass.',
+            },
+            {
+              step: '03',
+              title: 'Attach Data & Edge Services',
+              desc: 'Provision PostgreSQL, MySQL, Redis, or MongoDB, create MinIO S3 buckets, deploy V8 Edge Functions, and set up SMTP mail.',
+            },
+            {
+              step: '04',
+              title: 'Custom Domains & SSL',
+              desc: 'Bind custom domains with automatic Let’s Encrypt TLS, live container logs, real-time metrics, and branded 404 fallback.',
+            },
+          ].map((item) => (
+            <div key={item.step} className="bg-[#111318] border border-white/[0.07] rounded-xl p-5 space-y-2.5">
+              <div className="text-xs font-mono font-bold text-[#a78bfa]">{item.step}</div>
+              <h3 className="text-sm font-semibold text-[#f1f3f6]">{item.title}</h3>
+              <p className="text-[13px] text-[#8a929e] leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ─── Security & Stack ───────────────────────────────────────────── */}
+      <section id="security" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16 pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-[#111318] border border-white/[0.07] rounded-2xl p-6 space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#10b981]">
+              <ShieldCheck size={12} /> Security &amp; Tenant Isolation
+            </div>
+            <h3 className="text-xl font-bold text-[#f1f3f6]">Built-in protection at every layer</h3>
+            <div className="space-y-2.5 text-[13px] text-[#9ba3af]">
+              {[
+                'Admin-approved onboarding & disposable/fake email blocking on signup',
+                'Strict team RBAC (OWNER, ADMIN, DEVELOPER, VIEWER) & HttpOnly JWT cookies',
+                'Tenant-isolated AI Assistant with prompt-injection & cross-tenant guardrails',
+                'Two-tier DDoS protection (Traefik rate limits + Redis sliding-window auto-ban)',
+                'SSRF-safe V8 isolated-vm Edge Functions & path-traversal-hardened S3 fallback',
+                'AES-256 encrypted disaster recovery snapshots to GitHub Releases or S3/R2',
+              ].map((point) => (
+                <div key={point} className="flex items-start gap-2.5">
+                  <div className="w-4 h-4 rounded-full bg-[#10b981]/15 flex items-center justify-center shrink-0 mt-0.5">
+                    <Check size={10} className="text-[#10b981]" />
+                  </div>
+                  <span>{point}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-[#111318] border border-white/[0.07] rounded-2xl p-6 flex flex-col justify-between space-y-5">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#a78bfa]">
+                <Server size={12} /> Open-Source Stack
+              </div>
+              <h3 className="text-xl font-bold text-[#f1f3f6]">100% self-hosted on your VPS</h3>
+              <p className="text-[13px] text-[#8a929e] leading-relaxed">
+                No vendor lock-in. Deploy the entire platform on any Ubuntu/Debian server with one command and manage everything from a unified control plane.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {[
+                  'Next.js 16',
+                  'NestJS 11',
+                  'Prisma 7',
+                  'Traefik v3',
+                  'Docker BuildKit',
+                  'PostgreSQL',
+                  'MySQL',
+                  'Redis',
+                  'MongoDB 7',
+                  'MinIO S3',
+                  'NVIDIA NIM',
+                ].map((tech) => (
+                  <span
+                    key={tech}
+                    className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium text-zinc-300"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 flex flex-wrap gap-3">
+              <button
+                onClick={onEnterApp}
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] text-white text-xs font-semibold transition-all cursor-pointer"
+              >
+                Open Control Plane <ArrowRight size={13} />
+              </button>
+              <a
+                href="https://github.com/SoleSet/KH-cloud"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-medium transition-all"
+              >
+                View Source on GitHub
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
