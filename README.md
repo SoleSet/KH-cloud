@@ -148,7 +148,7 @@ flowchart TD
 - **Unlimited Email Sending**: Send transactional emails directly from your hosted web apps, background workers, or external services without third-party fees.
 - **Custom Sending Domains**: Add your domains with automatic 2048-bit RSA DKIM keypair generation, live DNS verification (SPF, DKIM, DMARC, MX), and one-click copyable DNS records.
 - **Drop-in Resend-Compatible REST API**: Full compatibility with `POST /api/v1/emails` and `POST /api/mail/send` using `Authorization: Bearer kh_mail_live_...`.
-- **Embedded RFC-Compliant SMTP Server**: Standard SMTP submission on port `2525` and `587` with Mail API Key authentication.
+- **Embedded RFC-Compliant SMTP Server**: Standard SMTP submission on port `25` and `587` with Mail API Key authentication.
 - **Full Delivery Outbox & Logs**: Comprehensive delivery tracking, search, status filtering (`SENT`, `QUEUED`, `FAILED`), and test email modal.
 
 > [!IMPORTANT]
