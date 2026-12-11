@@ -20,8 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1085.0",
-    "@aws-sdk/s3-request-presigner": "^3.1085.0",
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
@@ -30,15 +30,15 @@
     "@types/cookie-parser": "^1.4.10",
     "argon2": "^0.45.1",
     "axios": "^1.18.1",
-    "better-auth": "^1.6.23",
+    "better-auth": "^1.7.30",
     "better-sqlite3": "^12.11.1",
-    "bullmq": "^6.7.12",
+    "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
     "ioredis": "^6.1.1",
     "isolated-vm": "^7.0.2",
-    "jose": "^6.2.10",
+    "jose": "^6.3.0",
     "mysql2": "^3.24.6",
-    "nodemailer": "^10.3.1",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -60,7 +60,7 @@
     "@types/smtp-server": "^3.5.13",
     "@types/supertest": "^7.0.0",
     "eslint": "^9.18.0",
-    "eslint-config-prettier": "^10.0.1",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
@@ -73,7 +73,7 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.20.0"
+    "typescript-eslint": "^8.75.0"
   },
   "jest": {
     "moduleFileExtensions": [
