@@ -603,6 +603,17 @@ export class DatabasesService implements OnModuleInit {
       return ['(All Keys)'];
     }
 
+    if (db.type === 'MONGODB') {
+      try {
+        const out = await this.execMongosh(db, `print(JSON.stringify(db.getCollectionNames().sort()));`);
+        const parsed = JSON.parse(out || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err: any) {
+        this.logger.error(`Failed to get MongoDB collections for ${db.dbName}: ${err.message}`);
+        return [];
+      }
+    }
+
     return [];
   }
 
@@ -706,6 +717,59 @@ export class DatabasesService implements OnModuleInit {
       }
     }
 
+    if (db.type === 'MONGODB') {
+      const expr = sql.trim().replace(/;+\s*$/, '');
+      if (!expr) throw new BadRequestException('Empty MongoDB command.');
+      try {
+        const script = `
+const __normalize = (v) => {
+  if (v === null || v === undefined) return v;
+  if (typeof v === 'object' && typeof v.toHexString === 'function') return v.toHexString();
+  if (v instanceof Date) return v.toISOString();
+  if (Array.isArray(v)) return v.map(__normalize);
+  if (typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v)) {
+      const val = v[k];
+      out[k] = (val && typeof val === 'object' && !(val instanceof Date) && typeof val.toHexString !== 'function')
+        ? JSON.stringify(__normalize(val))
+        : __normalize(val);
+    }
+    return out;
+  }
+  return v;
+};
+let __res = (${expr});
+if (__res && typeof __res.toArray === 'function') __res = __res.toArray();
+if (Array.isArray(__res)) {
+  const rows = __res.map((item) => (typeof item === 'object' && item !== null ? __normalize(item) : { value: item }));
+  print(JSON.stringify({ kind: 'array', rows }));
+} else if (typeof __res === 'object' && __res !== null) {
+  print(JSON.stringify({ kind: 'object', rows: [__normalize(__res)] }));
+} else {
+  print(JSON.stringify({ kind: 'scalar', rows: [{ result: __res === undefined ? 'OK' : String(__res) }] }));
+}
+`;
+        const out = await this.execMongosh(db, script);
+        const parsed = JSON.parse(out || '{"kind":"scalar","rows":[]}');
+        const rows: any[] = Array.isArray(parsed.rows) ? parsed.rows : [];
+        const colSet = new Set<string>();
+        for (const r of rows) {
+          if (r && typeof r === 'object') {
+            for (const k of Object.keys(r)) colSet.add(k);
+          }
+        }
+        return {
+          success: true,
+          rows,
+          columns: Array.from(colSet),
+          message: `MongoDB command returned ${rows.length} record(s).`,
+        };
+      } catch (err: any) {
+        throw new BadRequestException(err.message);
+      }
+    }
+
     throw new BadRequestException(`Database type "${db.type}" is not supported.`);
   }
 
@@ -801,6 +865,39 @@ export class DatabasesService implements OnModuleInit {
         ],
         primaryKey: 'key',
       };
+    }
+
+    if (db.type === 'MONGODB') {
+      const safeCol = this.validateMongoCollection(tableName);
+      try {
+        const script = `
+const docs = db.getCollection(${JSON.stringify(safeCol)}).find({}).limit(20).toArray();
+const fields = new Map();
+fields.set('_id', 'ObjectId');
+for (const doc of docs) {
+  for (const k of Object.keys(doc)) {
+    if (!fields.has(k)) {
+      const v = doc[k];
+      const t = v === null ? 'null' : Array.isArray(v) ? 'array' : (v instanceof Date ? 'date' : typeof v);
+      fields.set(k, t);
+    }
+  }
+}
+const cols = Array.from(fields.entries()).map(([name, type], idx) => ({
+  cid: idx,
+  name,
+  type,
+  notnull: name === '_id',
+  pk: name === '_id',
+}));
+print(JSON.stringify({ columns: cols, primaryKey: '_id' }));
+`;
+        const out = await this.execMongosh(db, script);
+        return JSON.parse(out || '{"columns":[],"primaryKey":"_id"}');
+      } catch (err: any) {
+        this.logger.error(`Failed to get MongoDB schema for ${safeCol}: ${err.message}`);
+        throw new BadRequestException(`Failed to read schema for collection "${tableName}": ${err.message}`);
+      }
     }
 
     return { columns: [], primaryKey: 'id' };
@@ -919,6 +1016,62 @@ export class DatabasesService implements OnModuleInit {
       }
     }
 
+    if (db.type === 'MONGODB') {
+      const safeCol = this.validateMongoCollection(tableName);
+      try {
+        const offset = (page - 1) * pageSize;
+        const filterTrim = (filter || '').trim();
+        const script = `
+const coll = db.getCollection(${JSON.stringify(safeCol)});
+let query = {};
+const rawFilter = ${JSON.stringify(filterTrim)};
+if (rawFilter) {
+  try {
+    const parsed = JSON.parse(rawFilter);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      query = {};
+      for (const f of parsed) {
+        if (f && f.column) query[f.column] = f.value;
+      }
+    } else if (parsed && typeof parsed === 'object') {
+      query = parsed;
+    }
+  } catch {
+    query = {};
+  }
+}
+const total = coll.countDocuments(query);
+const docs = coll.find(query).skip(${offset}).limit(${pageSize}).toArray();
+const colSet = new Set(['_id']);
+const rows = docs.map((doc) => {
+  const row = {};
+  for (const k of Object.keys(doc)) {
+    colSet.add(k);
+    const v = doc[k];
+    if (v && typeof v === 'object' && typeof v.toHexString === 'function') row[k] = v.toHexString();
+    else if (v instanceof Date) row[k] = v.toISOString();
+    else if (v && typeof v === 'object') row[k] = JSON.stringify(v);
+    else row[k] = v;
+  }
+  return row;
+});
+print(JSON.stringify({ rows, columns: Array.from(colSet), total }));
+`;
+        const out = await this.execMongosh(db, script);
+        const parsed = JSON.parse(out || '{"rows":[],"columns":["_id"],"total":0}');
+        return {
+          rows: parsed.rows || [],
+          columns: parsed.columns || ['_id'],
+          total: parsed.total || 0,
+          page,
+          pageSize,
+        };
+      } catch (err: any) {
+        this.logger.error(`Failed to get MongoDB documents for ${safeCol}: ${err.message}`);
+        throw new BadRequestException(`Failed to fetch documents for collection "${tableName}": ${err.message}`);
+      }
+    }
+
     return { rows: [], columns: [], total: 0, page, pageSize };
   }
 
@@ -979,6 +1132,27 @@ export class DatabasesService implements OnModuleInit {
         throw new BadRequestException(err.message);
       } finally {
         redis.disconnect();
+      }
+    }
+
+    if (db.type === 'MONGODB') {
+      const safeCol = this.validateMongoCollection(tableName);
+      const doc: Record<string, any> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k === '_id' && (v === undefined || v === '')) continue;
+        if (v !== undefined && v !== '') doc[k] = this.parseMongoFieldValue(v);
+      }
+      if (Object.keys(doc).length === 0) throw new BadRequestException('No data provided for insert.');
+      try {
+        const script = `
+const res = db.getCollection(${JSON.stringify(safeCol)}).insertOne(${JSON.stringify(doc)});
+print(JSON.stringify({ id: res.insertedId && typeof res.insertedId.toHexString === 'function' ? res.insertedId.toHexString() : String(res.insertedId || '1') }));
+`;
+        const out = await this.execMongosh(db, script);
+        const parsed = JSON.parse(out || '{"id":"1"}');
+        return { success: true, lastInsertRowid: parsed.id };
+      } catch (err: any) {
+        throw new BadRequestException(err.message);
       }
     }
 
@@ -1043,6 +1217,29 @@ export class DatabasesService implements OnModuleInit {
       }
     }
 
+    if (db.type === 'MONGODB') {
+      const safeCol = this.validateMongoCollection(tableName);
+      const updates: Record<string, any> = {};
+      for (const [k, v] of Object.entries(data)) {
+        if (k === '_id' || k === primaryKey) continue;
+        updates[k] = this.parseMongoFieldValue(v);
+      }
+      if (Object.keys(updates).length === 0) throw new BadRequestException('No fields to update.');
+      try {
+        const rawPk = String(pkValue);
+        const script = `
+const pk = /^[a-fA-F0-9]{24}$/.test(${JSON.stringify(rawPk)}) ? ObjectId.createFromHexString(${JSON.stringify(rawPk)}) : ${JSON.stringify(pkValue)};
+const res = db.getCollection(${JSON.stringify(safeCol)}).updateOne({ _id: pk }, { $set: ${JSON.stringify(updates)} });
+print(JSON.stringify({ modifiedCount: res.modifiedCount || res.matchedCount || 0 }));
+`;
+        const out = await this.execMongosh(db, script);
+        const parsed = JSON.parse(out || '{"modifiedCount":0}');
+        return { success: true, affectedRows: parsed.modifiedCount || 0 };
+      } catch (err: any) {
+        throw new BadRequestException(err.message);
+      }
+    }
+
     throw new BadRequestException(`Database type "${db.type}" is not supported.`);
   }
 
@@ -1092,6 +1289,23 @@ export class DatabasesService implements OnModuleInit {
         throw new BadRequestException(err.message);
       } finally {
         redis.disconnect();
+      }
+    }
+
+    if (db.type === 'MONGODB') {
+      const safeCol = this.validateMongoCollection(tableName);
+      try {
+        const rawPk = String(pkValue);
+        const script = `
+const pk = /^[a-fA-F0-9]{24}$/.test(${JSON.stringify(rawPk)}) ? ObjectId.createFromHexString(${JSON.stringify(rawPk)}) : ${JSON.stringify(pkValue)};
+const res = db.getCollection(${JSON.stringify(safeCol)}).deleteOne({ _id: pk });
+print(JSON.stringify({ deletedCount: res.deletedCount || 0 }));
+`;
+        const out = await this.execMongosh(db, script);
+        const parsed = JSON.parse(out || '{"deletedCount":0}');
+        return { success: true, affectedRows: parsed.deletedCount || 0 };
+      } catch (err: any) {
+        throw new BadRequestException(err.message);
       }
     }
 
@@ -1333,6 +1547,47 @@ FLUSH PRIVILEGES;
       this.logger.warn(`Redis provision note for ${username}: ${e.message}`);
       return false;
     }
+  }
+
+  private validateMongoCollection(name: string): string {
+    const trimmed = (name || '').trim();
+    if (!trimmed || trimmed.length > 120 || trimmed.startsWith('$') || trimmed.startsWith('system.') || !/^[a-zA-Z0-9_.-]+$/.test(trimmed)) {
+      throw new BadRequestException(`Invalid MongoDB collection name "${name}".`);
+    }
+    return trimmed;
+  }
+
+  private parseMongoFieldValue(val: any): any {
+    if (typeof val !== 'string') return val;
+    const trimmed = val.trim();
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  }
+
+  private async execMongosh(
+    db: { dbName?: string | null; username?: string | null; password?: string | null },
+    scriptBody: string,
+  ): Promise<string> {
+    const { exec } = require('child_process');
+    const util = require('util');
+    const execAsync = util.promisify(exec);
+
+    const safeDb = (db.dbName || 'admin').replace(/[^a-zA-Z0-9_]/g, '');
+    const safeUser = (db.username || process.env.MONGO_USER || 'khclouduser').replace(/[^a-zA-Z0-9_]/g, '');
+    const safePass = (db.password || process.env.MONGO_PASSWORD || 'khcloudpassword').replace(/["'\\]/g, '');
+    const authDb = db.username ? safeDb : 'admin';
+
+    const fullScript = `const db = db.getSiblingDB(${JSON.stringify(safeDb)});\n${scriptBody}`;
+    const b64 = Buffer.from(fullScript).toString('base64');
+    const cmd = `docker exec -i kh-cloud-mongodb sh -c "echo '${b64}' | base64 -d | mongosh --quiet --username '${safeUser}' --password '${safePass}' --authenticationDatabase '${authDb}'"`;
+    const { stdout } = await execAsync(cmd, { timeout: 15000 });
+    return (stdout || '').trim();
   }
 
   /**
