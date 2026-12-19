@@ -24,6 +24,41 @@ To upgrade an existing installation without touching `/var/lib/kh-cloud/` or `.e
 curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/update.sh | bash
 ```
 
+## DNS Setup
+
+Point your domain's DNS records to your VPS public IPv4 address (`<VPS_IP>`) before running `install.sh` so Traefik can issue Let's Encrypt TLS certificates immediately.
+
+### 1. Core Platform & App Subdomains
+
+| Type | Name / Host | Value | Purpose |
+| :--- | :--- | :--- | :--- |
+| `A` | `@` | `<VPS_IP>` | Root domain (`yourdomain.com`) |
+| `A` | `*` | `<VPS_IP>` | Wildcard for `cloud`, `api`, `auth`, `storage`, `admin`, and `<project-slug>.yourdomain.com` |
+
+If your DNS provider does not support wildcard `*` records, create individual `A` records pointing to `<VPS_IP>` for `cloud`, `api`, `auth`, `storage`, `admin`, and `mail`.
+
+> **Using Cloudflare?** Keep `mail` (and `*` if using Let's Encrypt HTTP-01 for arbitrary user subdomains) set to **DNS only (grey cloud)**. If you proxy `cloud`, `api`, `auth`, `storage`, or `admin` through Cloudflare, set SSL/TLS mode to **Full (strict)**.
+
+### 2. Custom Domains for Deployed Apps
+
+To attach a custom domain (e.g. `app.example.com`) to any deployed project:
+1. Add an `A` record for `app.example.com` → `<VPS_IP>` (or a `CNAME` → `<project-slug>.yourdomain.com`).
+2. Add the domain in **Project → Settings → Domains** (or ask the AI Deploy Assistant to attach it). Traefik will automatically provision a Let's Encrypt certificate.
+
+### 3. Transactional Mail DNS Records (Optional)
+
+If you use the built-in Mail Service on a sending domain (e.g. `yourdomain.com`):
+
+| Type | Name / Host | Value | Notes |
+| :--- | :--- | :--- | :--- |
+| `A` | `mail` | `<VPS_IP>` | Mail server hostname (`mail.yourdomain.com`) |
+| `MX` | `@` | `mail.yourdomain.com` (Priority `10`) | Inbound mail routing |
+| `TXT` | `@` | `v=spf1 a mx ip4:<VPS_IP> ~all` | SPF authorization |
+| `TXT` | `kh._domainkey` | *(Generated in Dashboard → Mail Service)* | 2048-bit RSA DKIM public key |
+| `TXT` | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@yourdomain.com` | DMARC policy |
+
+For best inbox placement on Gmail/Outlook, also ask your VPS provider to set a **PTR (reverse DNS)** record on `<VPS_IP>` pointing to `mail.yourdomain.com`.
+
 ## Architecture
 
 ```mermaid
@@ -31,24 +66,26 @@ flowchart TD
     Client["Client Browser"] -->|"HTTPS (443)"| Traefik["Traefik v3 Edge Router"]
 
     subgraph Core["Core Platform"]
-        Traefik -->|"cloud.yourdomain.com"| Frontend["Next.js 16 Control Plane"]
-        Traefik -->|"auth.yourdomain.com / admin.yourdomain.com"| Frontend
-        Traefik -->|"api.yourdomain.com"| Backend["NestJS 11 API"]
+        Traefik -->|"cloud. / auth. / admin."| Frontend["Next.js 16 Control Plane & AI Chat Drawer"]
+        Traefik -->|"api.yourdomain.com"| Backend["NestJS 11 API (RBAC, DDoSGuard, Mail, AI)"]
         Traefik -->|"storage.yourdomain.com"| StorageCtrl["Object Storage Gateway"]
-        Traefik -->|"Unmatched Subdomains (Priority 1)"| Custom404["404 Fallback Page"]
-        Backend -->|"TCP"| Redis[("Redis")]
+        Traefik -->|"Unmatched Subdomains (Priority 1)"| Custom404["Custom 404 Fallback Page"]
+        Backend -->|"TCP"| Redis[("Redis Cache & Rate Limiter")]
         Backend -->|"Prisma"| DB[("SQLite State DB")]
-        Backend -->|"9000"| MinIO[("MinIO S3")]
-        Backend -->|"OpenAI-compatible API"| NimAI["NVIDIA NIM"]
+        Backend -->|"9000"| MinIO[("MinIO S3 Cluster")]
+        Backend -->|"AiService (Tenant-Isolated + Guardrails)"| NimAI["NVIDIA NIM (Chat & Repo Auto-Analyzer)"]
     end
 
-    subgraph Workloads["Managed Workloads"]
-        Backend -->|"Docker Socket"| Containers["User App Containers"]
-        Backend -->|"Docker Containers"| ManagedDatabases["PostgreSQL / MySQL / Redis / MongoDB"]
-        Backend -->|"isolated-vm"| EdgeFunctions["Edge Functions"]
+    subgraph Workloads["Managed Workloads & Databases"]
+        Backend -->|"Docker BuildKit"| Containers["User App Containers"]
+        Backend -->|"isolated-vm"| EdgeFunctions["V8 Edge Functions"]
+        Backend -->|"Docker Socket"| Pg["PostgreSQL 16"]
+        Backend -->|"Docker Socket"| My["MySQL 8"]
+        Backend -->|"Docker Socket"| Rd["Redis 7"]
+        Backend -->|"Docker Socket"| Mg["MongoDB 7"]
     end
 
-    GitHub["GitHub Webhooks"] -->|"Push Events"| Backend
+    GitHub["GitHub App & Webhooks"] -->|"GitOps Push & Repo Inspection"| Backend
 ```
 
 ## Core Services
