@@ -2047,12 +2047,12 @@ export default function ProjectsTab() {
                         <div style={{ flex: 1 }}>
                           <label style={{ fontSize: '10px', color: '#4b5563', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '6px' }}>Variable Key</label>
                           <input type="text" placeholder="VARIABLE_NAME" value={newEnvKey} onChange={e => setNewEnvKey(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
-                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, outline: 'none', boxSizing: 'border-box' }} />
+                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, outline: 'none', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ flex: 2 }}>
                           <label style={{ fontSize: '10px', color: '#4b5563', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '6px' }}>Variable Value</label>
                           <input type={newEnvSecret ? 'password' : 'text'} placeholder="value" value={newEnvVal} onChange={e => setNewEnvVal(e.target.value)}
-                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none', boxSizing: 'border-box' }} />
+                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontFamily: 'monospace', fontSize: '12px', outline: 'none', boxSizing: 'border-box' }} />
                         </div>
                         <button type="button" onClick={() => setNewEnvSecret(!newEnvSecret)} title={newEnvSecret ? 'Secret variable (encrypted)' : 'Plaintext variable'}
                           style={{ width: '34px', height: '34px', borderRadius: '6px', border: '1px solid #e2e5e9', backgroundColor: '#f7f8fa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -2085,7 +2085,7 @@ export default function ProjectsTab() {
                                 <div style={{ flex: 1, display: 'flex', gap: '6px' }}>
                                   <input autoFocus type="text" value={envEditVal} onChange={e => setEnvEditVal(e.target.value)}
                                     onKeyDown={e => { if (e.key === 'Enter') handleUpdateEnvValue(env.key, envEditVal); if (e.key === 'Escape') setEnvEditingKey(null); }}
-                                    style={{ flex: 1, height: '28px', padding: '0 8px', borderRadius: '5px', backgroundColor: '#f7f8fa', border: '1px solid rgba(246,130,31,0.4)', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none' }} />
+                                    style={{ flex: 1, height: '28px', padding: '0 8px', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #f6821f', color: '#1d1f20', fontFamily: 'monospace', fontSize: '12px', outline: 'none' }} />
                                   <button onClick={() => handleUpdateEnvValue(env.key, envEditVal)} style={{ height: '28px', padding: '0 10px', borderRadius: '5px', backgroundColor: '#22c55e15', border: '1px solid #22c55e30', color: '#22c55e', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>Save</button>
                                   <button onClick={() => setEnvEditingKey(null)} style={{ height: '28px', width: '28px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#6b7280', cursor: 'pointer', backgroundColor: 'transparent' }}>✕</button>
                                 </div>
@@ -2103,7 +2103,7 @@ export default function ProjectsTab() {
                                     </button>
                                   )}
                                   <button onClick={() => { setEnvEditingKey(env.key); setEnvEditVal(env.value); }} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-[#1D1F20] hover:bg-[#F7F8FA]">Edit</button>
-                                  <button onClick={() => handleRemoveEnv(env.key)} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#6b7280', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-red-400 hover:border-red-500/30">Remove</button>
+                                  <button onClick={() => handleRemoveEnv(env.key)} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#6b7280', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-[#DC2626] hover:border-red-500/30">Remove</button>
                                 </div>
                               )}
                             </div>
@@ -2127,7 +2127,7 @@ export default function ProjectsTab() {
                     <div style={{ flex: 1, position: 'relative' }}>
                       <input type="text" required placeholder="yourdomain.com or subdomain.yourdomain.com" value={customDomain}
                         onChange={e => { setCustomDomain(e.target.value); setDomainError(''); }}
-                        style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
+                        style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
                       {customDomain && getDomainType(customDomain) && (
                         <span style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', fontSize: '8px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
                           backgroundColor: getDomainType(customDomain) === 'apex' ? 'rgba(245,158,11,0.15)' : 'rgba(246,130,31,0.15)',
@@ -2233,7 +2233,7 @@ export default function ProjectsTab() {
                                   </button>
                                   <button onClick={() => handleRemoveDomain(dom.id)} disabled={removingDomainId === dom.id}
                                     style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid #e2e5e9', backgroundColor: 'transparent', color: '#8a929e', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: removingDomainId === dom.id ? 0.5 : 1 }}
-                                    className="hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10"
+                                    className="hover:text-[#DC2626] hover:border-red-500/30 hover:bg-red-500/10"
                                   >
                                     {removingDomainId === dom.id ? '...' : 'Remove'}
                                   </button>
@@ -2444,11 +2444,11 @@ export default function ProjectsTab() {
                           style={{
                             height: '28px',
                             width: '200px',
-                            backgroundColor: '#16191d',
+                            backgroundColor: '#fafbfc',
                             border: '1px solid #e2e5e9',
                             borderRadius: '6px',
                             padding: '0 10px',
-                            color: '#e2e8f0',
+                            color: '#1d1f20',
                             fontSize: '11px',
                             outline: 'none',
                           }}
@@ -2457,7 +2457,7 @@ export default function ProjectsTab() {
                     </div>
 
                     {/* Unified Console Container (Pterodactyl-style layout) */}
-                    <div style={{ position: 'relative', backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ position: 'relative', backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                       {/* Main Log Window with User Scroll-Lock Detection */}
                       <div
                         ref={logScrollRef}
@@ -2572,7 +2572,7 @@ export default function ProjectsTab() {
                             flex: 1,
                             backgroundColor: 'transparent',
                             border: 'none',
-                            color: '#e2e8f0',
+                            color: '#1d1f20',
                             fontFamily: '"JetBrains Mono", "Fira Code", monospace',
                             fontSize: '12px',
                             outline: 'none',
@@ -2613,7 +2613,7 @@ export default function ProjectsTab() {
                     <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>Interactive Shell</div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>Execute shell commands inside the live container environment.</div>
                   </div>
-                  <div style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '380px' }}>
+                  <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '380px' }}>
                     {/* Terminal header bar */}
                     <div style={{ height: '32px', backgroundColor: '#f7f8fa', borderBottom: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -2654,7 +2654,7 @@ export default function ProjectsTab() {
                     <form onSubmit={handleTerminalSubmit} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid #e2e5e9', padding: '8px 14px', backgroundColor: '#0a0b0e', gap: '8px' }}>
                       <span style={{ color: '#22c55e', fontFamily: 'monospace', fontSize: '13px', fontWeight: 700, userSelect: 'none' }}>❯</span>
                       <input type="text" value={terminalInput} onChange={e => setTerminalInput(e.target.value)} placeholder="Type shell command or input to running container..." disabled={terminalRunning}
-                        style={{ flex: 1, backgroundColor: 'transparent', border: 'none', outline: 'none', color: '#e2e8f0', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px' }} />
+                        style={{ flex: 1, backgroundColor: 'transparent', border: 'none', outline: 'none', color: '#1d1f20', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px' }} />
                       <button
                         type="submit"
                         disabled={!terminalInput.trim() || terminalRunning}
@@ -3102,7 +3102,7 @@ export default function ProjectsTab() {
                                               <button
                                                 type="button"
                                                 onClick={(e) => handleDisconnectInstallation(inst.installationId, e)}
-                                                className="text-[9px] text-red-400 hover:text-red-300 p-1 rounded hover:bg-red-500/10 transition-colors"
+                                                className="text-[9px] text-[#DC2626] hover:text-red-300 p-1 rounded hover:bg-red-500/10 transition-colors"
                                                 title="Disconnect this account from this workspace"
                                               >
                                                 <Trash2 size={11} />
@@ -3554,7 +3554,7 @@ export default function ProjectsTab() {
                 <Terminal size={16} className="text-[#F6821F]" />
                 <h3 className="text-xs font-bold font-mono">Deployment Console Logs</h3>
                 <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase ${
-                  logStatus === 'READY' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-[#FFF4ED] text-[#F6821F]'
+                  logStatus === 'READY' ? 'bg-emerald-500/10 text-[#16A34A]' : 'bg-[#FFF4ED] text-[#F6821F]'
                 }`}>
                   {logStatus || 'BUILDING'}
                 </span>
@@ -3577,7 +3577,7 @@ export default function ProjectsTab() {
       {deleteConfirmOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="p-6 rounded-2xl max-w-md w-full border border-[#E2E5E9] shadow-2xl space-y-4 text-left">
-            <h3 className="text-sm font-bold text-red-400">Delete Project</h3>
+            <h3 className="text-sm font-bold text-[#DC2626]">Delete Project</h3>
             <p className="text-[11px] text-[#6B7280] leading-relaxed">
               This action **cannot be undone**. This will permanently delete the project **{projectDetails?.name}**, all associated deployments, database logs, and stop the running Docker container on the host VPS.
             </p>

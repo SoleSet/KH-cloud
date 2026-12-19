@@ -576,7 +576,7 @@ export default function DatabasesTab() {
                             onChange={(e) => setTableFilter(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && loadTableData(activeTable!, tablePage, tableFilter)}
                             placeholder="SQL Filter (e.g. id = 5)"
-                            style={{ height: '28px', width: '180px', borderRadius: '6px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '11px', fontFamily: 'monospace', paddingLeft: '28px', paddingRight: '8px', outline: 'none' }}
+                            style={{ height: '28px', width: '180px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', paddingLeft: '28px', paddingRight: '8px', outline: 'none' }}
                           />
                         </div>
                         <button
@@ -641,7 +641,7 @@ export default function DatabasesTab() {
                                         disabled={isPk}
                                         value={newRowData[col] || ''}
                                         onChange={e => setNewRowData({ ...newRowData, [col]: e.target.value })}
-                                        style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                                        style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
                                       />
                                     </td>
                                   );
@@ -680,7 +680,7 @@ export default function DatabasesTab() {
                                           type="text"
                                           value={editingRowData[col] ?? ''}
                                           onChange={e => setEditingRowData({ ...editingRowData, [col]: e.target.value })}
-                                          style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                                          style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
                                         />
                                       ) : (
                                         <span>{row[col] === null ? <em style={{ color: '#4b5563' }}>null</em> : String(row[col])}</span>
@@ -755,7 +755,7 @@ export default function DatabasesTab() {
                         ? 'db.getCollectionNames()\ndb.users.insertOne({ name: "Alice" })\ndb.users.find({}).toArray()'
                         : 'SELECT * FROM ...'
                   }
-                  style={{ width: '100%', padding: '16px', borderRadius: '10px', backgroundColor: '#16191d', border: '1px solid #e2e5e9', color: '#c25700', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px', lineHeight: 1.7, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '16px', borderRadius: '10px', backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', color: '#c25700', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px', lineHeight: 1.7, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
                 />
 
                 {queryError && (
@@ -823,7 +823,7 @@ export default function DatabasesTab() {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563' }}>Internal URI (Used in KH Cloud apps)</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px 14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px 14px' }}>
                     <code style={{ flex: 1, fontSize: '12px', fontFamily: 'monospace', color: '#c25700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getConnectionString(activeDb)}</code>
                     <button onClick={() => handleCopy(getConnectionString(activeDb), activeDb.id + '-uri')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === activeDb.id + '-uri' ? '#22c55e' : '#4b5563' }}>
                       {copiedId === activeDb.id + '-uri' ? <Check size={13} /> : <Copy size={13} />}
@@ -899,7 +899,7 @@ export default function DatabasesTab() {
                   {/* Node.js — pg */}
                   <div>
                     <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#818cf8' }}>Node.js / TypeScript (pg driver)</span>
-                    <pre style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
+                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
 {`import { Pool } from 'pg';
 
 const pool = new Pool({
@@ -919,7 +919,7 @@ console.log(rows);`}
                   {/* Prisma ORM */}
                   <div>
                     <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#f6821f' }}>Prisma ORM (.env + schema.prisma)</span>
-                    <pre style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
+                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
 {`# .env
 DATABASE_URL="${getConnectionString(activeDb)}"
 
@@ -934,7 +934,7 @@ datasource db {
                   {/* Python psycopg2 */}
                   <div>
                     <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#38bdf8' }}>Python (psycopg2)</span>
-                    <pre style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
+                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
 {`import psycopg2
 
 conn = psycopg2.connect(
@@ -954,7 +954,7 @@ rows = cur.fetchall()`}
                   {/* Python SQLAlchemy */}
                   <div>
                     <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#34d399' }}>Python (SQLAlchemy)</span>
-                    <pre style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
+                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
 {`from sqlalchemy import create_engine, text
 
 engine = create_engine("${getConnectionString(activeDb)}")
@@ -966,7 +966,7 @@ with engine.connect() as conn:
                   {/* Go pgx */}
                   <div>
                     <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#fb923c' }}>Go (pgx)</span>
-                    <pre style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
+                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
 {`package main
 
 import (
@@ -1222,7 +1222,7 @@ func main() {
                           On AWS EC2, DigitalOcean, or Hetzner:
                         </div>
                         <div style={{ fontSize: '10px', color: '#4a5568' }}>
-                          Add an <strong>Inbound Rule</strong>: Type: Custom TCP, Port: <strong style={{ color: '#fff' }}>{activeDb.port}</strong>, Source: <code style={{ color: '#4ade80' }}>0.0.0.0/0</code> (or your external IP).
+                          Add an <strong>Inbound Rule</strong>: Type: Custom TCP, Port: <strong style={{ color: '#1d1f20' }}>{activeDb.port}</strong>, Source: <code style={{ color: '#4ade80' }}>0.0.0.0/0</code> (or your external IP).
                         </div>
                       </div>
 
@@ -1340,8 +1340,16 @@ func main() {
                   {allDbs.map((db: any) => {
                     const connStr = getConnectionString(db);
                     const isRunning = db.status === 'RUNNING';
+                    const openDb = () => {
+                      if (!isRunning) return;
+                      setActiveDb(db);
+                      setDbView('table-editor');
+                      setActiveTable(null);
+                      setShowDbPassword(false);
+                      fetchTables(db.id);
+                    };
                     return (
-                      <tr key={db.id}>
+                      <tr key={db.id} onClick={openDb} className={isRunning ? 'cursor-pointer' : ''}>
                         <td>
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded bg-[#FFF4ED] border border-[#F6821F]/25 flex items-center justify-center text-[#F6821F] shrink-0">
@@ -1356,7 +1364,7 @@ func main() {
                         <td>
                           <StatusBadge tone="neutral" dot={false}>{db.type}</StatusBadge>
                         </td>
-                        <td>
+                        <td onClick={(e) => e.stopPropagation()}>
                           {isRunning ? (
                             <div className="flex items-center gap-2 max-w-xs">
                               <code className="cf-code text-[11px] truncate">
@@ -1382,29 +1390,22 @@ func main() {
                         <td>
                           <StatusBadge tone={isRunning ? 'green' : 'accent'}>{db.status}</StatusBadge>
                         </td>
-                        <td className="text-right">
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex items-center gap-2">
                             {isRunning && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setActiveDb(db);
-                                  setDbView('table-editor');
-                                  setActiveTable(null);
-                                  setShowDbPassword(false);
-                                  fetchTables(db.id);
-                                }}
-                                className="cf-btn-primary cf-btn-sm"
+                                onClick={openDb}
+                                className="cf-btn-secondary cf-btn-sm text-[#0051C3] border-[#E2E5E9] hover:border-[#0051C3]/40"
                               >
-                                <Table size={12} />
-                                <span>Open</span>
+                                Manage →
                               </button>
                             )}
                             {canDelete && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteDatabase(db.id)}
-                                className="p-1.5 rounded hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
+                                className="p-1.5 rounded border border-transparent hover:border-[#FECACA] hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
                                 title="Delete database"
                               >
                                 <Trash size={14} />
@@ -1437,7 +1438,7 @@ func main() {
                   value={dbName}
                   onChange={(e) => setDbName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                   placeholder="production-db"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
