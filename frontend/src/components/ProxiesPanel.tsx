@@ -354,7 +354,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
 
             {/* Diagnostics Drawer */}
             {diagnostics && (
-              <div style={{ padding: '14px', backgroundColor: '#0d1117', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ padding: '14px', backgroundColor: '#fafbfc', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Server size={14} style={{ color: diagnostics.running ? '#34d399' : '#f87171' }} />

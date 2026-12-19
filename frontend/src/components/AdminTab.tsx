@@ -8,6 +8,7 @@ import {
   RefreshCw, Power, Check, Loader2, Search, Sliders, Copy, ExternalLink, Pencil, Database
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader, SubNavTabs } from './ui';
 
 export default function AdminTab() {
   const { user } = useAppStore();
@@ -315,39 +316,26 @@ export default function AdminTab() {
   };
 
   return (
-    <div className="rw-page">
-      {/* Header */}
-      <div style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e5e9', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20', margin: 0 }}>System Admin</h1>
-          <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>Infrastructure Control &amp; Overrides</div>
-        </div>
+    <div className="cf-page">
+      <PageHeader
+        title="System Admin"
+        subtitle="Platform-wide infrastructure control, user management, storage limits, and plan overrides."
+      />
 
-        {/* Sub-tabs line design */}
-        <div style={{ display: 'flex', gap: '16px' }}>
-          {([['users', 'Users', Users], ['projects', 'Containers', Layers], ['buckets', 'Storage', HardDrive], ['vps-storage', 'VPS', HardDrive], ['billing', 'Plans', CreditCard]] as const).map(([id, label, Icon]) => {
-            const isActive = subTab === id;
-            return (
-              <button
-                key={id}
-                onClick={() => setSubTab(id as any)}
-                style={{
-                  position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', height: '32px', fontSize: '12px', fontWeight: isActive ? 600 : 500,
-                  color: isActive ? '#c25700' : '#6b7280', backgroundColor: 'transparent', border: 'none',
-                  borderBottom: isActive ? '2px solid #f6821f' : '2px solid transparent',
-                  cursor: 'pointer', transition: 'all 0.12s', outline: 'none', padding: '0 4px'
-                }}
-              >
-                <Icon size={12} />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SubNavTabs
+        activeId={subTab}
+        onChange={(id) => setSubTab(id as any)}
+        items={[
+          { id: 'users', label: 'Users', icon: <Users size={13} /> },
+          { id: 'projects', label: 'Containers', icon: <Layers size={13} /> },
+          { id: 'buckets', label: 'Storage', icon: <HardDrive size={13} /> },
+          { id: 'vps-storage', label: 'VPS Storage', icon: <HardDrive size={13} /> },
+          { id: 'billing', label: 'Plans', icon: <CreditCard size={13} /> },
+        ]}
+      />
 
-      <div className="rw-page-content" style={{ padding: '24px' }}>
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div className="cf-page-content">
+        <div className="space-y-6">
 
           {/* Quick Metrics */}
           {subTab !== 'billing' && subTab !== 'vps-storage' && (

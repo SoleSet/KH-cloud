@@ -33,7 +33,7 @@ function GitHubCallbackContent() {
     const exchangeCode = async () => {
       try {
         setStatus('verifying');
-        
+
         // Exchange code with backend
         const data = await apiRequest('/auth/github/callback', {
           method: 'POST',
@@ -61,56 +61,75 @@ function GitHubCallbackContent() {
     };
 
     exchangeCode();
-  }, [searchParams, setUser, setTeams, router]);
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-[#030303] text-white flex flex-col justify-center items-center px-6 font-sans">
-        <div className="w-full max-w-md p-8 glass border border-red-500/20 rounded-2xl text-center flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/30 text-red-400">
-            <ShieldAlert size={24} />
-          </div>
-          <h2 className="text-xl font-bold text-white">Authentication Error</h2>
-          <p className="text-sm text-zinc-400 leading-relaxed">{error}</p>
-          <button
-            onClick={() => router.push('/')}
-            className="w-full h-10 rounded-xl bg-white hover:bg-zinc-200 text-black font-semibold text-sm transition-colors active:scale-95 duration-100 mt-2"
-          >
-            Back to Sign In
-          </button>
-        </div>
-      </div>
-    );
-  }
+  }, [searchParams, setUser, setTeams, setAccessToken, router]);
 
   return (
-    <div className="min-h-screen bg-[#030303] text-white flex flex-col justify-center items-center px-6 font-sans">
-      <div className="w-full max-w-md p-8 glass border border-white/10 rounded-2xl text-center flex flex-col items-center gap-5">
-        <div className="relative">
-          <Loader2 className="w-10 h-10 text-indigo-500 animate-spin" />
-          <div className="absolute inset-0 w-10 h-10 rounded-full border border-indigo-500/20 pointer-events-none" />
+    <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F20] flex flex-col font-sans">
+      <header className="h-14 bg-white border-b border-[#E2E5E9] px-4 sm:px-6 flex items-center">
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/logo-transparent-512x512.png"
+            alt="KH Cloud"
+            className="w-7 h-7 object-contain"
+          />
+          <span className="text-sm font-semibold tracking-tight text-[#1D1F20]">KH Cloud</span>
         </div>
-        <div>
-          <h2 className="text-lg font-bold text-white mb-1">Connecting to GitHub</h2>
-          <p className="text-xs text-zinc-400">
-            {status === 'exchanging' ? 'Exchanging authentication token...' : 'Retrieving profile details...'}
-          </p>
-        </div>
-      </div>
+      </header>
+
+      <main className="flex-1 flex flex-col justify-center items-center px-4 py-10">
+        {error ? (
+          <div className="w-full max-w-[420px] p-6 sm:p-8 bg-white border border-[#FECACA] rounded-xl text-center flex flex-col items-center gap-4 shadow-sm">
+            <div className="w-12 h-12 rounded-full bg-[#FEF2F2] flex items-center justify-center border border-[#FECACA] text-[#DC2626]">
+              <ShieldAlert size={22} />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-semibold text-[#1D1F20]">GitHub Authentication Error</h2>
+              <p className="text-[13px] text-[#6B7280] leading-relaxed">{error}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => router.push('/')}
+              className="cf-btn-primary w-full h-10 mt-1"
+            >
+              Back to Sign In
+            </button>
+          </div>
+        ) : (
+          <div className="w-full max-w-[400px] p-8 bg-white border border-[#E2E5E9] rounded-xl text-center flex flex-col items-center gap-5 shadow-sm">
+            <div className="w-14 h-14 rounded-full bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center">
+              <Loader2 className="w-7 h-7 text-[#F6821F] animate-spin" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-[#1D1F20]">Connecting to GitHub</h2>
+              <p className="text-[13px] text-[#6B7280]">
+                {status === 'exchanging'
+                  ? 'Exchanging authentication token...'
+                  : status === 'success'
+                  ? 'Redirecting to your control plane...'
+                  : 'Retrieving profile details...'}
+              </p>
+            </div>
+          </div>
+        )}
+      </main>
     </div>
   );
 }
 
 export default function GitHubCallbackPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#030303] text-white flex flex-col justify-center items-center px-6 font-sans">
-        <div className="w-full max-w-md p-8 glass border border-white/10 rounded-2xl text-center flex flex-col items-center gap-5">
-          <Loader2 className="w-10 h-10 text-indigo-500 animate-spin" />
-          <h2 className="text-lg font-bold text-white">Loading Auth Callback...</h2>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F20] flex flex-col justify-center items-center px-4 font-sans">
+          <div className="w-full max-w-[400px] p-8 bg-white border border-[#E2E5E9] rounded-xl text-center flex flex-col items-center gap-5 shadow-sm">
+            <div className="w-14 h-14 rounded-full bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center">
+              <Loader2 className="w-7 h-7 text-[#F6821F] animate-spin" />
+            </div>
+            <h2 className="text-base font-semibold text-[#1D1F20]">Loading GitHub session...</h2>
+          </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <GitHubCallbackContent />
     </Suspense>
   );

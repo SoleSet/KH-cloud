@@ -10,6 +10,7 @@ import {
   Key, RefreshCw
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader } from './ui';
 
 const ROLE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
   OWNER:        { bg: 'rgba(246,130,31,0.12)', color: '#f6821f', border: 'rgba(246,130,31,0.25)' },
@@ -293,33 +294,24 @@ export default function TeamsTab() {
   };
 
   return (
-    <div className="rw-page">
-      {/* Header */}
-      <div className="rw-page-header">
-        <div>
-          <h1 className="rw-page-title">Team Settings</h1>
-          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-            Manage members, roles, permissions, and invitations for{' '}
-            <strong style={{ color: '#4a5568' }}>{activeTeam?.name}</strong>.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+    <div className="cf-page">
+      <PageHeader
+        title="Team & Members"
+        subtitle={`Manage members, roles, permissions, and invitations for ${activeTeam?.name || 'your workspace'}.`}
+        actions={
           <button
+            type="button"
             onClick={() => setCreateTeamOpen(true)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px',
-              height: '32px', padding: '0 12px', borderRadius: '7px',
-              backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1',
-              color: '#4a5568', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
-            }}
+            className="cf-btn-secondary"
           >
-            <Building size={13} style={{ color: '#f6821f' }} /> Create Team
+            <Building size={14} className="text-[#F6821F]" />
+            <span>Create Team</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Content */}
-      <div className="rw-page-content">
+      <div className="cf-page-content">
 
         {/* ─── INCOMING INVITATIONS BANNER (For current user) ─── */}
         {incomingInvites.length > 0 && (
