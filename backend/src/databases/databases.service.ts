@@ -1585,7 +1585,8 @@ FLUSH PRIVILEGES;
 
     const fullScript = `const db = db.getSiblingDB(${JSON.stringify(safeDb)});\n${scriptBody}`;
     const b64 = Buffer.from(fullScript).toString('base64');
-    const cmd = `docker exec kh-cloud-mongodb sh -c "f=/tmp/kh_mongo_\\$\\$.js; echo '${b64}' | base64 -d > \\$f; mongosh --quiet --username '${safeUser}' --password '${safePass}' --authenticationDatabase '${authDb}' --file \\$f; rc=\\$?; rm -f \\$f; exit \\$rc"`;
+    const tmpFile = `/tmp/kh_mongo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.js`;
+    const cmd = `docker exec kh-cloud-mongodb sh -c "trap 'rm -f ${tmpFile}' EXIT; echo '${b64}' | base64 -d > ${tmpFile} && mongosh --quiet --username '${safeUser}' --password '${safePass}' --authenticationDatabase '${authDb}' --file ${tmpFile}"`;
     const { stdout } = await execAsync(cmd, { timeout: 15000 });
     const lines = (stdout || '').trim().split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
     return lines.length > 0 ? lines[lines.length - 1] : '';
