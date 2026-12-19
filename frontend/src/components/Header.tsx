@@ -103,9 +103,9 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
           {/* Brand */}
           <div className="flex items-center gap-2 shrink-0">
             <img
-              src="/logo.png"
+              src="/logo-transparent-512x512.png"
               alt="KH Cloud"
-              className="w-7 h-7 rounded-md shrink-0 border border-[#E2E5E9]"
+              className="w-7 h-7 object-contain shrink-0"
             />
             <span className="text-sm font-semibold text-[#1D1F20] tracking-tight hidden sm:block">
               KH Cloud

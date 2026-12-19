@@ -23,9 +23,9 @@ export default function CustomNotFound() {
       <header className="h-14 border-b border-[#E2E5E9] px-6 flex items-center justify-between">
         <Link href={getDomainUrl('cloud')} className="flex items-center gap-2">
           <img
-            src="/logo.png"
+            src="/logo-transparent-512x512.png"
             alt="KH Cloud"
-            className="w-6 h-6 rounded border border-[#E2E5E9]"
+            className="w-6 h-6 object-contain"
           />
           <span className="text-sm font-semibold tracking-tight text-[#1D1F20]">KH Cloud</span>
         </Link>

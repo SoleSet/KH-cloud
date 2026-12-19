@@ -705,7 +705,7 @@ export default function TeamsTab() {
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="teammate@company.com"
-                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                   />
                 </div>
                 <div>
@@ -713,7 +713,7 @@ export default function TeamsTab() {
                   <select
                     value={inviteRole}
                     onChange={(e: any) => setInviteRole(e.target.value)}
-                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                   >
                     <option value="DEVELOPER">Developer (Deploy & Manage Projects)</option>
                     <option value="ADMIN">Administrator (Full Team Access)</option>
@@ -778,7 +778,7 @@ export default function TeamsTab() {
                   value={newTeamName}
                   onChange={e => setNewTeamName(e.target.value)}
                   placeholder="Acme Engineering"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '4px' }}>

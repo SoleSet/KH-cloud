@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest, getBaseDomain } from '@/lib/api';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader, StatusBadge, SubNavTabs } from './ui';
 import {
   Mail,
   Send,
@@ -282,83 +283,56 @@ export default function MailTab() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#f7f8fa] text-[#1D1F20]">
-      {/* Top Header */}
-      <div className="px-6 py-4 border-b border-[#E2E5E9] flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-[#F6821F]/20 border border-violet-500/30 flex items-center justify-center text-[#F6821F]">
-            <Mail size={20} />
-          </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-lg font-semibold tracking-tight">Mail Delivery System</h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Active
-              </span>
-            </div>
-            <p className="text-xs text-[#6B7280]">
-              Unlimited transactional email delivery, custom domains, SPF/DKIM verification & SMTP.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => {
-              setRefreshing(true);
-              loadData();
-            }}
-            className="p-2 rounded-lg bg-[#F7F8FA] hover:bg-[#F1F3F5] text-[#6B7280] hover:text-[#1D1F20] transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-          </button>
-
-          <button
-            onClick={() => {
-              // Pre-fill from address with first domain if available
-              if (domains.length > 0 && !sendFrom) {
-                setSendFrom(`hello@${domains[0].domain}`);
-              }
-              setSendOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] flex items-center space-x-1.5 transition-colors shadow-lg shadow-violet-600/20"
-          >
-            <Send size={14} />
-            <span>Send Test Email</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Sub Navigation */}
-      <div className="px-6 border-b border-[#E2E5E9] flex items-center space-x-6">
-        {[
-          { id: 'overview', label: 'Overview', icon: FileText },
-          { id: 'domains', label: `Domains (${domains.length})`, icon: Globe },
-          { id: 'keys', label: 'API & SMTP', icon: Key },
-          { id: 'logs', label: 'Logs / Outbox', icon: Clock },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = currentTab === tab.id;
-          return (
+    <div className="cf-page">
+      <PageHeader
+        title="Mail Delivery Service"
+        subtitle="Transactional email delivery, custom domain SPF/DKIM verification, and SMTP credentials."
+        badge={<StatusBadge tone="green">Active</StatusBadge>}
+        actions={
+          <>
             <button
-              key={tab.id}
-              onClick={() => setCurrentTab(tab.id as MailSubTab)}
-              className={`py-3 text-xs font-medium flex items-center space-x-2 border-b-2 transition-colors ${
-                active
-                  ? 'border-violet-500 text-[#F6821F]'
-                  : 'border-transparent text-[#6B7280] hover:text-[#1D1F20]'
-              }`}
+              type="button"
+              onClick={() => {
+                setRefreshing(true);
+                loadData();
+              }}
+              className="cf-btn-secondary"
+              title="Refresh"
             >
-              <Icon size={14} />
-              <span>{tab.label}</span>
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
-          );
-        })}
-      </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (domains.length > 0 && !sendFrom) {
+                  setSendFrom(`hello@${domains[0].domain}`);
+                }
+                setSendOpen(true);
+              }}
+              className="cf-btn-primary"
+            >
+              <Send size={14} />
+              <span>Send Test Email</span>
+            </button>
+          </>
+        }
+      />
+
+      <SubNavTabs
+        activeId={currentTab}
+        onChange={(id) => setCurrentTab(id as MailSubTab)}
+        items={[
+          { id: 'overview', label: 'Overview', icon: <FileText size={13} /> },
+          { id: 'domains', label: 'Domains', count: domains.length, icon: <Globe size={13} /> },
+          { id: 'keys', label: 'API & SMTP', icon: <Key size={13} /> },
+          { id: 'logs', label: 'Logs / Outbox', icon: <Clock size={13} /> },
+        ]}
+      />
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="cf-page-content">
         {/* OVERVIEW TAB */}
         {currentTab === 'overview' && (
           <div className="space-y-6 max-w-5xl">
@@ -372,7 +346,7 @@ export default function MailTab() {
 
               <div className="p-4 rounded-xl bg-[#14161f] border border-[#E2E5E9]">
                 <div className="text-xs text-[#6B7280] font-medium">Delivered Successfully</div>
-                <div className="text-2xl font-bold mt-1 text-emerald-400">{stats?.totalDelivered ?? 0}</div>
+                <div className="text-2xl font-bold mt-1 text-[#16A34A]">{stats?.totalDelivered ?? 0}</div>
                 <div className="text-[11px] text-emerald-500/80 mt-1">Direct & Queued</div>
               </div>
 
@@ -392,7 +366,7 @@ export default function MailTab() {
             </div>
 
             {/* Quick Start / Setup Banner */}
-            <div className="p-6 rounded-2xl bg-gradient-to-r from-violet-950/40 via-[#181a24] to-[#14161f] border border-violet-500/20">
+            <div className="p-6 rounded-2xl bg-gradient-to-r from-violet-950/40 via-[#181a24] to-[#14161f] border border-[#F6821F]/25">
               <h2 className="text-base font-semibold text-[#1D1F20]">How to use KH Cloud Mail</h2>
               <p className="text-xs text-[#4A5568] mt-1 leading-relaxed max-w-2xl">
                 KH Cloud provides a complete replacement for Resend, SendGrid, and Mailgun. You have unlimited
@@ -439,7 +413,7 @@ export default function MailTab() {
                 <h3 className="text-xs font-semibold text-[#1D1F20]">Recent Outbox</h3>
                 <button
                   onClick={() => setCurrentTab('logs')}
-                  className="text-xs text-[#F6821F] hover:text-violet-300 flex items-center space-x-1"
+                  className="text-xs text-[#F6821F] hover:text-[#C25700] flex items-center space-x-1"
                 >
                   <span>View All Logs</span>
                   <ChevronRight size={13} />
@@ -491,7 +465,7 @@ export default function MailTab() {
               </div>
               <button
                 onClick={() => setAddDomainOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] flex items-center space-x-1.5 transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 transition-colors"
               >
                 <Plus size={14} />
                 <span>Add Domain</span>
@@ -509,7 +483,7 @@ export default function MailTab() {
                 </p>
                 <button
                   onClick={() => setAddDomainOpen(true)}
-                  className="mt-4 px-4 py-2 rounded-xl bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] inline-flex items-center space-x-2"
+                  className="mt-4 px-4 py-2 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white inline-flex items-center space-x-2"
                 >
                   <Plus size={14} />
                   <span>Add First Domain</span>
@@ -529,7 +503,7 @@ export default function MailTab() {
                         onClick={() => setSelectedDomain(dom)}
                         className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
                           isSelected
-                            ? 'bg-[#F6821F]/10 border-violet-500/40 text-[#1D1F20]'
+                            ? 'bg-[#F6821F]/10 border-[#F6821F]/40 text-[#1D1F20]'
                             : 'bg-[#14161f] border-[#E2E5E9] text-[#4A5568] hover:border-[#E2E5E9]'
                         }`}
                       >
@@ -538,7 +512,7 @@ export default function MailTab() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                               isVerified
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                ? 'bg-emerald-500/10 text-[#16A34A] border-emerald-500/20'
                                 : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                             }`}
                           >
@@ -567,7 +541,7 @@ export default function MailTab() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                               selectedDomain.status === 'VERIFIED'
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                ? 'bg-emerald-500/10 text-[#16A34A] border-emerald-500/20'
                                 : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                             }`}
                           >
@@ -610,7 +584,7 @@ export default function MailTab() {
                           </div>
                           <span
                             className={`text-[11px] font-medium ${
-                              selectedDomain.spfVerified ? 'text-emerald-400' : 'text-amber-400'
+                              selectedDomain.spfVerified ? 'text-[#16A34A]' : 'text-amber-400'
                             }`}
                           >
                             {selectedDomain.spfVerified ? '✓ Validated' : 'Pending verification'}
@@ -631,7 +605,7 @@ export default function MailTab() {
                                 onClick={() => handleCopy(selectedDomain.spfRecord, 'spf')}
                                 className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
                               >
-                                {copiedKey === 'spf' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                {copiedKey === 'spf' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -649,7 +623,7 @@ export default function MailTab() {
                           </div>
                           <span
                             className={`text-[11px] font-medium ${
-                              selectedDomain.dkimVerified ? 'text-emerald-400' : 'text-amber-400'
+                              selectedDomain.dkimVerified ? 'text-[#16A34A]' : 'text-amber-400'
                             }`}
                           >
                             {selectedDomain.dkimVerified ? '✓ Validated' : 'Pending verification'}
@@ -666,7 +640,7 @@ export default function MailTab() {
                                 onClick={() => handleCopy(`${selectedDomain.dkimSelector}._domainkey`, 'dkim_host')}
                                 className="ml-1 text-[#6B7280] hover:text-[#1D1F20]"
                               >
-                                {copiedKey === 'dkim_host' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                {copiedKey === 'dkim_host' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -680,7 +654,7 @@ export default function MailTab() {
                                 onClick={() => handleCopy(selectedDomain.dkimPublicKey, 'dkim_val')}
                                 className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
                               >
-                                {copiedKey === 'dkim_val' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                {copiedKey === 'dkim_val' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -698,7 +672,7 @@ export default function MailTab() {
                           </div>
                           <span
                             className={`text-[11px] font-medium ${
-                              selectedDomain.dmarcVerified ? 'text-emerald-400' : 'text-[#6B7280]'
+                              selectedDomain.dmarcVerified ? 'text-[#16A34A]' : 'text-[#6B7280]'
                             }`}
                           >
                             {selectedDomain.dmarcVerified ? '✓ Validated' : 'Recommended'}
@@ -719,7 +693,7 @@ export default function MailTab() {
                                 onClick={() => handleCopy(selectedDomain.dmarcRecord, 'dmarc')}
                                 className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
                               >
-                                {copiedKey === 'dmarc' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                {copiedKey === 'dmarc' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -752,7 +726,7 @@ export default function MailTab() {
                                 onClick={() => handleCopy(selectedDomain.mxRecord, 'mx')}
                                 className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
                               >
-                                {copiedKey === 'mx' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                {copiedKey === 'mx' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                               </button>
                             </div>
                           </div>
@@ -794,7 +768,7 @@ export default function MailTab() {
                       onClick={() => handleCopy(`mail.${baseDomain}`, 'smtp_host')}
                       className="text-[#6B7280] hover:text-[#1D1F20]"
                     >
-                      {copiedKey === 'smtp_host' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                      {copiedKey === 'smtp_host' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                     </button>
                   </div>
                 </div>
@@ -833,7 +807,7 @@ export default function MailTab() {
                 </div>
                 <button
                   onClick={() => setAddKeyOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] flex items-center space-x-1.5 transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 transition-colors"
                 >
                   <Plus size={14} />
                   <span>Create API Key</span>
@@ -842,7 +816,7 @@ export default function MailTab() {
 
               {createdKey && (
                 <div className="m-6 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
-                  <div className="font-semibold text-emerald-400 flex items-center space-x-2">
+                  <div className="font-semibold text-[#16A34A] flex items-center space-x-2">
                     <CheckCircle2 size={16} />
                     <span>API Key Created Successfully</span>
                   </div>
@@ -850,7 +824,7 @@ export default function MailTab() {
                     Please copy this key now. For security purposes, it will not be displayed in full again.
                   </p>
                   <div className="flex items-center justify-between mt-3 bg-[#F7F8FA] p-2 rounded-lg border border-[#E2E5E9]">
-                    <code className="text-emerald-300 font-mono text-xs select-all">{createdKey}</code>
+                    <code className="text-[#16A34A] font-mono text-xs select-all">{createdKey}</code>
                     <button
                       onClick={() => handleCopy(createdKey, 'new_created_key')}
                       className="px-2 py-1 rounded bg-[#F1F3F5] hover:bg-white/20 text-[#1D1F20] flex items-center space-x-1"
@@ -881,7 +855,7 @@ export default function MailTab() {
                             className="text-[#6B7280] hover:text-[#1D1F20]"
                             title="Copy Key"
                           >
-                            {copiedKey === k.id ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                            {copiedKey === k.id ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
                           </button>
                         </div>
                       </div>
@@ -974,14 +948,14 @@ await transporter.sendMail({
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
                     placeholder="Search by to, subject..."
-                    className="w-48 pl-9 pr-3 py-1.5 rounded-lg bg-[#14161f] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                    className="w-48 pl-9 pr-3 py-1.5 rounded-lg bg-[#14161f] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-[#F6821F]"
                   />
                 </div>
 
                 <select
                   value={logStatus}
                   onChange={(e) => setLogStatus(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg bg-[#14161f] border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-violet-500"
+                  className="px-3 py-1.5 rounded-lg bg-[#14161f] border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-[#F6821F]"
                 >
                   <option value="ALL">All Status</option>
                   <option value="SENT">Sent / Delivered</option>
@@ -1020,7 +994,7 @@ await transporter.sendMail({
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                                 isSuccess
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                  ? 'bg-emerald-500/10 text-[#16A34A] border-emerald-500/20'
                                   : log.status === 'QUEUED'
                                   ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                                   : 'bg-red-500/10 text-red-400 border-red-500/20'
@@ -1064,7 +1038,7 @@ await transporter.sendMail({
                   placeholder="e.g. yourdomain.com or mail.yourdomain.com"
                   value={newDomainName}
                   onChange={(e) => setNewDomainName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1078,7 +1052,7 @@ await transporter.sendMail({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] transition-colors"
+                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white transition-colors"
                 >
                   Add Domain
                 </button>
@@ -1106,7 +1080,7 @@ await transporter.sendMail({
                   placeholder="e.g. Production Next.js App"
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1120,7 +1094,7 @@ await transporter.sendMail({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] transition-colors"
+                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white transition-colors"
                 >
                   Create Key
                 </button>
@@ -1150,7 +1124,7 @@ await transporter.sendMail({
                   placeholder={`hello@${domains[0]?.domain || 'yourdomain.com'}`}
                   value={sendFrom}
                   onChange={(e) => setSendFrom(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1162,7 +1136,7 @@ await transporter.sendMail({
                   placeholder="your.personal@email.com"
                   value={sendTo}
                   onChange={(e) => setSendTo(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-zinc-500 focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1173,7 +1147,7 @@ await transporter.sendMail({
                   required
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1183,7 +1157,7 @@ await transporter.sendMail({
                   rows={4}
                   value={sendBody}
                   onChange={(e) => setSendBody(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] font-mono focus:outline-none focus:border-violet-500"
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] font-mono focus:outline-none focus:border-[#F6821F]"
                 />
               </div>
 
@@ -1198,7 +1172,7 @@ await transporter.sendMail({
                 <button
                   type="submit"
                   disabled={sending}
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-violet-500 text-xs font-medium text-[#1D1F20] flex items-center space-x-1.5 disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 disabled:opacity-50"
                 >
                   <Send size={13} className={sending ? 'animate-pulse' : ''} />
                   <span>{sending ? 'Sending...' : 'Send Message'}</span>

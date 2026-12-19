@@ -9,6 +9,7 @@ import {
   Copy, Check, Eye, EyeOff, Download, Code, BookOpen, Zap, Link, Calendar, Search, Lock, Globe, RefreshCw
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
 
 export default function StorageTab() {
   const { activeTeam, user, setActiveTab, bucketsCache: buckets, setBucketsCache: setBuckets, billingCache: billing, setBillingCache: setBilling } = useAppStore();
@@ -388,45 +389,72 @@ export default function StorageTab() {
   const displayItems = getDisplayItems();
 
   return (
-    <div className="rw-page">
-      {/* Header */}
-      <div className="rw-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {activeBucket && (
-            <button
-              onClick={() => { setActiveBucket(null); setCurrentPrefix(''); }}
-              style={{
-                width: '32px', height: '32px', borderRadius: '8px',
-                backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#4a5568', cursor: 'pointer', transition: 'all 0.12s',
-              }}
-              className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
-            ><ArrowLeft size={14} /></button>
-          )}
-          <div>
-            <h1 className="rw-page-title">{activeBucket ? activeBucket.name : 'Object Storage'}</h1>
-            <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-              {activeBucket ? `S3 Bucket · ${activeBucket.isPublic ? 'Public' : 'Private'}` : 'S3-compatible managed object storage instances.'}
-            </p>
-          </div>
-        </div>
-        {!activeBucket && (
-          <button onClick={() => setCreateOpen(true)} className="rw-btn rw-btn-primary"><Plus size={13} /> Create Bucket</button>
-        )}
-        {activeBucket && (
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button onClick={() => setFolderCreateOpen(true)} className="rw-btn rw-btn-secondary"><Plus size={13} /> New Folder</button>
-            <input type="file" multiple ref={fileInputRef} onChange={e => { if (e.target.files) handleUploadFiles(e.target.files); }} style={{ display: 'none' }} />
-            <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="rw-btn rw-btn-primary">
-              <Upload size={13} /> {uploading ? 'Uploading...' : 'Upload File'}
+    <div className="cf-page">
+      <PageHeader
+        breadcrumbs={
+          activeBucket
+            ? [
+                { label: 'Object Storage', onClick: () => { setActiveBucket(null); setCurrentPrefix(''); } },
+                { label: activeBucket.name },
+              ]
+            : undefined
+        }
+        title={activeBucket ? activeBucket.name : 'Object Storage'}
+        subtitle={
+          activeBucket
+            ? `S3-compatible bucket · ${activeBucket.isPublic ? 'Public access' : 'Private access'}`
+            : 'S3-compatible managed object storage buckets with per-bucket access keys.'
+        }
+        badge={
+          activeBucket ? (
+            <StatusBadge tone={activeBucket.isPublic ? 'green' : 'neutral'}>
+              {activeBucket.isPublic ? 'Public' : 'Private'}
+            </StatusBadge>
+          ) : undefined
+        }
+        actions={
+          !activeBucket ? (
+            <button type="button" onClick={() => setCreateOpen(true)} className="cf-btn-primary">
+              <Plus size={14} />
+              <span>Create Bucket</span>
             </button>
-          </div>
-        )}
-      </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => { setActiveBucket(null); setCurrentPrefix(''); }}
+                className="cf-btn-secondary"
+              >
+                <ArrowLeft size={14} />
+                <span>All Buckets</span>
+              </button>
+              <button type="button" onClick={() => setFolderCreateOpen(true)} className="cf-btn-secondary">
+                <Plus size={14} />
+                <span>New Folder</span>
+              </button>
+              <input
+                type="file"
+                multiple
+                ref={fileInputRef}
+                onChange={(e) => { if (e.target.files) handleUploadFiles(e.target.files); }}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="cf-btn-primary"
+              >
+                <Upload size={14} />
+                <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
+              </button>
+            </>
+          )
+        }
+      />
 
       {/* Content */}
-      <div className="rw-page-content">
+      <div className="cf-page-content">
         {billingLoading || loading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
             <Loader2 size={18} className="animate-spin" style={{ color: '#f6821f' }} />
@@ -508,7 +536,7 @@ export default function StorageTab() {
                     style={{
                       width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px',
                       backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
-                      color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box'
+                      color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box'
                     }}
                   />
                 </div>
@@ -765,7 +793,7 @@ export default function StorageTab() {
               <div>
                 <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Bucket Name</label>
                 <input type="text" required value={bucketName} onChange={e => setBucketName(e.target.value.toLowerCase().replace(/[^a-z0-9.-]/g, ''))} placeholder="assets-archive"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
+                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '8px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9' }}>
                 <div>
@@ -793,7 +821,7 @@ export default function StorageTab() {
               <div>
                 <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Folder Name</label>
                 <input type="text" required value={newFolderName} onChange={e => setNewFolderName(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))} placeholder="e.g. photos"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
+                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '4px' }}>
                 <button type="button" onClick={() => setFolderCreateOpen(false)} style={{ height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid #cbd5e1', color: '#4a5568', fontSize: '12px', cursor: 'pointer' }}>Cancel</button>

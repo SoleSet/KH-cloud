@@ -164,9 +164,9 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
             <div className="h-14 px-4 border-b border-[#E2E5E9] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <img
-                  src="/logo.png"
+                  src="/logo-transparent-512x512.png"
                   alt="KH Cloud"
-                  className="w-7 h-7 rounded-md border border-[#E2E5E9]"
+                  className="w-7 h-7 object-contain"
                 />
                 <span className="text-sm font-semibold text-[#1D1F20]">KH Cloud</span>
               </div>

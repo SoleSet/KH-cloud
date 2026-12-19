@@ -108,9 +108,9 @@ export default function AuthPage({ onBack, onAuthSuccess }: AuthPageProps) {
       <header className="h-14 bg-white border-b border-[#E2E5E9] px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <img
-            src="/logo.png"
+            src="/logo-transparent-512x512.png"
             alt="KH Cloud"
-            className="w-7 h-7 rounded-md border border-[#E2E5E9]"
+            className="w-7 h-7 object-contain"
           />
           <span className="text-sm font-semibold tracking-tight text-[#1D1F20]">KH Cloud</span>
         </div>

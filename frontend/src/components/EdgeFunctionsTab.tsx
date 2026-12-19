@@ -231,20 +231,20 @@ export default function EdgeFunctionsTab() {
 
         {/* Responsive Split Editor */}
         <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-          {/* Code Editor (Dark contrast reserved for code) */}
-          <div className="flex-1 flex flex-col min-w-0 min-h-[320px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
-            <div className="h-10 bg-[#1E2229] border-b border-[#2B303A] px-4 flex items-center justify-between shrink-0">
+          {/* Code Editor (Clean Light Cloudflare Surface) */}
+          <div className="flex-1 flex flex-col min-w-0 min-h-[320px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#E2E5E9] bg-white">
+            <div className="h-10 bg-[#FAFBFB] border-b border-[#E2E5E9] px-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#F6821F]" />
-                <span className="text-xs font-mono font-medium text-[#F1F5F9]">handler.js</span>
+                <span className="text-xs font-mono font-semibold text-[#1D1F20]">handler.js</span>
               </div>
-              <span className="text-[11px] font-mono text-[#94A3B8]">V8 Isolate</span>
+              <span className="text-[11px] font-mono text-[#6B7280]">V8 Isolate</span>
             </div>
             <textarea
               value={code}
               onChange={(e) => setCode(e.target.value)}
               spellCheck={false}
-              className="flex-1 w-full bg-[#16191D] p-4 font-mono text-xs leading-relaxed text-[#E2E8F0] outline-none resize-none border-none"
+              className="flex-1 w-full bg-[#FAFBFB] p-4 font-mono text-xs leading-relaxed text-[#1D1F20] outline-none resize-none border-none"
             />
           </div>
 
@@ -337,7 +337,7 @@ export default function EdgeFunctionsTab() {
                         </p>
                       )}
                       {invokeResult.logs?.length > 0 && (
-                        <div className="bg-[#16191D] rounded p-2.5 font-mono text-[11px] text-[#E2E8F0] mb-2 space-y-0.5">
+                        <div className="bg-white border border-[#E2E5E9] rounded p-2.5 font-mono text-[11px] text-[#1D1F20] mb-2 space-y-0.5">
                           {invokeResult.logs.map((log: string, i: number) => (
                             <div key={i}>{log}</div>
                           ))}
@@ -574,16 +574,16 @@ export default function EdgeFunctionsTab() {
                         <StatusBadge tone="green">Active</StatusBadge>
                       </td>
                       <td className="text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setActiveFn(fn);
                             }}
-                            className="text-xs font-medium text-[#0051C3] hover:underline px-2 py-1"
+                            className="cf-btn-secondary cf-btn-sm text-[#0051C3] border-[#E2E5E9] hover:border-[#0051C3]/40"
                           >
-                            Edit
+                            Manage →
                           </button>
                           {canDelete && (
                             <button
@@ -592,7 +592,7 @@ export default function EdgeFunctionsTab() {
                                 e.stopPropagation();
                                 handleDelete(fn.id);
                               }}
-                              className="p-1.5 rounded hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
+                              className="p-1.5 rounded border border-transparent hover:border-[#FECACA] hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
                               aria-label={`Delete ${fn.name}`}
                             >
                               <Trash size={13} />

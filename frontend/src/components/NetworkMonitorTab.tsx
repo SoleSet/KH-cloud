@@ -379,9 +379,9 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                   <XAxis dataKey="date" stroke="#4b5563" fontSize={11} tickLine={false} />
                   <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#f1f3f5', borderColor: '#cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e5e9', borderRadius: '8px', fontSize: '12px', color: '#1d1f20' }}
                   />
-                  <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorRequests)" />
+                  <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#f6821f" fillOpacity={1} fill="url(#colorRequests)" />
                   <Area type="monotone" dataKey="uniqueIps" name="Unique IPs" stroke="#3b82f6" fillOpacity={1} fill="url(#colorIps)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -405,7 +405,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                   <XAxis dataKey="name" stroke="#4b5563" fontSize={10} tickLine={false} />
                   <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#f1f3f5', borderColor: '#cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e5e9', borderRadius: '8px', fontSize: '12px', color: '#1d1f20' }}
                   />
                   <Bar dataKey="count" name="Count" radius={[4, 4, 0, 0]}>
                     {statusChartData.map((entry, index) => (

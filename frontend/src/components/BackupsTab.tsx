@@ -226,17 +226,17 @@ export default function BackupsTab() {
 
           <div className="cf-terminal flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 overflow-x-auto select-all">
-              <span className="text-[#94A3B8] select-none">$</span>
-              <span className="text-[#4ADE80] whitespace-nowrap">{restoreCommand}</span>
+              <span className="text-[#6B7280] select-none">$</span>
+              <span className="text-[#1D1F20] whitespace-nowrap">{restoreCommand}</span>
             </div>
             <button
               type="button"
               onClick={() => copyToClipboard(restoreCommand)}
-              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded bg-[#262B33] hover:bg-[#323842] text-white text-xs font-medium shrink-0 transition-colors"
+              className="cf-btn-secondary cf-btn-sm shrink-0"
             >
               {copiedCmd ? (
                 <>
-                  <Check size={13} className="text-[#4ADE80]" />
+                  <Check size={13} className="text-[#16A34A]" />
                   <span>Copied</span>
                 </>
               ) : (

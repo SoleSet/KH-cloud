@@ -136,9 +136,9 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
           <div className="flex items-center gap-8">
             <a href="#" className="flex items-center gap-2.5 shrink-0">
               <img
-                src="/logo.png"
+                src="/logo-transparent-512x512.png"
                 alt="KH Cloud"
-                className="w-8 h-8 rounded-md border border-[#E2E5E9]"
+                className="w-8 h-8 object-contain"
               />
               <span className="text-base font-bold tracking-tight text-[#1D1F20]">KH Cloud</span>
             </a>
@@ -481,9 +481,9 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <img
-              src="/logo.png"
+              src="/logo-transparent-512x512.png"
               alt="KH Cloud"
-              className="w-6 h-6 rounded border border-[#E2E5E9]"
+              className="w-6 h-6 object-contain"
             />
             <span className="text-sm font-semibold text-[#1D1F20]">KH Cloud</span>
             <span className="text-xs text-[#6B7280]">· Cloud Control Plane</span>

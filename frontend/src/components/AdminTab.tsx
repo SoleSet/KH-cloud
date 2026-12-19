@@ -375,7 +375,7 @@ export default function AdminTab() {
                   placeholder={`Search ${subTab}...`}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  style={{ width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <button
@@ -576,7 +576,7 @@ export default function AdminTab() {
                                 placeholder="GB"
                                 value={newLimitGB}
                                 onChange={e => setNewLimitGB(e.target.value)}
-                                style={{ width: '50px', height: '24px', padding: '0 4px', borderRadius: '4px', backgroundColor: '#f7f8fa', border: '1px solid rgba(246,130,31,0.3)', color: '#fff', fontSize: '11px', outline: 'none' }}
+                                style={{ width: '50px', height: '24px', padding: '0 4px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', outline: 'none' }}
                               />
                               <button onClick={() => handleUpdateBucketLimit(b.id)} style={{ height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Set</button>
                             </div>
@@ -805,7 +805,7 @@ export default function AdminTab() {
                             placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
                             value={overrideTeamId}
                             onChange={(e) => setOverrideTeamId(e.target.value)}
-                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
                           />
                         </div>
 
@@ -815,7 +815,7 @@ export default function AdminTab() {
                             <select
                               value={overridePlanId}
                               onChange={(e) => setOverridePlanId(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                               <option value="hobby">Hobby (Free)</option>
                               <option value="pro">Pro ($29/mo)</option>
@@ -828,7 +828,7 @@ export default function AdminTab() {
                             <select
                               value={overrideStatus}
                               onChange={(e) => setOverrideStatus(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                               <option value="active">Active</option>
                               <option value="past_due">Past Due</option>
