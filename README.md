@@ -54,13 +54,86 @@ flowchart TD
 ## Core Services
 
 - **GitOps App Hosting**: GitHub App integration, Docker BuildKit builds, isolated port allocation, automatic Let's Encrypt TLS, custom domains, build/runtime `.env` injection, and a Traefik `frontend-catchall` router that serves a custom 404 page for unknown or stopped subdomains.
+  <details>
+  <summary>Full details: GitOps pipeline, SSL, custom domains &amp; 404 fallback</summary>
+
+  - **Selective GitHub App Access**: Grant access only to chosen repositories without exposing personal account-wide tokens.
+  - **BuildKit & Port Isolation**: Each deployment builds in Docker BuildKit with an isolated host port and zero-downtime Traefik route swap.
+  - **Build vs. Runtime Env Vars**: Synthesizes `.env` at build time for static/SSR frameworks (Next.js, Vite, React) and passes `--env-file` at runtime with one-click redeploy.
+  - **Custom Domains & Catch-All 404**: Automatic Let's Encrypt TLS for apex domains and subdomains; unmatched or stopped project subdomains fall through to `frontend-catchall` (priority `1`) and render a branded 404 page.
+
+  </details>
+
 - **Managed Databases**: One-click PostgreSQL (`5432`), MySQL (`3306`), Redis (`6379`), and MongoDB 7 (`27017`) containers with an in-browser table editor, SQL console, HTTP REST query API (`kh_service_` / `kh_anon_` keys), and connection snippets.
+  <details>
+  <summary>Full details: Database engines, studio &amp; REST query API</summary>
+
+  - **4 Engines**: PostgreSQL (`5432`), MySQL (`3306`), Redis (`6379`), and MongoDB 7 (`27017`) with auto-synced credentials.
+  - **2D Table Editor**: Spreadsheet-style grid with sticky headers, sorting, pagination, and inline CRUD mutations.
+  - **SQL Console**: Execute raw SQL queries directly from the dashboard with tabular output and execution timing.
+  - **HTTP REST Query Engine & SDKs**: Query over HTTPS using Team API keys (`kh_service_...` or `kh_anon_...`), plus copy-ready snippets for Prisma, SQLAlchemy, `pg`, `mysql2`, `ioredis`, `mongoose`, and `requests`.
+
+  </details>
+
 - **S3 Object Storage**: MinIO-backed buckets with AWS SDK v3 / `boto3` / `mc` compatibility, in-dashboard media/PDF previews, and deterministic URLs (`https://storage.yourdomain.com/:teamId/:bucketName/:objectKey`).
+  <details>
+  <summary>Full details: Storage previews &amp; S3 compatibility</summary>
+
+  - **Universal File Support**: Store and stream PDFs, images (JPG, PNG, WebP, SVG), video (MP4, WebM), audio (MP3, WAV), documents, and ZIP archives.
+  - **Built-in Previews**: In-dashboard PDF viewer, HTML5 audio/video player, and image zoom viewer.
+  - **Standard S3 Protocol**: Works with `@aws-sdk/client-s3`, `boto3`, MinIO Client (`mc`), and presigned URLs.
+
+  </details>
+
 - **Edge Functions**: Executed in an isolated Node.js V8 context (`isolated-vm`) with `req`, `env`, `storage`, `db`, and `fetch` bindings, callable publicly or with Team API keys.
+  <details>
+  <summary>Full details: V8 sandbox runtime &amp; bindings</summary>
+
+  - **In-Process Isolation**: Runs user functions inside `isolated-vm` with low cold-start overhead and memory/timeout bounds.
+  - **Pre-Bound Helpers**: Functions receive `req` (headers, query, body), `env` (team secrets), `storage` (S3 helpers), `db` (query runner), and `fetch`.
+  - **Access Control**: Toggle functions between public endpoints and Team API key-authenticated endpoints.
+
+  </details>
+
 - **Auth, Teams & RBAC**: Email/password and Google/GitHub OAuth with disposable-email blocking, mandatory admin approval (`isApproved`) for new accounts, isolated team namespaces, `OWNER` / `ADMIN` / `DEVELOPER` / `VIEWER` roles, and scoped API tokens.
+  <details>
+  <summary>Full details: Signup protection, RBAC &amp; API tokens</summary>
+
+  - **Admin Approval Gate**: Every new email or OAuth registration starts with `isApproved: false` and cannot log in, deploy, or provision resources until approved by an admin.
+  - **Anti-Fake Signup**: Blocks known disposable/temporary email domains and validates email format at registration.
+  - **Team Isolation & Roles**: Separate namespaces per team with `OWNER`, `ADMIN`, `DEVELOPER`, and `VIEWER` permissions, email invitations, and scoped `anon` / `service_role` tokens.
+
+  </details>
+
 - **Security & Rate Limiting**: Traefik edge rate-limiting plus a Redis-backed sliding-window guard in NestJS with automatic IP bans, path-traversal checks on `StorageService` and `rootDirectory`, security headers, and strict CORS.
+  <details>
+  <summary>Full details: Two-tier DDoS protection &amp; hardening</summary>
+
+  - **Edge + App Rate Limiting**: Traefik throttles traffic at the edge; `DDoSGuard` enforces Redis-backed per-route sliding windows (`DDOS_GLOBAL_LIMIT`, `DDOS_API_LIMIT`).
+  - **Auto-Ban Engine**: Repeated violations (`DDOS_BAN_THRESHOLD`) automatically ban abusive IPs for `DDOS_BAN_TTL_SECONDS`.
+  - **App Hardening**: Path-traversal guards on `StorageService` and project `rootDirectory`, `X-Frame-Options`, `X-Content-Type-Options`, `Strict-Transport-Security`, `Referrer-Policy`, `x-powered-by` disabled, and explicit CORS origin checks.
+
+  </details>
+
 - **Transactional Mail**: Built-in SMTP server (ports `25` / `587`), Resend-compatible REST API (`POST /api/v1/emails`, `POST /api/mail/send`), 2048-bit RSA DKIM key generation, DNS verification (SPF, DKIM, DMARC, MX), and delivery logs.
+  <details>
+  <summary>Full details: Custom domains, DKIM &amp; REST/SMTP API</summary>
+
+  - **Custom Sending Domains**: Generates 2048-bit RSA DKIM keys and verifies SPF, DKIM, DMARC, and MX records live.
+  - **Resend-Compatible REST API**: Send via `POST /api/v1/emails` or `POST /api/mail/send` with `Authorization: Bearer kh_mail_live_...`.
+  - **SMTP & Outbox**: Embedded SMTP submission on ports `25`/`587` with Mail API key auth, searchable delivery logs (`SENT`, `QUEUED`, `FAILED`), and a built-in test email sender.
+
+  </details>
+
 - **AI Deploy Assistant (NVIDIA NIM)**: Workspace-scoped chat drawer and Create Project repo analyzer that inspects repositories to suggest build/start commands, provisions databases/S3 buckets/edge functions/custom domains via tool calls, and enforces `JwtAuthGuard`, `RbacService`, `PlanLimitsService`, and prompt-injection checks.
+  <details>
+  <summary>Full details: Repo analysis, tool calls &amp; tenant isolation</summary>
+
+  - **Repo Auto-Analyzer**: Inside the Create Project wizard, inspects your GitHub repository to auto-fill framework, target port, and install/build/start commands, and recommends build optimizations (`.dockerignore`, `npm ci`, `npx prisma generate`, Next.js `standalone`).
+  - **Platform Toolset**: Can list/inspect projects, create and deploy apps, update env vars, attach custom domains, provision PostgreSQL/MySQL/Redis/MongoDB, create S3 buckets, create/invoke Edge Functions, and set up Mail domains.
+  - **Tenant Isolation & Guardrails**: Every tool execution goes through `JwtAuthGuard`, `RbacService`, and `PlanLimitsService`, asks clarifying questions when required parameters are missing, and rejects prompt-injection or out-of-scope requests.
+
+  </details>
 
 > [!IMPORTANT]
 > **Port 25 requirement for direct email delivery**
