@@ -30,6 +30,7 @@ export default function Home() {
   const [isAdminSubdomain, setIsAdminSubdomain] = useState(false);
   const [isUnknownSubdomain, setIsUnknownSubdomain] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isInstallingGithub, setIsInstallingGithub] = useState(false);
   const [githubInstallStatus, setGithubInstallStatus] = useState<'linking' | 'success' | 'error'>('linking');
   const [githubInstallMessage, setGithubInstallMessage] = useState('Linking your GitHub App installation with KH Cloud...');
@@ -277,27 +278,27 @@ export default function Home() {
     const isSuccess = githubInstallStatus === 'success';
     const isError = githubInstallStatus === 'error';
     return (
-      <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#09090b] text-white">
-        <div className="flex flex-col items-center space-y-4 max-w-sm text-center px-6">
+      <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F7F8FA] text-[#1D1F20] px-4">
+        <div className="bg-white border border-[#E2E5E9] rounded-xl p-8 flex flex-col items-center space-y-4 max-w-sm w-full text-center shadow-sm">
           <div className="relative">
             {githubInstallStatus === 'linking' ? (
-              <div className="w-16 h-16 rounded-full border-2 border-violet-500/10 border-t-2 border-t-violet-500 animate-spin" />
+              <div className="w-14 h-14 rounded-full border-2 border-[#E2E5E9] border-t-2 border-t-[#F6821F] animate-spin" />
             ) : (
               <div
-                className={`w-16 h-16 rounded-full flex items-center justify-center border ${
+                className={`w-14 h-14 rounded-full flex items-center justify-center border ${
                   isSuccess
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                    : 'border-red-500/30 bg-red-500/10 text-red-400'
+                    ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]'
+                    : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]'
                 }`}
               >
-                <span className="text-2xl">{isSuccess ? '✓' : '!'}</span>
+                <span className="text-xl font-bold">{isSuccess ? '✓' : '!'}</span>
               </div>
             )}
           </div>
-          <h2 className="text-sm font-semibold text-zinc-200">
+          <h2 className="text-base font-semibold text-[#1D1F20]">
             {isSuccess ? 'Connected' : isError ? 'Connection issue' : 'Connecting GitHub App...'}
           </h2>
-          <p className="text-xs text-zinc-500 leading-relaxed">{githubInstallMessage}</p>
+          <p className="text-[13px] text-[#6B7280] leading-relaxed">{githubInstallMessage}</p>
           {(isSuccess || isError) && (
             <button
               type="button"
@@ -308,7 +309,7 @@ export default function Home() {
                 setLoadingSession(false);
                 sessionStorage.setItem('github_app_just_installed', '1');
               }}
-              className="mt-2 h-9 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-200 transition-colors"
+              className="cf-btn-primary w-full mt-2"
             >
               Continue to dashboard
             </button>
@@ -320,19 +321,15 @@ export default function Home() {
 
   if (view === 'dashboard' && isAdminSubdomain && user?.role !== 'ADMIN') {
     return (
-      <div className="min-h-screen w-screen flex items-center justify-center px-6 text-center select-none app-shell">
-        <div className="glass-card relative mx-auto flex max-w-md flex-col items-center gap-6 rounded-[2rem] p-8 md:p-10">
-          <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-red-400/60 to-transparent" />
-          <div className="relative">
-            <div className="absolute inset-0 rounded-[1.75rem] bg-red-400/20 blur-2xl animate-pulse"></div>
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-[1.5rem] border border-red-400/20 bg-red-400/10 text-red-300">
-              <Shield size={28} />
-            </div>
+      <div className="min-h-screen w-screen flex items-center justify-center px-6 text-center bg-[#F7F8FA]">
+        <div className="bg-white border border-[#E2E5E9] mx-auto flex max-w-md flex-col items-center gap-5 rounded-xl p-8 shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]">
+            <Shield size={22} />
           </div>
-          <div className="space-y-2">
-            <h3 className="text-2xl font-semibold tracking-tight text-white">Access denied</h3>
-            <p className="text-sm leading-6 text-slate-300">
-              The domain <strong className="text-zinc-200">admin.{getBaseDomain()}</strong> is reserved for system administrators. Your account does not have admin privileges.
+          <div className="space-y-1.5">
+            <h3 className="text-lg font-semibold text-[#1D1F20]">Access denied</h3>
+            <p className="text-[13px] leading-relaxed text-[#4A5568]">
+              The domain <strong className="text-[#1D1F20]">admin.{getBaseDomain()}</strong> is reserved for system administrators. Your account does not have admin privileges.
             </p>
           </div>
           <button
@@ -344,7 +341,7 @@ export default function Home() {
                 window.location.href = `${getDomainUrl('auth')}?logout=true`;
               }
             }}
-            className="app-button-primary"
+            className="cf-btn-primary"
           >
             Sign out and log in as admin
           </button>
@@ -382,12 +379,12 @@ export default function Home() {
     }} onAuthSuccess={handleAuthSuccess} />;}
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden app-shell">
-      <Header />
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#F7F8FA] text-[#1D1F20]">
+      <Header onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
       <div className="flex-1 flex min-h-0 min-w-0">
-        <Sidebar />
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-transparent">
+        <Sidebar mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} />
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#F7F8FA]">
           {renderActiveTab()}
         </main>
       </div>

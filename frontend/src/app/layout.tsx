@@ -25,8 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="font-sans antialiased bg-[#0b0d11] text-[#f1f3f6]">
+    <html lang="en">
+      <body className="font-sans antialiased bg-[#F7F8FA] text-[#1D1F20]">
         <Providers>{children}</Providers>
       </body>
     </html>

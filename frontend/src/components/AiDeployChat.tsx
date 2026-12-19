@@ -5,7 +5,18 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
-import { Sparkles, X, Send, Loader2, CheckCircle2, AlertCircle, ShieldCheck, Maximize2, Minimize2 } from 'lucide-react';
+import {
+  Sparkles,
+  X,
+  Send,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+} from 'lucide-react';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -39,58 +50,76 @@ const TAB_PROMPTS: Record<string, string[]> = {
 const DEFAULT_PROMPTS = TAB_PROMPTS.projects;
 
 const markdownComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
-  h1: ({ children }) => <h1 style={{ fontSize: '16px', fontWeight: 700, color: '#fff', margin: '10px 0 6px' }}>{children}</h1>,
-  h2: ({ children }) => <h2 style={{ fontSize: '14.5px', fontWeight: 700, color: '#f8fafc', margin: '10px 0 5px' }}>{children}</h2>,
-  h3: ({ children }) => <h3 style={{ fontSize: '13.5px', fontWeight: 600, color: '#e2e8f0', margin: '8px 0 4px' }}>{children}</h3>,
-  h4: ({ children }) => <h4 style={{ fontSize: '12.5px', fontWeight: 600, color: '#cbd5e1', margin: '6px 0 4px' }}>{children}</h4>,
-  p: ({ children }) => <p style={{ margin: '6px 0', lineHeight: 1.55 }}>{children}</p>,
-  ul: ({ children }) => <ul style={{ margin: '6px 0', paddingLeft: '18px', listStyleType: 'disc' }}>{children}</ul>,
-  ol: ({ children }) => <ol style={{ margin: '6px 0', paddingLeft: '18px', listStyleType: 'decimal' }}>{children}</ol>,
-  li: ({ children }) => <li style={{ margin: '3px 0' }}>{children}</li>,
-  strong: ({ children }) => <strong style={{ color: '#fff', fontWeight: 600 }}>{children}</strong>,
-  hr: () => <hr style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.1)', margin: '10px 0' }} />,
+  h1: ({ children }) => <h1 className="text-sm font-semibold text-[#1D1F20] mt-2.5 mb-1.5">{children}</h1>,
+  h2: ({ children }) => <h2 className="text-[13px] font-semibold text-[#1D1F20] mt-2.5 mb-1">{children}</h2>,
+  h3: ({ children }) => <h3 className="text-[13px] font-semibold text-[#4A5568] mt-2 mb-1">{children}</h3>,
+  h4: ({ children }) => <h4 className="text-xs font-semibold text-[#4A5568] mt-1.5 mb-1">{children}</h4>,
+  p: ({ children }) => <p className="my-1.5 leading-relaxed text-[#1D1F20]">{children}</p>,
+  ul: ({ children }) => <ul className="my-1.5 pl-4 list-disc space-y-0.5 text-[#1D1F20]">{children}</ul>,
+  ol: ({ children }) => <ol className="my-1.5 pl-4 list-decimal space-y-0.5 text-[#1D1F20]">{children}</ol>,
+  li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+  strong: ({ children }) => <strong className="font-semibold text-[#1D1F20]">{children}</strong>,
+  hr: () => <hr className="border-t border-[#E2E5E9] my-2.5" />,
   blockquote: ({ children }) => (
-    <blockquote style={{ borderLeft: '3px solid #7c3aed', paddingLeft: '10px', margin: '8px 0', color: '#cbd5e1' }}>
+    <blockquote className="border-l-2 border-[#F6821F] pl-3 my-2 text-[#4A5568]">
       {children}
     </blockquote>
   ),
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: '#a78bfa', textDecoration: 'underline' }}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-[#0051C3] underline hover:text-[#003E99]"
+    >
       {children}
     </a>
   ),
   table: ({ children }) => (
-    <div style={{ overflowX: 'auto', margin: '8px 0', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>{children}</table>
+    <div className="overflow-x-auto my-2 rounded-md border border-[#E2E5E9]">
+      <table className="w-full border-collapse text-xs">{children}</table>
     </div>
   ),
-  thead: ({ children }) => <thead style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}>{children}</thead>,
+  thead: ({ children }) => <thead className="bg-[#F7F8FA]">{children}</thead>,
   th: ({ children }) => (
-    <th style={{ textAlign: 'left', padding: '7px 10px', fontWeight: 600, color: '#f8fafc', borderBottom: '1px solid rgba(255,255,255,0.12)', whiteSpace: 'nowrap' }}>
+    <th className="text-left px-2.5 py-1.5 font-semibold text-[#1D1F20] border-b border-[#E2E5E9] whitespace-nowrap">
       {children}
     </th>
   ),
   td: ({ children }) => (
-    <td style={{ padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', verticalAlign: 'top' }}>
+    <td className="px-2.5 py-1.5 border-b border-[#E5E7EB] text-[#4A5568] align-top">
       {children}
     </td>
   ),
   pre: ({ children }) => (
-    <pre style={{ backgroundColor: '#0b0d12', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '10px 12px', overflowX: 'auto', margin: '8px 0', fontSize: '12px' }}>
+    <pre className="bg-[#16191D] border border-[#262B33] rounded-md p-3 overflow-x-auto my-2 text-xs text-[#E2E8F0]">
       {children}
     </pre>
   ),
   code: ({ className, children, ...props }) => {
     const isBlock = Boolean(className?.includes('language-'));
     if (isBlock) {
-      return <code className={className} style={{ fontFamily: 'monospace', color: '#e2e8f0' }} {...props}>{children}</code>;
+      return (
+        <code className={`${className || ''} font-mono text-[#E2E8F0]`} {...props}>
+          {children}
+        </code>
+      );
     }
     return (
-      <code style={{ backgroundColor: 'rgba(255,255,255,0.09)', padding: '1px 5px', borderRadius: '4px', fontFamily: 'monospace', fontSize: '11.5px', color: '#c4b5fd' }} {...props}>
+      <code
+        className="bg-[#F1F3F5] border border-[#E2E5E9] px-1 py-0.5 rounded font-mono text-[11.5px] text-[#1D1F20]"
+        {...props}
+      >
         {children}
       </code>
     );
   },
+};
+
+const INITIAL_MESSAGE: ChatMessage = {
+  role: 'assistant',
+  content:
+    'Hi! I am your **KH Cloud AI Deploy Assistant**. I can inspect your project logs, suggest fixes, deploy websites, create PostgreSQL/MySQL/Redis databases, create Edge Functions, and guide you on connecting everything — strictly scoped to your current team workspace.',
 };
 
 export default function AiDeployChat() {
@@ -99,13 +128,7 @@ export default function AiDeployChat() {
   const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      content:
-        'Hi! I am your **KH-Cloud AI Deploy Assistant**. I can inspect your project logs, suggest fixes, deploy websites, create PostgreSQL/MySQL/Redis databases, create Edge Functions, and guide you on connecting everything — strictly scoped to your current team workspace.',
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -177,227 +200,175 @@ export default function AiDeployChat() {
     <>
       {!open && (
         <button
+          type="button"
           onClick={() => setOpen(true)}
-          style={{
-            position: 'fixed',
-            bottom: '20px',
-            right: '20px',
-            zIndex: 50,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            height: '42px',
-            padding: '0 16px',
-            borderRadius: '9999px',
-            background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-            color: '#fff',
-            fontSize: '13px',
-            fontWeight: 600,
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: '0 8px 28px rgba(124,58,237,0.4)',
-            cursor: 'pointer',
-          }}
+          className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#F6821F] hover:bg-[#E06D0B] text-white text-[13px] font-semibold shadow-lg transition-all"
         >
           <Sparkles size={15} />
-          AI Deploy Assistant
+          <span>AI Assistant</span>
         </button>
       )}
 
       {open && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '20px',
-            right: '20px',
-            zIndex: 50,
-            width: expanded ? 'min(1000px, calc(100vw - 32px))' : '620px',
-            maxWidth: 'calc(100vw - 32px)',
-            height: expanded ? 'calc(100vh - 40px)' : '720px',
-            maxHeight: 'calc(100vh - 40px)',
-            display: 'flex',
-            flexDirection: 'column',
-            backgroundColor: '#0e1015',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: '14px',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.65)',
-            overflow: 'hidden',
-            transition: 'width 0.2s ease, height 0.2s ease',
-          }}
-        >
-          {/* Header */}
+        <div className="fixed inset-0 z-50 flex justify-end pointer-events-none">
+          {/* Subtle backdrop on mobile */}
           <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '12px 14px',
-              backgroundColor: '#13161d',
-              borderBottom: '1px solid rgba(255,255,255,0.08)',
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#f1f3f6', fontSize: '13px', fontWeight: 600 }}>
-                <Sparkles size={14} style={{ color: '#a78bfa' }} />
-                AI Deploy Assistant
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#4ade80', fontSize: '10px' }}>
-                <ShieldCheck size={11} />
-                Isolated to {activeTeam.name}
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <button
-                onClick={() => setExpanded((v) => !v)}
-                style={{ background: 'none', border: 'none', color: '#8a929e', cursor: 'pointer', padding: '4px' }}
-                aria-label={expanded ? 'Restore AI Assistant size' : 'Expand AI Assistant'}
-                title={expanded ? 'Restore size' : 'Expand'}
-              >
-                {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-              <button
-                onClick={() => setOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#8a929e', cursor: 'pointer', padding: '4px' }}
-                aria-label="Close AI Assistant"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          </div>
+            className="fixed inset-0 bg-slate-900/20 pointer-events-auto sm:bg-transparent"
+            onClick={() => setOpen(false)}
+          />
 
-          {/* Messages */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {messages.map((m, idx) => (
-              <div
-                key={idx}
-                style={{
-                  alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: m.role === 'user' ? '82%' : '94%',
-                  backgroundColor: m.role === 'user' ? '#4f46e5' : '#161922',
-                  border: m.role === 'user' ? 'none' : '1px solid rgba(255,255,255,0.06)',
-                  color: '#f1f3f6',
-                  borderRadius: '10px',
-                  padding: '10px 14px',
-                  fontSize: '13px',
-                  lineHeight: 1.55,
-                  whiteSpace: m.role === 'user' ? 'pre-wrap' : 'normal',
-                  wordBreak: 'break-word',
-                }}
-              >
-                {m.actions && m.actions.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '8px' }}>
-                    {m.actions.map((a, aIdx) => (
-                      <div
-                        key={aIdx}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          fontSize: '11px',
-                          color: a.success ? '#4ade80' : '#f87171',
-                          backgroundColor: 'rgba(0,0,0,0.25)',
-                          padding: '3px 7px',
-                          borderRadius: '5px',
-                        }}
-                      >
-                        {a.success ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
-                        <span>{a.summary}</span>
-                      </div>
-                    ))}
+          {/* Docked Slide-Over Drawer */}
+          <aside
+            className={`relative z-10 pointer-events-auto h-full bg-white border-l border-[#E2E5E9] shadow-2xl flex flex-col transition-all duration-200 w-full ${
+              expanded ? 'sm:w-[680px]' : 'sm:w-[420px]'
+            }`}
+          >
+            {/* Header */}
+            <div className="px-4 py-3.5 border-b border-[#E2E5E9] bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-md bg-[#FFF4ED] border border-[#F6821F]/30 flex items-center justify-center text-[#F6821F] shrink-0">
+                  <Sparkles size={15} />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                    AI Deploy Assistant
                   </div>
-                )}
-                {m.role === 'assistant' ? (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                    {m.content}
-                  </ReactMarkdown>
-                ) : (
-                  m.content
-                )}
+                  <div className="flex items-center gap-1 text-[11px] text-[#16A34A] truncate">
+                    <ShieldCheck size={11} className="shrink-0" />
+                    <span className="truncate">Scoped to {activeTeam.name}</span>
+                  </div>
+                </div>
               </div>
-            ))}
-            {loading && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8a929e', fontSize: '11px' }}>
-                <Loader2 size={13} className="animate-spin" />
-                Thinking &amp; running workspace tools...
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMessages([INITIAL_MESSAGE])}
+                  className="p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  title="Clear chat"
+                  aria-label="Clear chat"
+                >
+                  <RotateCcw size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  className="hidden sm:flex p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  aria-label={expanded ? 'Restore AI Assistant size' : 'Expand AI Assistant'}
+                  title={expanded ? 'Restore size' : 'Expand'}
+                >
+                  {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  aria-label="Close AI Assistant"
+                >
+                  <X size={16} />
+                </button>
               </div>
-            )}
-            <div ref={endRef} />
-          </div>
+            </div>
 
-          {/* Quick prompts */}
-          <div style={{ padding: '6px 12px', display: 'flex', gap: '6px', overflowX: 'auto', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-            {quickPrompts.map((q) => (
-              <button
-                key={q}
-                onClick={() => sendMessage(q)}
-                disabled={loading}
-                style={{
-                  whiteSpace: 'nowrap',
-                  fontSize: '10px',
-                  padding: '4px 8px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#171a23',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#c4b5fd',
-                  cursor: 'pointer',
-                }}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
+            {/* Quick Prompts Strip */}
+            <div className="px-4 py-2.5 bg-[#FAFBFB] border-b border-[#E2E5E9] flex items-center gap-1.5 overflow-x-auto shrink-0">
+              {quickPrompts.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => sendMessage(q)}
+                  disabled={loading}
+                  className="whitespace-nowrap text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-[#E2E5E9] hover:border-[#F6821F] hover:text-[#C25700] text-[#4A5568] transition-colors shrink-0"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
 
-          {/* Input */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage();
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 12px',
-              backgroundColor: '#13161d',
-              borderTop: '1px solid rgba(255,255,255,0.08)',
-            }}
-          >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask AI to deploy, create DB, or guide..."
-              style={{
-                flex: 1,
-                height: '34px',
-                padding: '0 10px',
-                borderRadius: '8px',
-                backgroundColor: '#0b0d12',
-                border: '1px solid rgba(255,255,255,0.09)',
-                color: '#fff',
-                fontSize: '12px',
-                outline: 'none',
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#F7F8FA]">
+              {messages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                >
+                  <div
+                    className={`rounded-lg px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${
+                      m.role === 'user'
+                        ? 'max-w-[85%] bg-[#1D1F20] text-white whitespace-pre-wrap'
+                        : 'w-full bg-white border border-[#E2E5E9] text-[#1D1F20]'
+                    }`}
+                  >
+                    {m.actions && m.actions.length > 0 && (
+                      <div className="space-y-1.5 mb-2.5">
+                        {m.actions.map((a, aIdx) => (
+                          <div
+                            key={aIdx}
+                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-md border ${
+                              a.success
+                                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
+                                : 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                            }`}
+                          >
+                            {a.success ? (
+                              <CheckCircle2 size={12} className="shrink-0" />
+                            ) : (
+                              <AlertCircle size={12} className="shrink-0" />
+                            )}
+                            <span>{a.summary}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {m.role === 'assistant' ? (
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                        {m.content}
+                      </ReactMarkdown>
+                    ) : (
+                      m.content
+                    )}
+                  </div>
+                </div>
+              ))}
+              {loading && (
+                <div className="flex items-center gap-2 text-xs text-[#6B7280] px-1">
+                  <Loader2 size={13} className="animate-spin text-[#F6821F]" />
+                  <span>Thinking &amp; running workspace tools...</span>
+                </div>
+              )}
+              <div ref={endRef} />
+            </div>
+
+            {/* Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
               }}
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              style={{
-                height: '34px',
-                width: '34px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '8px',
-                backgroundColor: '#7c3aed',
-                color: '#fff',
-                border: 'none',
-                cursor: 'pointer',
-                opacity: loading || !input.trim() ? 0.5 : 1,
-              }}
+              className="p-3 bg-white border-t border-[#E2E5E9] shrink-0"
             >
-              <Send size={14} />
-            </button>
-          </form>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask AI to deploy, create DB, or guide..."
+                  className="cf-input flex-1 h-9 text-[13px]"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !input.trim()}
+                  className="cf-btn-primary h-9 w-9 px-0 shrink-0"
+                  aria-label="Send message"
+                >
+                  <Send size={14} />
+                </button>
+              </div>
+              <div className="text-[10px] text-[#9CA3AF] text-center mt-1.5">
+                Powered by KH Cloud AI
+              </div>
+            </form>
+          </aside>
         </div>
       )}
     </>

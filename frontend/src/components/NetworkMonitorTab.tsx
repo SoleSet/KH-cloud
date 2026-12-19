@@ -150,7 +150,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
   if (loading && !stats) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '100px', gap: '12px', color: '#6b7280' }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: '#7c3aed' }} />
+        <Loader2 size={20} className="animate-spin" style={{ color: '#f6821f' }} />
         <span style={{ fontSize: '14px', fontWeight: 500 }}>Loading Network Monitor stats...</span>
       </div>
     );
@@ -187,12 +187,12 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
               width: '38px',
               height: '38px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(124,58,237,0.15)',
-              border: '1px solid rgba(124,58,237,0.3)',
+              backgroundColor: 'rgba(246,130,31,0.15)',
+              border: '1px solid rgba(246,130,31,0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#a78bfa',
+              color: '#f6821f',
             }}
           >
             <Activity size={20} />
@@ -225,9 +225,9 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                   borderRadius: '9999px',
                   fontSize: '11px',
                   fontWeight: 500,
-                  backgroundColor: '#181b22',
-                  color: '#9ba3af',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  backgroundColor: '#f1f3f5',
+                  color: '#4a5568',
+                  border: '1px solid #e2e5e9',
                 }}
               >
                 <Clock size={11} /> 7-Day Auto Retention
@@ -244,19 +244,19 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
             onClick={() => setAutoRefresh(!autoRefresh)}
             className="rw-btn"
             style={{
-              backgroundColor: autoRefresh ? 'rgba(124,58,237,0.15)' : '#181b22',
-              color: autoRefresh ? '#c4b5fd' : '#9ba3af',
-              border: autoRefresh ? '1px solid rgba(124,58,237,0.3)' : '1px solid rgba(255,255,255,0.09)',
+              backgroundColor: autoRefresh ? 'rgba(246,130,31,0.15)' : '#f1f3f5',
+              color: autoRefresh ? '#c25700' : '#4a5568',
+              border: autoRefresh ? '1px solid rgba(246,130,31,0.3)' : '1px solid #cbd5e1',
             }}
           >
-            <Radio size={13} style={{ color: autoRefresh ? '#a78bfa' : '#6b7280' }} />
+            <Radio size={13} style={{ color: autoRefresh ? '#f6821f' : '#6b7280' }} />
             {autoRefresh ? 'Auto Live (5s)' : 'Live Polling Off'}
           </button>
           <button
             onClick={() => fetchStats(true)}
             disabled={refreshing}
             className="rw-btn"
-            style={{ backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)', color: '#9ba3af' }}
+            style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#4a5568' }}
           >
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh
           </button>
@@ -287,7 +287,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                 <Globe size={15} />
               </div>
             </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#f1f3f6', letterSpacing: '-0.02em' }}>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20', letterSpacing: '-0.02em' }}>
               {overview.totalRequests7d?.toLocaleString() || 0}
             </div>
             <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
@@ -301,15 +301,15 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
               <span style={{ fontSize: '12px', fontWeight: 500, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Unique IPs (7D)
               </span>
-              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: 'rgba(124,58,237,0.1)', color: '#a78bfa' }}>
+              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: 'rgba(246,130,31,0.1)', color: '#f6821f' }}>
                 <Wifi size={15} />
               </div>
             </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#f1f3f6', letterSpacing: '-0.02em' }}>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20', letterSpacing: '-0.02em' }}>
               {overview.uniqueIps7d?.toLocaleString() || 0}
             </div>
             <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
-              <span style={{ color: '#a78bfa', fontWeight: 600 }}>{overview.uniqueIps24h?.toLocaleString() || 0}</span> active in 24 hours
+              <span style={{ color: '#f6821f', fontWeight: 600 }}>{overview.uniqueIps24h?.toLocaleString() || 0}</span> active in 24 hours
             </div>
           </div>
 
@@ -323,7 +323,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                 <ShieldAlert size={15} />
               </div>
             </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: overview.rateLimitedCount7d > 0 ? '#f472b6' : '#f1f3f6', letterSpacing: '-0.02em' }}>
+            <div style={{ fontSize: '24px', fontWeight: 700, color: overview.rateLimitedCount7d > 0 ? '#f472b6' : '#1d1f20', letterSpacing: '-0.02em' }}>
               {overview.rateLimitedCount7d?.toLocaleString() || 0}
             </div>
             <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
@@ -356,10 +356,10 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
           <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6' }}>7-Day Request Volume</h3>
+                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>7-Day Request Volume</h3>
                 <p style={{ fontSize: '12px', color: '#6b7280' }}>Daily breakdown of requests and unique IPs over the past week</p>
               </div>
-              <BarChart2 size={16} style={{ color: '#7c3aed' }} />
+              <BarChart2 size={16} style={{ color: '#f6821f' }} />
             </div>
 
             <div style={{ width: '100%', height: '200px' }}>
@@ -367,19 +367,19 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                 <AreaChart data={dailyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#7c3aed" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor="#f6821f" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#f6821f" stopOpacity={0.0} />
                     </linearGradient>
                     <linearGradient id="colorIps" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
                       <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e5e9" />
                   <XAxis dataKey="date" stroke="#4b5563" fontSize={11} tickLine={false} />
                   <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#181b22', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
+                    contentStyle={{ backgroundColor: '#f1f3f5', borderColor: '#cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
                   />
                   <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorRequests)" />
                   <Area type="monotone" dataKey="uniqueIps" name="Unique IPs" stroke="#3b82f6" fillOpacity={1} fill="url(#colorIps)" />
@@ -392,7 +392,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
           <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6' }}>HTTP Status Code Distribution</h3>
+                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>HTTP Status Code Distribution</h3>
                 <p style={{ fontSize: '12px', color: '#6b7280' }}>Breakdown of response status codes across 7 days</p>
               </div>
               <PieIcon size={16} style={{ color: '#10b981' }} />
@@ -401,11 +401,11 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
             <div style={{ width: '100%', height: '200px' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={statusChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e5e9" />
                   <XAxis dataKey="name" stroke="#4b5563" fontSize={10} tickLine={false} />
                   <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#181b22', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
+                    contentStyle={{ backgroundColor: '#f1f3f5', borderColor: '#cbd5e1', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
                   />
                   <Bar dataKey="count" name="Count" radius={[4, 4, 0, 0]}>
                     {statusChartData.map((entry, index) => (
@@ -422,7 +422,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
         <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#f1f3f6' }}>Top Hitting IP Addresses</h3>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>Top Hitting IP Addresses</h3>
               <p style={{ fontSize: '12px', color: '#6b7280' }}>
                 Ranked list of client IPs hitting your endpoints over the 7-day retention window
               </p>
@@ -448,7 +448,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '800px' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
+                  <tr style={{ borderBottom: '1px solid #e2e5e9', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
                     <th style={{ padding: '10px 12px' }}>IP Address</th>
                     <th style={{ padding: '10px 12px' }}>Total Hits (7d)</th>
                     <th style={{ padding: '10px 12px' }}>24h Hits</th>
@@ -465,14 +465,14 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                       <tr
                         key={item.ip}
                         style={{
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          borderBottom: '1px solid #f1f3f5',
                           backgroundColor: isBanned ? 'rgba(239,68,68,0.04)' : 'transparent',
                         }}
                       >
-                        <td style={{ padding: '12px', fontWeight: 600, color: '#f1f3f6' }}>
+                        <td style={{ padding: '12px', fontWeight: 600, color: '#1d1f20' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ color: '#6b7280', fontSize: '11px', width: '20px' }}>#{idx + 1}</span>
-                            <span style={{ fontFamily: 'monospace', color: '#c4b5fd' }}>{item.ip}</span>
+                            <span style={{ fontFamily: 'monospace', color: '#c25700' }}>{item.ip}</span>
                             {isBanned && (
                               <span style={{ padding: '1px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, backgroundColor: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>
                                 BANNED ({Math.ceil(item.banExpiresInSeconds / 60)}m)
@@ -481,11 +481,11 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                           </div>
                         </td>
 
-                        <td style={{ padding: '12px', color: '#f1f3f6', fontWeight: 600 }}>
+                        <td style={{ padding: '12px', color: '#1d1f20', fontWeight: 600 }}>
                           {item.totalHits.toLocaleString()}
                         </td>
 
-                        <td style={{ padding: '12px', color: '#9ba3af' }}>
+                        <td style={{ padding: '12px', color: '#4a5568' }}>
                           {item.hits24h.toLocaleString()}
                         </td>
 
@@ -514,7 +514,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                           </div>
                         </td>
 
-                        <td style={{ padding: '12px', color: '#9ba3af', fontFamily: 'monospace', fontSize: '11px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '12px', color: '#4a5568', fontFamily: 'monospace', fontSize: '11px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {item.lastPath}
                         </td>
 
@@ -554,7 +554,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
         <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#f1f3f6' }}>Recent Request Feed</h3>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>Recent Request Feed</h3>
               <p style={{ fontSize: '12px', color: '#6b7280' }}>
                 Latest 50 requests recorded by the network monitoring interceptor
               </p>
@@ -580,7 +580,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '800px' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
+                  <tr style={{ borderBottom: '1px solid #e2e5e9', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
                     <th style={{ padding: '8px 10px' }}>Time</th>
                     <th style={{ padding: '8px 10px' }}>Method</th>
                     <th style={{ padding: '8px 10px' }}>Path</th>
@@ -606,7 +606,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                       log.statusCode >= 400 ? '#fbbf24' : '#34d399';
 
                     return (
-                      <tr key={log.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                      <tr key={log.id} style={{ borderBottom: '1px solid #f7f8fa' }}>
                         <td style={{ padding: '8px 10px', color: '#6b7280', fontSize: '11px' }}>
                           {new Date(log.createdAt).toLocaleTimeString()}
                         </td>
@@ -627,7 +627,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                           </span>
                         </td>
 
-                        <td style={{ padding: '8px 10px', color: '#f1f3f6', fontFamily: 'monospace', fontSize: '11px' }}>
+                        <td style={{ padding: '8px 10px', color: '#1d1f20', fontFamily: 'monospace', fontSize: '11px' }}>
                           {log.path}
                         </td>
 
@@ -646,7 +646,7 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
                           </span>
                         </td>
 
-                        <td style={{ padding: '8px 10px', color: '#c4b5fd', fontFamily: 'monospace', fontSize: '11px' }}>
+                        <td style={{ padding: '8px 10px', color: '#c25700', fontFamily: 'monospace', fontSize: '11px' }}>
                           {log.ip}
                         </td>
 

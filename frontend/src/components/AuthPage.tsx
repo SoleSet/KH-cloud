@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, User, Key, ShieldCheck, ArrowLeft, Loader2, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, User, ArrowLeft, Loader2, ArrowRight, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
@@ -23,7 +22,6 @@ const GoogleIcon = ({ size = 16, ...props }: IconProps) => (
     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
   </svg>
 );
-
 
 interface AuthPageProps {
   onBack: () => void;
@@ -105,295 +103,165 @@ export default function AuthPage({ onBack, onAuthSuccess }: AuthPageProps) {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0b0d11', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', position: 'relative' }}>
-      
-      {/* Background gradient */}
-      <div style={{
-        position: 'fixed', inset: 0, pointerEvents: 'none',
-        background: 'radial-gradient(ellipse 60% 40% at 50% 0%, rgba(124,58,237,0.08), transparent)',
-      }} />
-
-      {/* Back button */}
-      <button
-        onClick={onBack}
-        style={{
-          position: 'absolute', top: '20px', left: '20px',
-          display: 'inline-flex', alignItems: 'center', gap: '6px',
-          height: '32px', padding: '0 12px',
-          borderRadius: '8px',
-          backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)',
-          color: '#9ba3af', fontSize: '13px', fontWeight: 500,
-          cursor: 'pointer', transition: 'all 0.12s',
-        }}
-        onMouseEnter={e => {
-          const el = e.currentTarget as HTMLElement;
-          el.style.backgroundColor = '#1e222c';
-          el.style.color = '#f1f3f6';
-        }}
-        onMouseLeave={e => {
-          const el = e.currentTarget as HTMLElement;
-          el.style.backgroundColor = '#181b22';
-          el.style.color = '#9ba3af';
-        }}
-      >
-        <ArrowLeft size={13} /> Back
-      </button>
-
-      {/* Auth card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        style={{
-          width: '100%', maxWidth: '400px',
-          backgroundColor: '#111318',
-          border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: '16px',
-          padding: '28px',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-          position: 'relative',
-        }}
-      >
-        {/* Top accent line */}
-        <div style={{
-          position: 'absolute', top: 0, left: '20%', right: '20%',
-          height: '1px', background: 'linear-gradient(90deg, transparent, rgba(124,58,237,0.6), transparent)',
-        }} />
-
-        {/* Logo + Title */}
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+    <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F20] flex flex-col">
+      {/* Minimal Top Bar */}
+      <header className="h-14 bg-white border-b border-[#E2E5E9] px-4 sm:px-6 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
           <img
             src="/logo.png"
             alt="KH Cloud"
-            style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '11px',
-              margin: '0 auto 16px',
-            }}
+            className="w-7 h-7 rounded-md border border-[#E2E5E9]"
           />
-          <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.025em', color: '#f1f3f6', marginBottom: '6px' }}>
-            {isRegister ? 'Create your account' : 'Welcome back'}
-          </h1>
-          <p style={{ fontSize: '13px', color: '#6b7280' }}>
-            {isRegister
-              ? 'Sign up to start deploying with KH Cloud'
-              : 'Sign in to your KH Cloud workspace'}
-          </p>
+          <span className="text-sm font-semibold tracking-tight text-[#1D1F20]">KH Cloud</span>
         </div>
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5568] hover:text-[#1D1F20] px-2.5 py-1.5 rounded-md hover:bg-[#F7F8FA] transition-colors"
+        >
+          <ArrowLeft size={13} />
+          <span>Back to home</span>
+        </button>
+      </header>
 
-        {/* Error */}
-        {error && (
-          <div style={{
-            marginBottom: '16px', padding: '10px 14px',
-            backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)',
-            borderRadius: '8px', fontSize: '13px', color: '#fca5a5',
-          }}>
-            {error}
+      {/* Centered Auth Card */}
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[420px] bg-white border border-[#E2E5E9] rounded-xl p-6 sm:p-8 shadow-sm">
+          <div className="mb-6">
+            <h1 className="text-xl font-semibold text-[#1D1F20] tracking-tight">
+              {isRegister ? 'Create your KH Cloud account' : 'Log in to KH Cloud'}
+            </h1>
+            <p className="text-[13px] text-[#6B7280] mt-1">
+              {isRegister
+                ? 'Deploy apps, managed databases, and edge workers in minutes.'
+                : 'Enter your credentials to access your control plane.'}
+            </p>
           </div>
-        )}
 
-        {/* OAuth buttons */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '20px' }}>
-          <button
-            onClick={() => handleOAuthSimulate('GitHub')}
-            disabled={loading}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-              height: '36px', borderRadius: '8px',
-              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)',
-              color: '#d1d5db', fontSize: '13px', fontWeight: 500,
-              cursor: 'pointer', transition: 'all 0.12s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#1e222c';
-              el.style.borderColor = 'rgba(255,255,255,0.18)';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#181b22';
-              el.style.borderColor = 'rgba(255,255,255,0.1)';
-            }}
-          >
-            <GithubIcon size={14} /> GitHub
-          </button>
-          <button
-            onClick={() => handleOAuthSimulate('Google')}
-            disabled={loading}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-              height: '36px', borderRadius: '8px',
-              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)',
-              color: '#d1d5db', fontSize: '13px', fontWeight: 500,
-              cursor: 'pointer', transition: 'all 0.12s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#1e222c';
-              el.style.borderColor = 'rgba(255,255,255,0.18)';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#181b22';
-              el.style.borderColor = 'rgba(255,255,255,0.1)';
-            }}
-          >
-            <GoogleIcon size={14} /> Google
-          </button>
-        </div>
+          {error && (
+            <div className="mb-5 p-3 rounded-md bg-[#FEF2F2] border border-[#FECACA] flex items-start gap-2.5 text-[#DC2626]">
+              <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <span className="text-xs leading-relaxed">{error}</span>
+            </div>
+          )}
 
-        {/* Divider */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-          <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.07)' }} />
-          <span style={{ fontSize: '11px', color: '#4b5563', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' }}>or</span>
-          <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.07)' }} />
-        </div>
+          {/* SSO Buttons */}
+          <div className="grid grid-cols-2 gap-2.5 mb-5">
+            <button
+              type="button"
+              onClick={() => handleOAuthSimulate('GitHub')}
+              disabled={loading}
+              className="cf-btn-secondary h-10 w-full"
+            >
+              <GithubIcon size={15} />
+              <span>GitHub</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOAuthSimulate('Google')}
+              disabled={loading}
+              className="cf-btn-secondary h-10 w-full"
+            >
+              <GoogleIcon size={15} />
+              <span>Google</span>
+            </button>
+          </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <AnimatePresence mode="popLayout">
+          <div className="relative flex items-center justify-center mb-5">
+            <div className="w-full h-px bg-[#E2E5E9]" />
+            <span className="bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-[#6B7280] shrink-0">
+              or with email
+            </span>
+            <div className="w-full h-px bg-[#E2E5E9]" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (
-              <motion.div
-                key="name-field"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                style={{ overflow: 'hidden' }}
-              >
-                <label className="rw-label">Full name</label>
-                <div style={{ position: 'relative' }}>
-                  <User size={13} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#4b5563' }} />
+              <div>
+                <label className="cf-label">Full name</label>
+                <div className="relative">
+                  <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Jane Doe"
-                    className="rw-input"
-                    style={{ paddingLeft: '32px' }}
+                    placeholder="Alex Mercer"
+                    className="cf-input pl-9 h-10"
                   />
                 </div>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
 
-          <div>
-            <label className="rw-label">Email address</label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={13} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#4b5563' }} />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="rw-input"
-                style={{ paddingLeft: '32px' }}
-              />
+            <div>
+              <label className="cf-label">Email address</label>
+              <div className="relative">
+                <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="cf-input pl-9 h-10"
+                />
+              </div>
             </div>
-          </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label className="rw-label" style={{ margin: 0 }}>Password</label>
-              {!isRegister && (
+            <div>
+              <label className="cf-label">Password</label>
+              <div className="relative">
+                <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="cf-input pl-9 pr-10 h-10"
+                />
                 <button
                   type="button"
-                  style={{ fontSize: '12px', color: '#7c3aed', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1D1F20] p-1"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  Forgot password?
+                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="cf-btn-primary w-full h-10 text-[13px] mt-2"
+            >
+              {loading ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <>
+                  <span>{isRegister ? 'Create Account' : 'Log In'}</span>
+                  <ArrowRight size={14} />
+                </>
               )}
-            </div>
-            <div style={{ position: 'relative' }}>
-              <Lock size={13} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#4b5563' }} />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="rw-input"
-                style={{ paddingLeft: '32px', paddingRight: '36px' }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute', right: '11px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: '#4b5563', display: 'flex', alignItems: 'center',
-                  padding: '2px',
-                }}
-              >
-                {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
-            </div>
+            </button>
+          </form>
+
+          <div className="mt-6 pt-5 border-t border-[#E2E5E9] text-center text-[13px] text-[#6B7280]">
+            {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setIsRegister(!isRegister);
+                setError(null);
+              }}
+              className="font-semibold text-[#0051C3] hover:underline"
+            >
+              {isRegister ? 'Log in' : 'Sign up'}
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-              height: '38px', borderRadius: '8px', marginTop: '4px',
-              backgroundColor: '#7c3aed',
-              border: '1px solid rgba(124,58,237,0.5)',
-              color: '#fff', fontSize: '13px', fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(124,58,237,0.3)',
-              transition: 'all 0.15s',
-              opacity: loading ? 0.7 : 1,
-            }}
-          >
-            {loading
-              ? <><Loader2 size={13} className="animate-spin" /> {isRegister ? 'Creating...' : 'Signing in...'}</>
-              : <>{isRegister ? 'Create account' : 'Sign in'} <ArrowRight size={13} /></>
-            }
-          </button>
-        </form>
-
-        {/* Passkey option */}
-        <button
-          onClick={() => handleOAuthSimulate('Passkey')}
-          disabled={loading}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-            width: '100%', height: '36px', marginTop: '10px',
-            borderRadius: '8px',
-            backgroundColor: 'transparent',
-            border: '1px dashed rgba(124,58,237,0.3)',
-            color: '#9ba3af', fontSize: '13px', fontWeight: 500,
-            cursor: 'pointer', transition: 'all 0.12s',
-          }}
-          onMouseEnter={e => {
-            const el = e.currentTarget as HTMLElement;
-            el.style.borderColor = 'rgba(124,58,237,0.5)';
-            el.style.color = '#c4b5fd';
-            el.style.backgroundColor = 'rgba(124,58,237,0.06)';
-          }}
-          onMouseLeave={e => {
-            const el = e.currentTarget as HTMLElement;
-            el.style.borderColor = 'rgba(124,58,237,0.3)';
-            el.style.color = '#9ba3af';
-            el.style.backgroundColor = 'transparent';
-          }}
-        >
-          <ShieldCheck size={13} /> Sign in with passkey
-        </button>
-
-        {/* Toggle register/login */}
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '13px', color: '#6b7280' }}>
-          {isRegister ? 'Already have an account? ' : "Don't have an account? "}
-          <button
-            onClick={() => { setIsRegister(!isRegister); setError(null); }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a78bfa', fontWeight: 600, fontSize: '13px' }}
-          >
-            {isRegister ? 'Sign in' : 'Sign up'}
-          </button>
-        </p>
-      </motion.div>
+        </div>
+      </main>
     </div>
   );
 }

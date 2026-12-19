@@ -12,10 +12,10 @@ import {
 import { useDialog } from './CustomDialogProvider';
 
 const ROLE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
-  OWNER:        { bg: 'rgba(124,58,237,0.12)', color: '#a78bfa', border: 'rgba(124,58,237,0.25)' },
+  OWNER:        { bg: 'rgba(246,130,31,0.12)', color: '#f6821f', border: 'rgba(246,130,31,0.25)' },
   ADMIN:        { bg: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: 'rgba(245,158,11,0.25)' },
   DEVELOPER:    { bg: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: 'rgba(59,130,246,0.25)' },
-  VIEWER:       { bg: 'rgba(107,114,128,0.15)', color: '#9ba3af', border: 'rgba(107,114,128,0.25)' },
+  VIEWER:       { bg: 'rgba(107,114,128,0.15)', color: '#4a5568', border: 'rgba(107,114,128,0.25)' },
   SERVICE_ROLE: { bg: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: 'rgba(245,158,11,0.25)' },
   ANON:         { bg: 'rgba(99,102,241,0.12)', color: '#818cf8', border: 'rgba(99,102,241,0.25)' },
 };
@@ -300,7 +300,7 @@ export default function TeamsTab() {
           <h1 className="rw-page-title">Team Settings</h1>
           <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
             Manage members, roles, permissions, and invitations for{' '}
-            <strong style={{ color: '#9ba3af' }}>{activeTeam?.name}</strong>.
+            <strong style={{ color: '#4a5568' }}>{activeTeam?.name}</strong>.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -309,11 +309,11 @@ export default function TeamsTab() {
             style={{
               display: 'flex', alignItems: 'center', gap: '6px',
               height: '32px', padding: '0 12px', borderRadius: '7px',
-              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)',
-              color: '#d1d5db', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
+              backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1',
+              color: '#4a5568', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
             }}
           >
-            <Building size={13} style={{ color: '#a78bfa' }} /> Create Team
+            <Building size={13} style={{ color: '#f6821f' }} /> Create Team
           </button>
         </div>
       </div>
@@ -325,15 +325,15 @@ export default function TeamsTab() {
         {incomingInvites.length > 0 && (
           <div style={{
             marginBottom: '24px', width: '100%',
-            backgroundColor: 'rgba(124,58,237,0.08)', border: '1px solid rgba(124,58,237,0.25)',
+            backgroundColor: 'rgba(246,130,31,0.08)', border: '1px solid rgba(246,130,31,0.25)',
             borderRadius: '12px', padding: '16px 20px',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <Sparkles size={16} style={{ color: '#a78bfa' }} />
-              <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6' }}>
+              <Sparkles size={16} style={{ color: '#f6821f' }} />
+              <span style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>
                 Pending Invitations ({incomingInvites.length})
               </span>
-              <span style={{ fontSize: '12px', color: '#a78bfa', marginLeft: 'auto' }}>
+              <span style={{ fontSize: '12px', color: '#f6821f', marginLeft: 'auto' }}>
                 You were invited to collaborate
               </span>
             </div>
@@ -342,20 +342,20 @@ export default function TeamsTab() {
               {incomingInvites.map((inv) => (
                 <div key={inv.id} style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.06)',
+                  backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9',
                   borderRadius: '8px', padding: '10px 14px',
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{
                       width: '32px', height: '32px', borderRadius: '8px',
-                      backgroundColor: 'rgba(124,58,237,0.15)', border: '1px solid rgba(124,58,237,0.25)',
+                      backgroundColor: 'rgba(246,130,31,0.15)', border: '1px solid rgba(246,130,31,0.25)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#c4b5fd', fontWeight: 600, fontSize: '12px',
+                      color: '#c25700', fontWeight: 600, fontSize: '12px',
                     }}>
                       {inv.team?.name?.substring(0, 2)?.toUpperCase()}
                     </div>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>
                         {inv.team?.name}
                       </div>
                       <div style={{ fontSize: '11px', color: '#6b7280', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -396,7 +396,7 @@ export default function TeamsTab() {
 
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-            <Loader2 size={18} className="animate-spin" style={{ color: '#7c3aed' }} />
+            <Loader2 size={18} className="animate-spin" style={{ color: '#f6821f' }} />
             <span style={{ fontSize: '13px' }}>Loading team data...</span>
           </div>
         ) : (
@@ -416,28 +416,28 @@ export default function TeamsTab() {
                   </span>
                 </div>
 
-                <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', overflow: 'hidden' }}>
+                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', overflow: 'hidden' }}>
                   {members.map((member, i) => {
                     const isSelf = member.userId === user?.id || member.user?.email === user?.email;
                     return (
                       <div key={member.id} style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '14px 16px',
-                        borderBottom: i < members.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                        borderBottom: i < members.length - 1 ? '1px solid #e2e5e9' : 'none',
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div style={{
                             width: '34px', height: '34px', borderRadius: '8px',
-                            backgroundColor: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.2)',
+                            backgroundColor: 'rgba(246,130,31,0.1)', border: '1px solid rgba(246,130,31,0.2)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '12px', fontWeight: 600, color: '#c4b5fd',
+                            fontSize: '12px', fontWeight: 600, color: '#c25700',
                           }}>
                             {member.user?.name?.substring(0, 2)?.toUpperCase() || 'KH'}
                           </div>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>{member.user?.name}</span>
-                              {isSelf && <span style={{ fontSize: '10px', color: '#7c3aed', fontWeight: 600 }}>(You)</span>}
+                              <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>{member.user?.name}</span>
+                              {isSelf && <span style={{ fontSize: '10px', color: '#f6821f', fontWeight: 600 }}>(You)</span>}
                             </div>
                             <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '1px' }}>{member.user?.email}</div>
                           </div>
@@ -451,8 +451,8 @@ export default function TeamsTab() {
                               onChange={(e) => handleUpdateRole(member.userId, e.target.value)}
                               style={{
                                 height: '26px', padding: '0 8px', borderRadius: '6px',
-                                backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.1)',
-                                color: '#c4b5fd', fontSize: '11px', fontWeight: 600, cursor: 'pointer', outline: 'none',
+                                backgroundColor: '#f7f8fa', border: '1px solid #cbd5e1',
+                                color: '#c25700', fontSize: '11px', fontWeight: 600, cursor: 'pointer', outline: 'none',
                               }}
                             >
                               <option value="ADMIN">ADMIN</option>
@@ -505,23 +505,23 @@ export default function TeamsTab() {
                   <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '10px' }}>
                     Outgoing Invitations ({invites.length})
                   </div>
-                  <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', overflow: 'hidden' }}>
+                  <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', overflow: 'hidden' }}>
                     {invites.map((invite, i) => (
                       <div key={invite.id} style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '12px 16px',
-                        borderBottom: i < invites.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                        borderBottom: i < invites.length - 1 ? '1px solid #e2e5e9' : 'none',
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div style={{
                             width: '32px', height: '32px', borderRadius: '8px',
-                            backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.08)',
+                            backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}>
                             <Mail size={13} style={{ color: '#6b7280' }} />
                           </div>
                           <div>
-                            <div style={{ fontSize: '13px', fontWeight: 500, color: '#d1d5db' }}>{invite.email}</div>
+                            <div style={{ fontSize: '13px', fontWeight: 500, color: '#4a5568' }}>{invite.email}</div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#4b5563', marginTop: '1px' }}>
                               <Clock size={10} /> Pending acceptance
                             </div>
@@ -576,7 +576,7 @@ export default function TeamsTab() {
                   </div>
 
                   <div style={{
-                    backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+                    backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
                     borderRadius: '12px', overflow: 'hidden',
                   }}>
                     {freshRawKeys && (
@@ -590,14 +590,14 @@ export default function TeamsTab() {
                           New raw API keys generated — copy them now; only SHA-256 hashes remain visible after reload.
                         </div>
                         {freshRawKeys.map((k: any) => (
-                          <div key={k.role} style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '7px', padding: '6px 10px' }}>
+                          <div key={k.role} style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '7px', padding: '6px 10px' }}>
                             <RoleBadge role={k.role} />
-                            <code style={{ flex: 1, fontSize: '11px', fontFamily: 'monospace', color: '#e5e7eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <code style={{ flex: 1, fontSize: '11px', fontFamily: 'monospace', color: '#1d1f20', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {k.key}
                             </code>
                             <button
                               onClick={() => handleCopyText(k.key, `raw-${k.role}`)}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === `raw-${k.role}` ? '#22c55e' : '#9ba3af', display: 'flex' }}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === `raw-${k.role}` ? '#22c55e' : '#4a5568', display: 'flex' }}
                               title="Copy raw API key"
                             >
                               {copiedId === `raw-${k.role}` ? <Check size={12} /> : <Copy size={12} />}
@@ -616,19 +616,19 @@ export default function TeamsTab() {
                         <div key={k.id || k.role} style={{
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                           padding: '12px 16px', gap: '12px',
-                          borderBottom: i < apiKeys.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                          borderBottom: i < apiKeys.length - 1 ? '1px solid #e2e5e9' : 'none',
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                             <div style={{
                               width: '28px', height: '28px', borderRadius: '7px', flexShrink: 0,
-                              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.08)',
+                              backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                             }}>
-                              <Key size={12} style={{ color: '#a78bfa' }} />
+                              <Key size={12} style={{ color: '#f6821f' }} />
                             </div>
                             <div style={{ minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#e5e7eb' }}>{k.name}</span>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>{k.name}</span>
                                 <RoleBadge role={k.role} />
                               </div>
                               <div style={{ fontSize: '10px', fontFamily: 'monospace', color: '#6b7280', marginTop: '2px' }}>
@@ -652,7 +652,7 @@ export default function TeamsTab() {
                   Team Audit Activity
                 </div>
                 <div style={{
-                  backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+                  backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
                   borderRadius: '12px', overflow: 'hidden', maxHeight: '280px', overflowY: 'auto',
                 }}>
                   {auditLogs.length === 0 ? (
@@ -661,10 +661,10 @@ export default function TeamsTab() {
                     auditLogs.map((log, i) => (
                       <div key={log.id} style={{
                         padding: '12px 16px',
-                        borderBottom: i < auditLogs.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                        borderBottom: i < auditLogs.length - 1 ? '1px solid #e2e5e9' : 'none',
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                          <code style={{ fontSize: '11px', fontFamily: 'monospace', color: '#c4b5fd', fontWeight: 600 }}>{log.action}</code>
+                          <code style={{ fontSize: '11px', fontFamily: 'monospace', color: '#c25700', fontWeight: 600 }}>{log.action}</code>
                           <span style={{ fontSize: '10px', color: '#4b5563' }}>{new Date(log.createdAt).toLocaleString()}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#6b7280' }}>
@@ -681,19 +681,19 @@ export default function TeamsTab() {
 
             {/* Right sidebar: Invite Form */}
             <div className="lg:col-span-1" style={{
-              backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+              backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
               borderRadius: '12px', padding: '18px',
               position: 'sticky', top: '24px', display: 'flex', flexDirection: 'column', gap: '14px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div style={{
                   width: '28px', height: '28px', borderRadius: '7px',
-                  backgroundColor: 'rgba(124,58,237,0.12)', border: '1px solid rgba(124,58,237,0.2)',
+                  backgroundColor: 'rgba(246,130,31,0.12)', border: '1px solid rgba(246,130,31,0.2)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <UserPlus size={14} style={{ color: '#a78bfa' }} />
+                  <UserPlus size={14} style={{ color: '#f6821f' }} />
                 </div>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>Invite New Member</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>Invite New Member</span>
               </div>
 
               <form onSubmit={handleSendInvite} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -705,7 +705,7 @@ export default function TeamsTab() {
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="teammate@company.com"
-                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                   />
                 </div>
                 <div>
@@ -713,7 +713,7 @@ export default function TeamsTab() {
                   <select
                     value={inviteRole}
                     onChange={(e: any) => setInviteRole(e.target.value)}
-                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '13px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                    style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                   >
                     <option value="DEVELOPER">Developer (Deploy & Manage Projects)</option>
                     <option value="ADMIN">Administrator (Full Team Access)</option>
@@ -726,7 +726,7 @@ export default function TeamsTab() {
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
                     height: '34px', borderRadius: '7px',
-                    backgroundColor: '#7c3aed', border: 'none',
+                    backgroundColor: '#f6821f', border: 'none',
                     color: '#fff', fontSize: '12px', fontWeight: 600,
                     cursor: (inviting || !isOwnerOrAdmin) ? 'not-allowed' : 'pointer',
                     opacity: (inviting || !isOwnerOrAdmin) ? 0.6 : 1,
@@ -741,7 +741,7 @@ export default function TeamsTab() {
                 )}
               </form>
 
-              <div style={{ padding: '12px', backgroundColor: '#0e1015', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ padding: '12px', backgroundColor: '#f7f8fa', borderRadius: '8px', border: '1px solid #e2e5e9', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   Role permissions
                 </div>
@@ -753,7 +753,7 @@ export default function TeamsTab() {
                 ].map(({ role, desc }) => (
                   <div key={role} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
                     <Shield size={10} style={{ color: '#6b7280', marginTop: '2px', flexShrink: 0 }} />
-                    <span style={{ fontSize: '11px', color: '#6b7280', lineHeight: 1.4 }}><strong style={{ color: '#9ba3af', fontWeight: 600 }}>{role}</strong> — {desc}</span>
+                    <span style={{ fontSize: '11px', color: '#6b7280', lineHeight: 1.4 }}><strong style={{ color: '#4a5568', fontWeight: 600 }}>{role}</strong> — {desc}</span>
                   </div>
                 ))}
               </div>
@@ -765,9 +765,9 @@ export default function TeamsTab() {
 
       {/* Create Team Modal */}
       {createTeamOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
-          <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px', padding: '24px', maxWidth: '380px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6', marginBottom: '4px' }}>Create New Team</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-6">
+          <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '14px', padding: '24px', maxWidth: '380px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#1d1f20', marginBottom: '4px' }}>Create New Team</h3>
             <p style={{ fontSize: '12px', color: '#6b7280', marginBottom: '20px' }}>Create a separate workspace with dedicated members and resources.</p>
             <form onSubmit={handleCreateTeam} className="space-y-4">
               <div>
@@ -778,21 +778,21 @@ export default function TeamsTab() {
                   value={newTeamName}
                   onChange={e => setNewTeamName(e.target.value)}
                   placeholder="Acme Engineering"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '4px' }}>
                 <button
                   type="button"
                   onClick={() => setCreateTeamOpen(false)}
-                  style={{ height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#9ba3af', fontSize: '12px', cursor: 'pointer' }}
+                  style={{ height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid #cbd5e1', color: '#4a5568', fontSize: '12px', cursor: 'pointer' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creatingTeam}
-                  style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: creatingTeam ? 'not-allowed' : 'pointer' }}
+                  style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: creatingTeam ? 'not-allowed' : 'pointer' }}
                 >
                   {creatingTeam ? 'Creating...' : 'Create Team'}
                 </button>

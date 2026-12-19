@@ -50,7 +50,6 @@ export default function CustomDialogProvider({ children }: { children: React.Rea
 
   useEffect(() => {
     if (dialog) {
-      // Trigger animations
       const timer = setTimeout(() => setAnimate(true), 20);
       return () => clearTimeout(timer);
     } else {
@@ -103,7 +102,6 @@ export default function CustomDialogProvider({ children }: { children: React.Rea
   const handleClose = (value: boolean) => {
     if (!dialog) return;
     setAnimate(false);
-    // Wait for animation out
     setTimeout(() => {
       dialog.resolve(value);
       setDialog(null);
@@ -115,43 +113,42 @@ export default function CustomDialogProvider({ children }: { children: React.Rea
     if (dialog.type === 'confirm') {
       if (dialog.isDanger) {
         return (
-          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-red-500/10 border border-red-500/20 text-red-500 flex-shrink-0">
-            <AlertTriangle size={20} />
+          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] shrink-0">
+            <AlertTriangle size={18} />
           </div>
         );
       }
       return (
-        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-violet-500/10 border border-violet-500/20 text-violet-400 flex-shrink-0">
-          <HelpCircle size={20} />
+        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#FFF4ED] border border-[#F6821F]/30 text-[#F6821F] shrink-0">
+          <HelpCircle size={18} />
         </div>
       );
-    } else {
-      switch (dialog.alertType) {
-        case 'success':
-          return (
-            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex-shrink-0">
-              <CheckCircle2 size={20} />
-            </div>
-          );
-        case 'warning':
-          return (
-            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-amber-500/10 border border-amber-500/20 text-amber-500 flex-shrink-0">
-              <AlertTriangle size={20} />
-            </div>
-          );
-        case 'error':
-          return (
-            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-red-500/10 border border-red-500/20 text-red-500 flex-shrink-0">
-              <AlertTriangle size={20} />
-            </div>
-          );
-        default:
-          return (
-            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-blue-500/10 border border-blue-500/20 text-blue-400 flex-shrink-0">
-              <Info size={20} />
-            </div>
-          );
-      }
+    }
+    switch (dialog.alertType) {
+      case 'success':
+        return (
+          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#F0FDF4] border border-[#BBF7D0] text-[#16A34A] shrink-0">
+            <CheckCircle2 size={18} />
+          </div>
+        );
+      case 'warning':
+        return (
+          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#FFFBEB] border border-[#FDE68A] text-[#D97706] shrink-0">
+            <AlertTriangle size={18} />
+          </div>
+        );
+      case 'error':
+        return (
+          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] shrink-0">
+            <AlertTriangle size={18} />
+          </div>
+        );
+      default:
+        return (
+          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#EFF6FF] border border-[#BFDBFE] text-[#0051C3] shrink-0">
+            <Info size={18} />
+          </div>
+        );
     }
   };
 
@@ -160,52 +157,43 @@ export default function CustomDialogProvider({ children }: { children: React.Rea
       {children}
 
       {dialog && (
-        <div 
+        <div
           onClick={() => handleClose(false)}
-          className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-150 ease-out ${
+          className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px] transition-opacity duration-150 ${
             animate ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <div 
+          <div
             onClick={(e) => e.stopPropagation()}
-            style={{ 
-              backgroundColor: "#111318", 
-              border: dialog.isDanger || dialog.alertType === 'error' || dialog.alertType === 'warning'
-                ? "1px solid rgba(239, 68, 68, 0.2)"
-                : "1px solid rgba(255,255,255,0.08)", 
-              borderRadius: "14px",
-              boxShadow: dialog.isDanger || dialog.alertType === 'error' || dialog.alertType === 'warning'
-                ? '0 10px 30px -10px rgba(239, 68, 68, 0.15)'
-                : '0 10px 30px -10px rgba(124, 58, 237, 0.15)',
-            }} 
-            className={`p-6 max-w-md w-full shadow-2xl space-y-4 text-left transition-all duration-150 ease-out transform ${
+            className={`bg-white border border-[#E2E5E9] rounded-xl p-6 max-w-md w-full shadow-2xl space-y-5 text-left transition-all duration-150 transform ${
               animate ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             }`}
           >
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-3.5">
               {getIcon()}
-              <div className="flex-1 space-y-1.5">
-                <h3 className="text-sm font-semibold text-zinc-100 leading-none">
+              <div className="flex-1 space-y-1 min-w-0">
+                <h3 className="text-sm font-semibold text-[#1D1F20] leading-snug">
                   {dialog.title}
                 </h3>
-                <p className="text-xs text-zinc-400 leading-relaxed font-normal whitespace-pre-wrap">
+                <p className="text-[13px] text-[#4A5568] leading-relaxed whitespace-pre-wrap">
                   {dialog.message}
                 </p>
               </div>
-              <button 
+              <button
+                type="button"
                 onClick={() => handleClose(false)}
-                className="text-zinc-500 hover:text-zinc-300 transition-colors p-0.5 rounded-lg hover:bg-white/5"
+                className="text-[#6B7280] hover:text-[#1D1F20] transition-colors p-1 rounded-md hover:bg-[#F7F8FA]"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E5E9]">
               {dialog.type === 'confirm' && (
                 <button
                   type="button"
                   onClick={() => handleClose(false)}
-                  className="h-9 px-4 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-300 transition-colors border border-white/5"
+                  className="cf-btn-secondary"
                 >
                   {dialog.cancelText}
                 </button>
@@ -213,12 +201,11 @@ export default function CustomDialogProvider({ children }: { children: React.Rea
               <button
                 type="button"
                 onClick={() => handleClose(true)}
-                style={{
-                  backgroundColor: dialog.isDanger || dialog.alertType === 'error' ? '#ef4444' : '#7c3aed',
-                }}
-                className={`h-9 px-4 rounded-lg text-white font-medium text-xs transition-all active:scale-95 duration-100 hover:brightness-110 shadow-md ${
-                  dialog.isDanger || dialog.alertType === 'error' ? 'shadow-red-500/10' : 'shadow-violet-500/10'
-                }`}
+                className={
+                  dialog.isDanger
+                    ? 'cf-btn bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold'
+                    : 'cf-btn-primary'
+                }
               >
                 {dialog.confirmText}
               </button>

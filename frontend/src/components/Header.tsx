@@ -2,17 +2,48 @@
 
 import React, { useState } from 'react';
 import { useAppStore } from '@/lib/store';
-import { LogOut, ChevronDown, Plus, Check, Loader2, Shield, Layers } from 'lucide-react';
+import {
+  LogOut,
+  ChevronDown,
+  Plus,
+  Check,
+  Loader2,
+  Shield,
+  Layers,
+  Menu,
+  ChevronRight,
+  Building2,
+} from 'lucide-react';
 import { apiRequest, getDomainUrl } from '@/lib/api';
 
-export default function Header() {
-  const { user, teams, activeTeam, setActiveTeam, activeTab, setActiveTab, logout } = useAppStore();
+interface HeaderProps {
+  onOpenMobileMenu?: () => void;
+}
+
+const TAB_LABELS: Record<string, string> = {
+  projects: 'Projects',
+  databases: 'Databases',
+  'edge-functions': 'Edge Functions',
+  storage: 'Storage',
+  mail: 'Mail Service',
+  teams: 'Team & Members',
+  billing: 'Billing & Usage',
+  backups: 'Backups & Recovery',
+  settings: 'Settings',
+  admin: 'Admin',
+};
+
+export default function Header({ onOpenMobileMenu }: HeaderProps) {
+  const { user, teams, activeTeam, setActiveTeam, activeTab, setActiveTab, selectedProjectId, logout } =
+    useAppStore();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [newTeamOpen, setNewTeamOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const isAdminWorkspace = activeTab === 'admin' || (typeof window !== 'undefined' && window.location.hostname.startsWith('admin.'));
+  const isAdminWorkspace =
+    activeTab === 'admin' ||
+    (typeof window !== 'undefined' && window.location.hostname.startsWith('admin.'));
 
   const handleSwitchWorkspace = () => {
     if (typeof window !== 'undefined') {
@@ -20,11 +51,7 @@ export default function Header() {
       if (isLocalhost) {
         setActiveTab(isAdminWorkspace ? 'projects' : 'admin');
       } else {
-        if (isAdminWorkspace) {
-          window.location.href = getDomainUrl('cloud');
-        } else {
-          window.location.href = getDomainUrl('admin');
-        }
+        window.location.href = isAdminWorkspace ? getDomainUrl('cloud') : getDomainUrl('admin');
       }
     }
   };
@@ -61,245 +88,139 @@ export default function Header() {
 
   return (
     <>
-      <header
-        style={{
-          height: '52px',
-          backgroundColor: '#0e1015',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 16px',
-          flexShrink: 0,
-          position: 'sticky',
-          top: 0,
-          zIndex: 40,
-        }}
-      >
-        {/* Left: Logo + workspace switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* Logo mark */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <header className="h-14 bg-white border-b border-[#E2E5E9] flex items-center justify-between px-3 sm:px-5 shrink-0 sticky top-0 z-40">
+        {/* Left: Mobile Menu + Brand + Team Switcher + Breadcrumb */}
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className="md:hidden w-9 h-9 rounded-md border border-[#E2E5E9] bg-white hover:bg-[#F7F8FA] flex items-center justify-center text-[#4A5568] shrink-0"
+            aria-label="Open navigation menu"
+          >
+            <Menu size={18} />
+          </button>
+
+          {/* Brand */}
+          <div className="flex items-center gap-2 shrink-0">
             <img
               src="/logo.png"
               alt="KH Cloud"
-              style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '8px',
-                flexShrink: 0,
-              }}
+              className="w-7 h-7 rounded-md shrink-0 border border-[#E2E5E9]"
             />
-            <span
-              style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6', letterSpacing: '-0.01em' }}
-              className="hidden sm:block"
-            >
+            <span className="text-sm font-semibold text-[#1D1F20] tracking-tight hidden sm:block">
               KH Cloud
             </span>
           </div>
 
-          {/* Separator */}
-          <div style={{ width: '1px', height: '18px', backgroundColor: 'rgba(255,255,255,0.08)' }} className="hidden md:block" />
+          <div className="w-px h-5 bg-[#E2E5E9] hidden sm:block shrink-0" />
 
-          {/* Workspace switcher */}
-          <div style={{ position: 'relative' }} className="hidden md:block">
+          {/* Account / Team Switcher */}
+          <div className="relative">
             <button
+              type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                height: '30px',
-                padding: '0 10px',
-                borderRadius: '6px',
-                backgroundColor: '#181b22',
-                border: '1px solid rgba(255,255,255,0.09)',
-                color: '#d1d5db',
-                fontSize: '13px',
-                fontWeight: 500,
-                cursor: 'pointer',
-                transition: 'border-color 0.12s, background-color 0.12s',
-              }}
-              onMouseEnter={e => {
-                (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.18)';
-                (e.currentTarget as HTMLElement).style.backgroundColor = '#1e222c';
-              }}
-              onMouseLeave={e => {
-                (e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.09)';
-                (e.currentTarget as HTMLElement).style.backgroundColor = '#181b22';
-              }}
+              className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-[#F7F8FA] hover:bg-[#F1F3F5] border border-[#E2E5E9] text-[#1D1F20] text-[13px] font-medium transition-colors"
             >
-              {/* Status dot */}
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', boxShadow: '0 0 6px rgba(34,197,94,0.5)', flexShrink: 0 }} />
-              <span style={{ maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {activeTeam?.name || 'Select workspace'}
+              <span className="w-2 h-2 rounded-full bg-[#16A34A] shrink-0" />
+              <span className="max-w-[110px] sm:max-w-[160px] truncate">
+                {activeTeam?.name || 'Select account'}
               </span>
-              <ChevronDown size={12} style={{ color: '#6b7280', flexShrink: 0 }} />
+              <ChevronDown size={13} className="text-[#6B7280] shrink-0" />
             </button>
 
             {dropdownOpen && (
               <>
-                <div style={{ position: 'fixed', inset: 0, zIndex: 10 }} onClick={() => setDropdownOpen(false)} />
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '36px',
-                    left: 0,
-                    zIndex: 20,
-                    width: '220px',
-                    backgroundColor: '#111318',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    borderRadius: '10px',
-                    padding: '4px',
-                    boxShadow: '0 16px 48px rgba(0,0,0,0.6)',
-                  }}
-                >
-                  <div style={{ padding: '6px 10px 4px', fontSize: '10px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#4b5563' }}>
-                    Workspaces
+                <div className="fixed inset-0 z-10" onClick={() => setDropdownOpen(false)} />
+                <div className="absolute top-10 left-0 z-20 w-60 bg-white border border-[#E2E5E9] rounded-lg p-1.5 shadow-lg">
+                  <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    Accounts & Teams
                   </div>
-                  {teams.map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() => { setActiveTeam(t); setDropdownOpen(false); }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: '6px',
-                        fontSize: '13px',
-                        fontWeight: 500,
-                        color: activeTeam?.id === t.id ? '#c4b5fd' : '#d1d5db',
-                        backgroundColor: activeTeam?.id === t.id ? 'rgba(124,58,237,0.12)' : 'transparent',
-                        cursor: 'pointer',
-                        border: 'none',
-                        textAlign: 'left',
-                        transition: 'background-color 0.1s',
-                      }}
-                      onMouseEnter={e => {
-                        if (activeTeam?.id !== t.id)
-                          (e.currentTarget as HTMLElement).style.backgroundColor = '#181b22';
-                      }}
-                      onMouseLeave={e => {
-                        if (activeTeam?.id !== t.id)
-                          (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
-                      {activeTeam?.id === t.id && <Check size={12} style={{ color: '#7c3aed', flexShrink: 0 }} />}
-                    </button>
-                  ))}
-                  <div style={{ height: '1px', backgroundColor: 'rgba(255,255,255,0.06)', margin: '4px 0' }} />
+                  <div className="max-h-60 overflow-y-auto space-y-0.5">
+                    {teams.map((t) => {
+                      const active = activeTeam?.id === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTeam(t);
+                            setDropdownOpen(false);
+                          }}
+                          className={`flex items-center justify-between gap-2 w-full px-2.5 py-2 rounded-md text-[13px] font-medium text-left transition-colors ${
+                            active
+                              ? 'bg-[#FFF4ED] text-[#C25700]'
+                              : 'text-[#1D1F20] hover:bg-[#F7F8FA]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <Building2 size={13} className={active ? 'text-[#F6821F]' : 'text-[#6B7280]'} />
+                            <span className="truncate">{t.name}</span>
+                          </span>
+                          {active && <Check size={13} className="text-[#F6821F] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="h-px bg-[#E2E5E9] my-1.5" />
                   <button
-                    onClick={() => { setNewTeamOpen(true); setDropdownOpen(false); }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      color: '#9ba3af',
-                      backgroundColor: 'transparent',
-                      cursor: 'pointer',
-                      border: 'none',
-                      textAlign: 'left',
-                      transition: 'background-color 0.1s, color 0.1s',
+                    type="button"
+                    onClick={() => {
+                      setNewTeamOpen(true);
+                      setDropdownOpen(false);
                     }}
-                    onMouseEnter={e => {
-                      (e.currentTarget as HTMLElement).style.backgroundColor = '#181b22';
-                      (e.currentTarget as HTMLElement).style.color = '#f1f3f6';
-                    }}
-                    onMouseLeave={e => {
-                      (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
-                      (e.currentTarget as HTMLElement).style.color = '#9ba3af';
-                    }}
+                    className="flex items-center gap-2 w-full px-2.5 py-2 rounded-md text-[13px] font-medium text-[#0051C3] hover:bg-[#EFF6FF] transition-colors"
                   >
-                    <Plus size={13} />
-                    New workspace
+                    <Plus size={14} />
+                    <span>Create account</span>
                   </button>
                 </div>
               </>
             )}
           </div>
+
+          {/* Breadcrumb Context (Desktop) */}
+          <div className="hidden lg:flex items-center gap-1.5 text-[13px] text-[#6B7280] min-w-0">
+            <ChevronRight size={14} className="text-[#9CA3AF] shrink-0" />
+            <span className="font-medium text-[#1D1F20] truncate">
+              {TAB_LABELS[activeTab] || 'Projects'}
+            </span>
+            {activeTab === 'projects' && selectedProjectId && (
+              <>
+                <ChevronRight size={14} className="text-[#9CA3AF] shrink-0" />
+                <span className="font-mono text-xs text-[#4A5568] bg-[#F1F3F5] px-2 py-0.5 rounded border border-[#E2E5E9] truncate max-w-[160px]">
+                  {selectedProjectId}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Right: User info + logout */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Right: Admin switch + User + Logout */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {user?.role === 'ADMIN' && (
             <button
+              type="button"
               onClick={handleSwitchWorkspace}
-              title={isAdminWorkspace ? "Switch to Cloud Dashboard" : "Switch to System Admin"}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                height: '32px',
-                padding: '0 12px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(124,58,237,0.12)',
-                border: '1px solid rgba(124,58,237,0.3)',
-                color: '#c4b5fd',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s',
-              }}
-              onMouseEnter={e => {
-                const el = e.currentTarget as HTMLElement;
-                el.style.backgroundColor = 'rgba(124,58,237,0.2)';
-                el.style.borderColor = 'rgba(124,58,237,0.45)';
-              }}
-              onMouseLeave={e => {
-                const el = e.currentTarget as HTMLElement;
-                el.style.backgroundColor = 'rgba(124,58,237,0.12)';
-                el.style.borderColor = 'rgba(124,58,237,0.3)';
-              }}
+              title={isAdminWorkspace ? 'Switch to Cloud Dashboard' : 'Switch to System Admin'}
+              className="flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-md bg-[#FFF4ED] hover:bg-[#FFE8D6] border border-[#F6821F]/30 text-[#C25700] text-xs font-semibold transition-colors"
             >
               {isAdminWorkspace ? <Layers size={13} /> : <Shield size={13} />}
-              <span className="hidden md:inline">{isAdminWorkspace ? 'Console' : 'Admin Panel'}</span>
+              <span className="hidden sm:inline">{isAdminWorkspace ? 'Console' : 'Admin'}</span>
             </button>
           )}
 
           {user && (
-            <div className="hidden sm:flex" style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-              <span style={{ fontSize: '13px', fontWeight: 500, color: '#f1f3f6' }}>{user.name}</span>
-              <span style={{ fontSize: '11px', color: '#6b7280' }}>{user.email}</span>
+            <div className="hidden md:flex flex-col items-end leading-tight">
+              <span className="text-[13px] font-medium text-[#1D1F20]">{user.name}</span>
+              <span className="text-[11px] text-[#6B7280]">{user.email}</span>
             </div>
           )}
 
           <button
+            type="button"
             onClick={handleLogout}
             title="Sign out"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              backgroundColor: '#181b22',
-              border: '1px solid rgba(255,255,255,0.09)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#6b7280',
-              cursor: 'pointer',
-              transition: 'all 0.12s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = 'rgba(239,68,68,0.1)';
-              el.style.borderColor = 'rgba(239,68,68,0.25)';
-              el.style.color = '#ef4444';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLElement;
-              el.style.backgroundColor = '#181b22';
-              el.style.borderColor = 'rgba(255,255,255,0.09)';
-              el.style.color = '#6b7280';
-            }}
+            className="w-8 h-8 rounded-md bg-white hover:bg-[#FEF2F2] border border-[#E2E5E9] hover:border-[#FECACA] flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] transition-colors"
           >
             <LogOut size={14} />
           </button>
@@ -308,46 +229,42 @@ export default function Header() {
 
       {/* New Team Modal */}
       {newTeamOpen && (
-        <div className="rw-modal-backdrop">
-          <div className="rw-modal animate-scale-in">
-            <div style={{ marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6', letterSpacing: '-0.02em', marginBottom: '6px' }}>
-                Create workspace
+        <div className="cf-modal-backdrop" onClick={() => setNewTeamOpen(false)}>
+          <div className="cf-modal animate-scale-in" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-5">
+              <h3 className="text-base font-semibold text-[#1D1F20] mb-1">
+                Create account workspace
               </h3>
-              <p style={{ fontSize: '13px', color: '#6b7280' }}>
-                Workspaces group your projects, databases, and storage.
+              <p className="text-[13px] text-[#6B7280]">
+                Accounts isolate your projects, managed databases, storage buckets, and team members.
               </p>
             </div>
 
             <form onSubmit={handleCreateTeam}>
-              <div style={{ marginBottom: '16px' }}>
-                <label className="rw-label">Workspace name</label>
+              <div className="mb-5">
+                <label className="cf-label">Account name</label>
                 <input
                   type="text"
                   required
                   autoFocus
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
-                  placeholder="e.g. Acme Corp"
-                  className="rw-input"
+                  placeholder="e.g. Acme Production"
+                  className="cf-input"
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setNewTeamOpen(false)}
-                  className="rw-btn-secondary"
+                  className="cf-btn-secondary"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rw-btn-primary"
-                >
-                  {creating ? <Loader2 size={13} className="animate-spin" /> : null}
-                  Create
+                <button type="submit" disabled={creating} className="cf-btn-primary">
+                  {creating && <Loader2 size={14} className="animate-spin" />}
+                  Create Account
                 </button>
               </div>
             </form>

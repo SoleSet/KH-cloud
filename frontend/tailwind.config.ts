@@ -47,14 +47,21 @@ export default {
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
 
-        // Railway design tokens as Tailwind utilities
-        rw: {
-          base:     '#0b0d11',
-          surface:  '#111318',
-          elevated: '#181b22',
-          overlay:  '#1e222c',
-          accent:   '#7c3aed',
-          'accent-hover': '#6d28d9',
+        // Cloudflare-inspired design tokens as Tailwind utilities
+        cf: {
+          base:         '#F7F8FA',
+          surface:      '#FFFFFF',
+          elevated:     '#F1F3F5',
+          border:       '#E2E5E9',
+          'border-strong': '#CBD5E1',
+          ink:          '#1D1F20',
+          secondary:    '#4A5568',
+          muted:        '#6B7280',
+          orange:       '#F6821F',
+          'orange-hover': '#E06D0B',
+          'orange-soft': '#FFF4ED',
+          blue:         '#0051C3',
+          'blue-hover': '#003E99',
         },
       },
       borderRadius: {

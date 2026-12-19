@@ -181,8 +181,8 @@ export default function SettingsTab() {
             {/* Discord webhook section */}
             <div
               style={{
-                backgroundColor: '#111318',
-                border: '1px solid rgba(255,255,255,0.07)',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e2e5e9',
                 borderRadius: '12px',
                 padding: '24px',
                 display: 'flex',
@@ -196,21 +196,21 @@ export default function SettingsTab() {
                     width: '32px',
                     height: '32px',
                     borderRadius: '8px',
-                    backgroundColor: 'rgba(124,58,237,0.12)',
-                    border: '1px solid rgba(124,58,237,0.2)',
+                    backgroundColor: 'rgba(246,130,31,0.12)',
+                    border: '1px solid rgba(246,130,31,0.2)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Bell size={16} style={{ color: '#a78bfa' }} />
+                  <Bell size={16} style={{ color: '#f6821f' }} />
                 </div>
                 <div>
                   <h3
                     style={{
                       fontSize: '14px',
                       fontWeight: 600,
-                      color: '#f1f3f6',
+                      color: '#1d1f20',
                     }}
                   >
                     Discord Integration
@@ -309,7 +309,7 @@ export default function SettingsTab() {
                   flexDirection: 'column',
                   gap: '12px',
                   marginTop: '10px',
-                  borderTop: '1px solid rgba(255,255,255,0.06)',
+                  borderTop: '1px solid #e2e5e9',
                   paddingTop: '16px',
                 }}
               >
@@ -363,7 +363,7 @@ export default function SettingsTab() {
                         style={{
                           fontSize: '13px',
                           fontWeight: 500,
-                          color: '#d1d5db',
+                          color: '#4a5568',
                         }}
                       >
                         {item.label}
@@ -399,12 +399,12 @@ export default function SettingsTab() {
                           position: 'absolute',
                           inset: 0,
                           backgroundColor: item.value
-                            ? '#7c3aed'
-                            : 'rgba(255,255,255,0.08)',
+                            ? '#f6821f'
+                            : '#e2e5e9',
                           borderRadius: '100px',
                           border: item.value
-                            ? '1px solid rgba(124,58,237,0.4)'
-                            : '1px solid rgba(255,255,255,0.09)',
+                            ? '1px solid rgba(246,130,31,0.4)'
+                            : '1px solid #cbd5e1',
                           transition: 'all 0.2s ease',
                         }}
                       >
