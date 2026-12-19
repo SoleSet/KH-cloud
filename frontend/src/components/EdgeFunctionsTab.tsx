@@ -6,9 +6,10 @@ import { apiRequest, getApiBase } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
 import {
   Zap, Plus, RefreshCw, Trash, Play, Loader2, ArrowLeft,
-  Check, AlertCircle, Settings, Copy, Clock, Hash
+  Check, AlertCircle, Settings, Copy, Clock, Hash, Search
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs, EmptyState } from './ui';
 
 const DEFAULT_CODE = `// KH Cloud Edge Function
 // Available context: { req, env, storage }
@@ -187,191 +188,163 @@ export default function EdgeFunctionsTab() {
     return `${getApiBase()}/edge-functions/${fn.id}/invoke`;
   };
 
+  const [searchQuery, setSearchQuery] = useState('');
+
   /* ─── EDITOR VIEW ─── */
   if (activeFn) {
     return (
-      <div className="rw-page">
-        {/* Sub-header */}
-        <div className="rw-page-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-            <button
-              onClick={() => setActiveFn(null)}
-              style={{
-                width: '30px', height: '30px', borderRadius: '7px',
-                backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#9ba3af', cursor: 'pointer', flexShrink: 0,
-              }}
-            >
-              <ArrowLeft size={13} />
-            </button>
-            <div style={{
-              width: '30px', height: '30px', borderRadius: '8px', flexShrink: 0,
-              backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Zap size={13} style={{ color: '#f59e0b' }} />
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {activeFn.name}
+      <div className="cf-page">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Edge Functions', onClick: () => setActiveFn(null) },
+            { label: activeFn.name },
+          ]}
+          title={activeFn.name}
+          subtitle={`Slug: ${activeFn.slug} · KH Cloud Edge Runtime v1`}
+          badge={<StatusBadge tone="green">Active</StatusBadge>}
+          actions={
+            <>
+              <div className="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#F7F8FA] border border-[#E2E5E9] text-xs font-medium text-[#4A5568] tabular-nums">
+                <Hash size={12} className="text-[#6B7280]" />
+                {activeFn.invokeCount || 0} calls
               </div>
-              <code style={{ fontSize: '10px', color: '#4b5563', fontFamily: 'monospace' }}>{activeFn.slug}</code>
-            </div>
-          </div>
+              <button
+                type="button"
+                onClick={() => setActiveFn(null)}
+                className="cf-btn-secondary"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || isViewer}
+                className="cf-btn-primary"
+              >
+                {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                <span>{saving ? 'Deploying...' : 'Save & Deploy'}</span>
+              </button>
+            </>
+          }
+        />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '6px',
-              padding: '0 10px', height: '30px', borderRadius: '7px',
-              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.07)',
-              fontSize: '11px', color: '#6b7280',
-            }}>
-              <Hash size={10} /> {activeFn.invokeCount || 0} calls
-            </div>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '6px',
-                height: '30px', padding: '0 14px', borderRadius: '7px',
-                backgroundColor: '#7c3aed', border: '1px solid rgba(124,58,237,0.5)',
-                color: '#fff', fontSize: '12px', fontWeight: 500,
-                cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1,
-              }}
-            >
-              {saving ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
-              {saving ? 'Saving...' : 'Save & Deploy'}
-            </button>
-          </div>
-        </div>
-
-        {/* Editor layout */}
-        <div style={{ flex: 1, display: 'flex', minHeight: 0, gap: '0', overflow: 'hidden' }}>
-          {/* Code area */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, borderRight: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{
-              height: '36px', backgroundColor: '#0e1015',
-              borderBottom: '1px solid rgba(255,255,255,0.06)',
-              display: 'flex', alignItems: 'center', padding: '0 16px', gap: '8px',
-              flexShrink: 0,
-            }}>
-              <span style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'monospace', fontWeight: 500 }}>handler.js</span>
-              <span style={{ fontSize: '11px', color: '#4b5563' }}>·</span>
-              <span style={{ fontSize: '11px', color: '#4b5563' }}>KH Cloud Edge Runtime v1</span>
+        {/* Responsive Split Editor */}
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+          {/* Code Editor (Dark contrast reserved for code) */}
+          <div className="flex-1 flex flex-col min-w-0 min-h-[320px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+            <div className="h-10 bg-[#1E2229] border-b border-[#2B303A] px-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#F6821F]" />
+                <span className="text-xs font-mono font-medium text-[#F1F5F9]">handler.js</span>
+              </div>
+              <span className="text-[11px] font-mono text-[#94A3B8]">V8 Isolate</span>
             </div>
             <textarea
               value={code}
               onChange={(e) => setCode(e.target.value)}
               spellCheck={false}
-              style={{
-                flex: 1, width: '100%',
-                backgroundColor: '#08090c', padding: '16px',
-                fontFamily: 'JetBrains Mono, Fira Code, Consolas, monospace',
-                fontSize: '12px', lineHeight: 1.65,
-                color: '#d1d5db', outline: 'none', resize: 'none',
-                border: 'none',
-              }}
+              className="flex-1 w-full bg-[#16191D] p-4 font-mono text-xs leading-relaxed text-[#E2E8F0] outline-none resize-none border-none"
             />
           </div>
 
-          {/* Side panel */}
-          <div style={{ width: '340px', display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 0, backgroundColor: '#111318' }}>
-            {/* Side panel tabs */}
-            <div style={{
-              height: '36px', borderBottom: '1px solid rgba(255,255,255,0.06)',
-              display: 'flex', backgroundColor: '#0e1015',
-            }}>
-              {[
-                { id: 'invoke', label: 'Test', icon: Play },
-                { id: 'env', label: 'Env', icon: Settings },
-                { id: 'guide', label: 'Guide', icon: Zap },
-              ].map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => setSidePanel(id as any)}
-                  style={{
-                    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
-                    fontSize: '11px', fontWeight: 500, cursor: 'pointer',
-                    color: sidePanel === id ? '#f1f3f6' : '#4b5563',
-                    backgroundColor: 'transparent', border: 'none',
-                    borderBottom: sidePanel === id ? '2px solid #7c3aed' : '2px solid transparent',
-                    transition: 'color 0.12s',
-                  }}
-                >
-                  <Icon size={11} /> {label}
-                </button>
-              ))}
-            </div>
+          {/* Right Panel: Test / Env / Guide */}
+          <div className="w-full lg:w-[390px] flex flex-col min-h-0 shrink-0 bg-white">
+            <SubNavTabs
+              className="px-4"
+              activeId={sidePanel}
+              onChange={(id) => setSidePanel(id as any)}
+              items={[
+                { id: 'invoke', label: 'Test', icon: <Play size={13} /> },
+                { id: 'env', label: 'Environment', icon: <Settings size={13} /> },
+                { id: 'guide', label: 'Guide', icon: <Zap size={13} /> },
+              ]}
+            />
 
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {sidePanel === 'invoke' ? (
                 <>
-                  {/* Invoke URL */}
                   <div>
-                    <label className="rw-label">Invoke URL</label>
-                    <div style={{
-                      display: 'flex', alignItems: 'center', gap: '8px',
-                      backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.07)',
-                      borderRadius: '7px', padding: '7px 10px',
-                    }}>
-                      <code style={{ flex: 1, fontSize: '10px', fontFamily: 'monospace', color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <label className="cf-label">Invoke Endpoint</label>
+                    <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#E2E5E9] rounded-md px-3 py-2">
+                      <code className="flex-1 text-[11px] font-mono text-[#1D1F20] truncate">
                         {getInvokeUrl(activeFn)}
                       </code>
-                      <button onClick={() => handleCopy(getInvokeUrl(activeFn), 'url')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedText === 'url' ? '#22c55e' : '#6b7280', display: 'flex' }}>
-                        {copiedText === 'url' ? <Check size={11} /> : <Copy size={11} />}
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(getInvokeUrl(activeFn), 'url')}
+                        className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                        aria-label="Copy invoke URL"
+                      >
+                        {copiedText === 'url' ? (
+                          <Check size={13} className="text-[#16A34A]" />
+                        ) : (
+                          <Copy size={13} />
+                        )}
                       </button>
                     </div>
                   </div>
 
-                  {/* Payload */}
                   <div>
-                    <label className="rw-label">Test payload (JSON)</label>
+                    <label className="cf-label">Test Payload (JSON)</label>
                     <textarea
                       value={invokePayload}
                       onChange={(e) => setInvokePayload(e.target.value)}
                       rows={5}
-                      className="rw-textarea"
-                      style={{ fontFamily: 'monospace', fontSize: '11px', backgroundColor: '#0e1015', resize: 'none' }}
+                      className="cf-textarea font-mono text-xs bg-[#FAFBFB]"
                     />
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleInvoke}
                     disabled={invoking}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                      height: '34px', borderRadius: '7px', fontSize: '12px', fontWeight: 500,
-                      backgroundColor: '#7c3aed', border: '1px solid rgba(124,58,237,0.5)',
-                      color: '#fff', cursor: invoking ? 'not-allowed' : 'pointer',
-                      opacity: invoking ? 0.7 : 1,
-                    }}
+                    className="cf-btn-primary w-full"
                   >
-                    {invoking ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
-                    {invoking ? 'Running...' : 'Run test'}
+                    {invoking ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                    <span>{invoking ? 'Running...' : 'Run Test'}</span>
                   </button>
 
                   {invokeResult && (
-                    <div style={{
-                      padding: '12px', borderRadius: '8px',
-                      backgroundColor: invokeResult.success ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
-                      border: `1px solid ${invokeResult.success ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', fontSize: '11px', fontWeight: 500 }}>
-                        {invokeResult.success
-                          ? <><Check size={11} style={{ color: '#22c55e' }} /><span style={{ color: '#22c55e' }}>Success</span></>
-                          : <><AlertCircle size={11} style={{ color: '#ef4444' }} /><span style={{ color: '#ef4444' }}>Error</span></>
-                        }
-                        {invokeResult.duration && <span style={{ marginLeft: 'auto', fontSize: '10px', color: '#4b5563', fontFamily: 'monospace' }}>{invokeResult.duration}ms</span>}
+                    <div
+                      className={`p-3.5 rounded-md border ${
+                        invokeResult.success
+                          ? 'bg-[#F0FDF4] border-[#BBF7D0]'
+                          : 'bg-[#FEF2F2] border-[#FECACA]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 mb-2 text-xs font-semibold">
+                        {invokeResult.success ? (
+                          <>
+                            <Check size={13} className="text-[#16A34A]" />
+                            <span className="text-[#16A34A]">Invocation Succeeded</span>
+                          </>
+                        ) : (
+                          <>
+                            <AlertCircle size={13} className="text-[#DC2626]" />
+                            <span className="text-[#DC2626]">Invocation Failed</span>
+                          </>
+                        )}
+                        {invokeResult.duration && (
+                          <span className="ml-auto text-[11px] font-mono text-[#6B7280] tabular-nums">
+                            {invokeResult.duration}ms
+                          </span>
+                        )}
                       </div>
-                      {invokeResult.error && <p style={{ fontSize: '10px', fontFamily: 'monospace', color: '#fca5a5', wordBreak: 'break-all' }}>{invokeResult.error}</p>}
+                      {invokeResult.error && (
+                        <p className="text-xs font-mono text-[#DC2626] break-all mb-2">
+                          {invokeResult.error}
+                        </p>
+                      )}
                       {invokeResult.logs?.length > 0 && (
-                        <div style={{ backgroundColor: '#08090c', borderRadius: '6px', padding: '8px', fontFamily: 'monospace', fontSize: '10px', color: '#9ba3af', marginBottom: '8px' }}>
-                          {invokeResult.logs.map((log: string, i: number) => <div key={i}>{log}</div>)}
+                        <div className="bg-[#16191D] rounded p-2.5 font-mono text-[11px] text-[#E2E8F0] mb-2 space-y-0.5">
+                          {invokeResult.logs.map((log: string, i: number) => (
+                            <div key={i}>{log}</div>
+                          ))}
                         </div>
                       )}
                       {invokeResult.result && (
-                        <pre style={{ fontSize: '10px', fontFamily: 'monospace', color: '#d1d5db', whiteSpace: 'pre-wrap', overflow: 'auto', maxHeight: '160px' }}>
+                        <pre className="bg-white border border-[#E2E5E9] rounded p-2.5 text-[11px] font-mono text-[#1D1F20] overflow-auto max-h-44">
                           {JSON.stringify(invokeResult.result, null, 2)}
                         </pre>
                       )}
@@ -381,46 +354,67 @@ export default function EdgeFunctionsTab() {
               ) : sidePanel === 'env' ? (
                 <>
                   <div>
-                    <label className="rw-label">Environment variables (JSON)</label>
-                    <p style={{ fontSize: '11px', color: '#4b5563', marginBottom: '8px' }}>Accessible in your function via the <code style={{ fontFamily: 'monospace', color: '#a78bfa' }}>env</code> object.</p>
+                    <label className="cf-label">Environment Variables (JSON)</label>
+                    <p className="text-xs text-[#6B7280] mb-2">
+                      Accessible inside your handler via the <code className="cf-code">env</code> object.
+                    </p>
                     <textarea
                       value={envVarsRaw}
-                      onChange={(e) => { setEnvVarsRaw(e.target.value); setEnvVarsError(''); }}
-                      rows={8}
-                      className="rw-textarea"
-                      placeholder='{"API_KEY": "...", "SECRET": "..."}'
-                      style={{
-                        fontFamily: 'monospace', fontSize: '11px', backgroundColor: '#0e1015', resize: 'none',
-                        borderColor: envVarsError ? 'rgba(239,68,68,0.4)' : undefined,
+                      onChange={(e) => {
+                        setEnvVarsRaw(e.target.value);
+                        setEnvVarsError('');
                       }}
+                      rows={8}
+                      placeholder='{"API_KEY": "...", "SECRET": "..."}'
+                      className={`cf-textarea font-mono text-xs ${
+                        envVarsError ? 'border-[#DC2626]' : ''
+                      }`}
                     />
-                    {envVarsError && <p style={{ fontSize: '11px', color: '#ef4444', marginTop: '4px' }}>{envVarsError}</p>}
+                    {envVarsError && (
+                      <p className="text-xs text-[#DC2626] mt-1">{envVarsError}</p>
+                    )}
                   </div>
-                  <div style={{ backgroundColor: '#0e1015', borderRadius: '7px', padding: '10px', fontFamily: 'monospace', fontSize: '10px', color: '#6b7280' }}>
-                    <div style={{ fontWeight: 500, color: '#9ba3af', marginBottom: '6px' }}>Access in code:</div>
+                  <div className="bg-[#F7F8FA] border border-[#E2E5E9] rounded-md p-3 font-mono text-[11px] text-[#4A5568] space-y-1">
+                    <div className="font-sans font-semibold text-[#1D1F20] mb-1">Access in code:</div>
                     <div>{'env.API_KEY → "sk-..."'}</div>
                     <div>{'env.DATABASE_URL → "..."'}</div>
                   </div>
                 </>
               ) : (
-                <div style={{ fontSize: '12px', color: '#6b7280', lineHeight: 1.7, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div className="space-y-4 text-xs text-[#4A5568]">
                   <div>
-                    <h4 style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#9ba3af', marginBottom: '8px' }}>Edge function context</h4>
-                    <pre style={{ backgroundColor: '#0e1015', borderRadius: '7px', padding: '10px', fontSize: '10px', fontFamily: 'monospace', color: '#d1d5db', whiteSpace: 'pre-wrap' }}>{`export default async function handler({ req, env, storage, db }) {
+                    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
+                      Edge Function Context
+                    </h4>
+                    <pre className="cf-terminal text-[11px] overflow-x-auto">{`export default async function handler({ req, env, storage, db }) {
   // your code here
 }`}</pre>
                   </div>
                   {[
-                    { color: '#818cf8', title: 'A. Database (SQLite)', code: `const res = await db.query(\n  'SELECT * FROM storage_buckets'\n);\n\nconst conn = db.connect('DB_ID');\nconst rows = await conn.query('SELECT * FROM users WHERE id = ?', [1]);` },
-                    { color: '#34d399', title: 'B. Storage (S3)', code: `const file = await storage.getObject(\n  'bucket-name',\n  'uploads/avatar.png'\n);\n\nconst files = await storage.listObjects(\n  'bucket-name',\n  'uploads/'\n);` },
-                    { color: '#fbbf24', title: 'C. External API', code: `const res = await fetch(\n  'https://api.github.com/users'\n);\nconst data = await res.json();` },
-                    { color: '#a78bfa', title: 'D. Backend Invocation (cURL)', code: `curl -X POST "${getInvokeUrl(activeFn)}?apikey=YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"body": {"hello": "world"}}'` },
-                    { color: '#60a5fa', title: 'E. Backend Invocation (Node.js)', code: `const res = await fetch("${getInvokeUrl(activeFn)}?apikey=YOUR_API_KEY", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ body: { hello: "world" } })\n});\nconst data = await res.json();` },
-                    { color: '#38bdf8', title: 'F. Backend Invocation (Python)', code: `import requests\nres = requests.post(\n  "${getInvokeUrl(activeFn)}",\n  params={"apikey": "YOUR_API_KEY"},\n  json={"body": {"hello": "world"}}\n)\nprint(res.json())` },
-                  ].map(({ color, title, code: snippet }) => (
+                    {
+                      title: 'Database (SQLite / Connect)',
+                      code: `const res = await db.query('SELECT * FROM storage_buckets');\nconst conn = db.connect('DB_ID');`,
+                    },
+                    {
+                      title: 'Object Storage (S3)',
+                      code: `const file = await storage.getObject('bucket-name', 'uploads/avatar.png');\nconst files = await storage.listObjects('bucket-name', 'uploads/');`,
+                    },
+                    {
+                      title: 'External API',
+                      code: `const res = await fetch('https://api.github.com/users');\nconst data = await res.json();`,
+                    },
+                    {
+                      title: 'Invoke via cURL',
+                      code: `curl -X POST "${getInvokeUrl(activeFn)}?apikey=YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"body": {"hello": "world"}}'`,
+                    },
+                  ].map(({ title, code: snippet }) => (
                     <div key={title}>
-                      <div style={{ fontSize: '11px', fontWeight: 600, color, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{title}</div>
-                      <pre style={{ backgroundColor: '#0e1015', borderRadius: '7px', padding: '10px', fontSize: '10px', fontFamily: 'monospace', color: '#d1d5db', whiteSpace: 'pre-wrap' }}>{snippet}</pre>
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#1D1F20] mb-1.5">
+                        {title}
+                      </div>
+                      <pre className="cf-terminal text-[11px] whitespace-pre-wrap overflow-x-auto">
+                        {snippet}
+                      </pre>
                     </div>
                   ))}
                 </div>
@@ -432,139 +426,199 @@ export default function EdgeFunctionsTab() {
     );
   }
 
+  const allFunctions = functions || [];
+  const filteredFunctions = allFunctions.filter((fn: any) =>
+    `${fn.name} ${fn.slug}`.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  const totalInvocations = allFunctions.reduce(
+    (sum: number, fn: any) => sum + (fn.invokeCount || 0),
+    0
+  );
+
   /* ─── LIST VIEW ─── */
   return (
-    <div className="rw-page">
-      <div className="rw-page-header">
-        <div>
-          <h1 className="rw-page-title">Edge Functions</h1>
-          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-            Serverless functions with storage access and runtime testing.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={fetchFunctions}
-            style={{
-              width: '32px', height: '32px', borderRadius: '8px',
-              backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#6b7280', cursor: 'pointer',
-            }}
-          >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button onClick={() => setCreateOpen(true)} className="rw-btn-primary">
-            <Plus size={13} /> New function
-          </button>
-        </div>
-      </div>
-
-      <div className="rw-page-content">
-        {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-            <Loader2 size={18} className="animate-spin" style={{ color: '#7c3aed' }} />
-            <span style={{ fontSize: '13px' }}>Loading edge functions...</span>
-          </div>
-        ) : (functions || []).length === 0 ? (
-          <div className="rw-empty">
-            <div className="rw-empty-icon">
-              <Zap size={20} style={{ color: '#f59e0b' }} />
-            </div>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6' }}>No edge functions</h3>
-            <p style={{ fontSize: '13px', color: '#6b7280', maxWidth: '360px' }}>
-              Write serverless JavaScript functions that run at the edge. Access storage, call APIs, and process webhooks in milliseconds.
-            </p>
-            <button onClick={() => setCreateOpen(true)} className="rw-btn-primary rw-btn-lg" style={{ marginTop: '4px' }}>
-              <Plus size={14} /> Deploy first function
+    <div className="cf-page">
+      <PageHeader
+        title="Edge Functions"
+        subtitle="Deploy serverless JavaScript handlers in isolated V8 runtimes."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={fetchFunctions}
+              className="cf-btn-secondary"
+              aria-label="Refresh edge functions"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              disabled={isViewer}
+              className="cf-btn-primary"
+            >
+              <Plus size={14} />
+              <span>Create Worker</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="cf-page-content space-y-5">
+        {/* KPI Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard
+            label="Active Edge Functions"
+            value={allFunctions.length}
+            icon={<Zap size={16} className="text-[#F6821F]" />}
+            hint="Isolated V8 JavaScript workers"
+          />
+          <StatCard
+            label="Total Invocations"
+            value={totalInvocations.toLocaleString()}
+            icon={<Hash size={16} />}
+            hint="Across all deployed functions"
+          />
+          <StatCard
+            label="Runtime Status"
+            value="Operational"
+            accent="green"
+            hint="SSRF protection & sandboxing active"
+          />
+        </div>
+
+        {loading ? (
+          <div className="bg-white border border-[#E2E5E9] rounded-md py-16 flex items-center justify-center gap-3 text-[#6B7280]">
+            <Loader2 size={18} className="animate-spin text-[#F6821F]" />
+            <span className="text-[13px]">Loading edge functions...</span>
           </div>
+        ) : allFunctions.length === 0 ? (
+          <EmptyState
+            icon={<Zap size={20} className="text-[#F6821F]" />}
+            title="No edge functions yet"
+            description="Write serverless JavaScript functions that run at the edge. Access storage, call APIs, and process webhooks in milliseconds."
+            action={
+              <button type="button" onClick={() => setCreateOpen(true)} className="cf-btn-primary">
+                <Plus size={14} />
+                <span>Deploy First Function</span>
+              </button>
+            }
+          />
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px' }}>
-            {(functions || []).map((fn) => (
-              <div
-                key={fn.id}
-                onClick={() => setActiveFn(fn)}
-                className="rw-card-interactive"
-                style={{ padding: '16px', cursor: 'pointer' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '32px', height: '32px', borderRadius: '8px', flexShrink: 0,
-                      backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.2)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      <Zap size={14} style={{ color: '#f59e0b' }} />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 500, color: '#f1f3f6' }}>{fn.name}</div>
-                      <code style={{ fontSize: '10px', color: '#4b5563', fontFamily: 'monospace' }}>{fn.slug}</code>
-                    </div>
-                  </div>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleDelete(fn.id); }}
-                    style={{
-                      width: '26px', height: '26px', borderRadius: '6px', flexShrink: 0,
-                      backgroundColor: 'transparent', border: '1px solid transparent',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: '#4b5563', cursor: 'pointer', transition: 'all 0.12s',
-                    }}
-                    onMouseEnter={e => {
-                      const el = e.currentTarget as HTMLElement;
-                      el.style.backgroundColor = 'rgba(239,68,68,0.1)';
-                      el.style.borderColor = 'rgba(239,68,68,0.2)';
-                      el.style.color = '#ef4444';
-                    }}
-                    onMouseLeave={e => {
-                      const el = e.currentTarget as HTMLElement;
-                      el.style.backgroundColor = 'transparent';
-                      el.style.borderColor = 'transparent';
-                      el.style.color = '#4b5563';
-                    }}
-                  >
-                    <Trash size={11} />
-                  </button>
-                </div>
-
-                <div style={{
-                  padding: '6px 8px', borderRadius: '6px',
-                  backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.06)',
-                  fontFamily: 'monospace', fontSize: '10px', color: '#4b5563',
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  marginBottom: '10px',
-                }}>
-                  POST /api/edge-functions/{fn.id}/invoke
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#6b7280' }}>
-                    <Hash size={10} /> {fn.invokeCount || 0} calls
-                  </span>
-                  {fn.lastInvokedAt && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#6b7280' }}>
-                      <Clock size={10} /> {new Date(fn.lastInvokedAt).toLocaleDateString()}
-                    </span>
-                  )}
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', color: '#22c55e', fontWeight: 500 }}>
-                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
-                    Active
-                  </span>
-                </div>
+          <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
+            {/* Table Toolbar */}
+            <div className="px-4 py-3 border-b border-[#E2E5E9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-[#1D1F20]">Deployed Workers</h2>
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter functions..."
+                  className="cf-input pl-8 h-8 text-xs"
+                />
               </div>
-            ))}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="cf-table">
+                <thead>
+                  <tr>
+                    <th>Function</th>
+                    <th>Endpoint</th>
+                    <th>Invocations</th>
+                    <th>Last Invoked</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredFunctions.map((fn: any) => (
+                    <tr
+                      key={fn.id}
+                      onClick={() => setActiveFn(fn)}
+                      className="cursor-pointer"
+                    >
+                      <td>
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded bg-[#FFF4ED] border border-[#F6821F]/25 flex items-center justify-center text-[#F6821F] shrink-0">
+                            <Zap size={14} />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-[#1D1F20]">{fn.name}</div>
+                            <div className="text-[11px] font-mono text-[#6B7280]">{fn.slug}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <code className="cf-code text-[11px]">
+                          POST /api/edge-functions/{fn.id}/invoke
+                        </code>
+                      </td>
+                      <td className="tabular-nums font-medium text-[#1D1F20]">
+                        {(fn.invokeCount || 0).toLocaleString()}
+                      </td>
+                      <td className="text-xs text-[#6B7280]">
+                        {fn.lastInvokedAt ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={12} />
+                            {new Date(fn.lastInvokedAt).toLocaleDateString()}
+                          </span>
+                        ) : (
+                          'Never'
+                        )}
+                      </td>
+                      <td>
+                        <StatusBadge tone="green">Active</StatusBadge>
+                      </td>
+                      <td className="text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveFn(fn);
+                            }}
+                            className="text-xs font-medium text-[#0051C3] hover:underline px-2 py-1"
+                          >
+                            Edit
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(fn.id);
+                              }}
+                              className="p-1.5 rounded hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
+                              aria-label={`Delete ${fn.name}`}
+                            >
+                              <Trash size={13} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
 
       {/* Create modal */}
       {createOpen && (
-        <div className="rw-modal-backdrop">
-          <div className="rw-modal animate-scale-in">
-            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6', marginBottom: '6px' }}>New edge function</h3>
-            <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '20px' }}>Give your serverless function a name to deploy it.</p>
+        <div className="cf-modal-backdrop" onClick={() => setCreateOpen(false)}>
+          <div className="cf-modal animate-scale-in" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-semibold text-[#1D1F20] mb-1">New edge function</h3>
+            <p className="text-[13px] text-[#6B7280] mb-5">
+              Give your serverless worker a name to deploy it.
+            </p>
             <form onSubmit={handleCreate}>
-              <label className="rw-label">Function name</label>
+              <label className="cf-label">Function name</label>
               <input
                 type="text"
                 required
@@ -572,15 +626,25 @@ export default function EdgeFunctionsTab() {
                 value={newFnName}
                 onChange={(e) => setNewFnName(e.target.value)}
                 placeholder="e.g. process-webhook"
-                className="rw-input"
-                style={{ marginBottom: '6px' }}
+                className="cf-input mb-2"
               />
-              <p style={{ fontSize: '11px', color: '#4b5563', marginBottom: '20px' }}>
-                Slug: <code style={{ fontFamily: 'monospace', color: '#6b7280' }}>{newFnName.toLowerCase().replace(/[^a-z0-9]/g, '-')}</code>
+              <p className="text-xs text-[#6B7280] mb-5">
+                Slug:{' '}
+                <code className="cf-code">
+                  {newFnName.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'my-worker'}
+                </code>
               </p>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="button" onClick={() => setCreateOpen(false)} className="rw-btn-secondary">Cancel</button>
-                <button type="submit" className="rw-btn-primary">Create function</button>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="cf-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="cf-btn-primary">
+                  Create Function
+                </button>
               </div>
             </form>
           </div>

@@ -317,9 +317,9 @@ export default function AdminTab() {
   return (
     <div className="rw-page">
       {/* Header */}
-      <div style={{ backgroundColor: '#111318', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+      <div style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e5e9', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '15px', fontWeight: 600, color: '#f1f3f6', margin: 0 }}>System Admin</h1>
+          <h1 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20', margin: 0 }}>System Admin</h1>
           <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '2px' }}>Infrastructure Control &amp; Overrides</div>
         </div>
 
@@ -333,8 +333,8 @@ export default function AdminTab() {
                 onClick={() => setSubTab(id as any)}
                 style={{
                   position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', height: '32px', fontSize: '12px', fontWeight: isActive ? 600 : 500,
-                  color: isActive ? '#c4b5fd' : '#6b7280', backgroundColor: 'transparent', border: 'none',
-                  borderBottom: isActive ? '2px solid #7c3aed' : '2px solid transparent',
+                  color: isActive ? '#c25700' : '#6b7280', backgroundColor: 'transparent', border: 'none',
+                  borderBottom: isActive ? '2px solid #f6821f' : '2px solid transparent',
                   cursor: 'pointer', transition: 'all 0.12s', outline: 'none', padding: '0 4px'
                 }}
               >
@@ -353,11 +353,11 @@ export default function AdminTab() {
           {subTab !== 'billing' && subTab !== 'vps-storage' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
               {[
-                { label: 'Total Users', value: users.length, color: '#f1f3f6' },
+                { label: 'Total Users', value: users.length, color: '#1d1f20' },
                 { label: 'Web Containers', value: subTab === 'projects' ? projects.length : users.reduce((acc: number, u: any) => acc + (u.projectsCount || 0), 0), color: '#818cf8' },
-                { label: 'Storage Buckets', value: subTab === 'buckets' ? buckets.length : users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0), color: '#a78bfa' },
+                { label: 'Storage Buckets', value: subTab === 'buckets' ? buckets.length : users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0), color: '#f6821f' },
               ].map(({ label, value, color }) => (
-                <div key={label} style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '10px', padding: '14px 16px' }}>
+                <div key={label} style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '14px 16px' }}>
                   <div style={{ fontSize: '10px', color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600, marginBottom: '6px' }}>{label}</div>
                   <div style={{ fontSize: '22px', fontWeight: 700, color }}>{value}</div>
                 </div>
@@ -375,13 +375,13 @@ export default function AdminTab() {
                   placeholder={`Search ${subTab}...`}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  style={{ width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px', backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <button
                 onClick={fetchAdminData}
-                style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ba3af', cursor: 'pointer', transition: 'all 0.12s' }}
-                className="hover:bg-white/5 hover:text-white"
+                style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4a5568', cursor: 'pointer', transition: 'all 0.12s' }}
+                className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
               >
                 <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               </button>
@@ -391,15 +391,15 @@ export default function AdminTab() {
           {/* Tab Views */}
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-              <Loader2 className="animate-spin text-violet-400" size={24} />
+              <Loader2 className="animate-spin text-[#F6821F]" size={24} />
               <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Loading system logs...</span>
             </div>
           ) : (
-            <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', overflowX: 'auto' }}>
+            <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', overflowX: 'auto' }}>
                           {/* SUB TAB: USERS LIST */}
               {subTab === 'users' && (
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
                     <span>User / Email</span>
                     <span>System Role</span>
                     <span>Resources</span>
@@ -409,20 +409,20 @@ export default function AdminTab() {
                   {users
                     .filter(u => (u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()))
                     .map((u, uIdx) => (
-                      <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)', alignItems: 'start', fontSize: '12px' }} className="hover:bg-white/[0.01]">
+                      <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'start', fontSize: '12px' }} className="hover:bg-white/[0.01]">
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                          <span style={{ fontWeight: 600, color: '#f1f3f6' }}>{u.name}</span>
+                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{u.name}</span>
                           <span style={{ fontFamily: 'monospace', fontSize: '10px', color: '#6b7280' }}>{u.email}</span>
                           
                           {/* User Teams/Orgs */}
                           {u.teams && u.teams.length > 0 && (
                             <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                               {u.teams.map((t: any) => (
-                                <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '6px', padding: '4px 8px' }}>
+                                <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '6px', padding: '4px 8px' }}>
                                   <span style={{ fontSize: '10px', color: '#8a929e', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100px' }}>{t.name}</span>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <span style={{ fontSize: '8px', fontWeight: 600, color: '#c4b5fd', textTransform: 'uppercase' }}>{t.planId}</span>
-                                    <button onClick={() => { setOverrideTeamId(t.id); setOverridePlanId(t.planId); setOverrideStatus(t.status); setSubTab('billing'); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-white" title="Override Plan"><Sliders size={9} /></button>
+                                    <span style={{ fontSize: '8px', fontWeight: 600, color: '#c25700', textTransform: 'uppercase' }}>{t.planId}</span>
+                                    <button onClick={() => { setOverrideTeamId(t.id); setOverridePlanId(t.planId); setOverrideStatus(t.status); setSubTab('billing'); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-[#1D1F20]" title="Override Plan"><Sliders size={9} /></button>
                                   </div>
                                 </div>
                               ))}
@@ -436,8 +436,8 @@ export default function AdminTab() {
                             disabled={actingId !== null}
                             style={{
                               height: '24px', padding: '0 8px', borderRadius: '4px', border: 'none', fontSize: '10px', fontWeight: 600, cursor: 'pointer',
-                              backgroundColor: u.role === 'ADMIN' ? 'rgba(124,58,237,0.15)' : 'rgba(255,255,255,0.05)',
-                              color: u.role === 'ADMIN' ? '#c4b5fd' : '#8a929e'
+                              backgroundColor: u.role === 'ADMIN' ? 'rgba(246,130,31,0.15)' : '#e2e5e9',
+                              color: u.role === 'ADMIN' ? '#c25700' : '#8a929e'
                             }}
                           >
                             {actingId === u.id ? <Loader2 size={10} className="animate-spin" /> : u.role}
@@ -490,7 +490,7 @@ export default function AdminTab() {
               {/* SUB TAB: APP CONTAINERS LIST */}
               {subTab === 'projects' && (
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
                     <span>Container / Owner</span>
                     <span>Domain URL</span>
                     <span>Status</span>
@@ -500,14 +500,14 @@ export default function AdminTab() {
                   {projects
                     .filter(p => (p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || (p.slug || '').toLowerCase().includes(searchQuery.toLowerCase()))
                     .map(p => (
-                      <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
+                      <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontWeight: 600, color: '#f1f3f6' }}>{p.name}</span>
+                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{p.name}</span>
                           <span style={{ fontSize: '10px', color: '#6b7280' }}>Team: {p.team.name}</span>
                         </div>
                         
                         <div style={{ fontFamily: 'monospace', fontSize: '10px' }}>
-                          <a href={`https://${p.slug}.khcloud.app`} target="_blank" rel="noreferrer" style={{ color: '#c4b5fd', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }} className="hover:underline">
+                          <a href={`https://${p.slug}.khcloud.app`} target="_blank" rel="noreferrer" style={{ color: '#c25700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }} className="hover:underline">
                             {p.slug}.khcloud.app <ExternalLink size={9} />
                           </a>
                         </div>
@@ -525,8 +525,8 @@ export default function AdminTab() {
                           <button
                             onClick={() => handleToggleProjectStatus(p.id, p.status)}
                             disabled={actingId !== null}
-                            style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#8a929e', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
-                            className="hover:text-white"
+                            style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#8a929e', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
+                            className="hover:text-[#1D1F20]"
                           >
                             {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
                           </button>
@@ -546,7 +546,7 @@ export default function AdminTab() {
               {/* SUB TAB: STORAGE BUCKETS LIST */}
               {subTab === 'buckets' && (
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
                     <span>Bucket / Owner</span>
                     <span>Properties</span>
                     <span>Size limit</span>
@@ -556,9 +556,9 @@ export default function AdminTab() {
                   {buckets
                     .filter(b => (b.name || '').toLowerCase().includes(searchQuery.toLowerCase()))
                     .map(b => (
-                      <div key={b.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
+                      <div key={b.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontWeight: 600, color: '#f1f3f6' }}>{b.name}</span>
+                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{b.name}</span>
                           <span style={{ fontSize: '10px', color: '#6b7280' }}>Team: {b.team.name}</span>
                         </div>
                         
@@ -576,14 +576,14 @@ export default function AdminTab() {
                                 placeholder="GB"
                                 value={newLimitGB}
                                 onChange={e => setNewLimitGB(e.target.value)}
-                                style={{ width: '50px', height: '24px', padding: '0 4px', borderRadius: '4px', backgroundColor: '#0e1015', border: '1px solid rgba(124,58,237,0.3)', color: '#fff', fontSize: '11px', outline: 'none' }}
+                                style={{ width: '50px', height: '24px', padding: '0 4px', borderRadius: '4px', backgroundColor: '#f7f8fa', border: '1px solid rgba(246,130,31,0.3)', color: '#fff', fontSize: '11px', outline: 'none' }}
                               />
-                              <button onClick={() => handleUpdateBucketLimit(b.id)} style={{ height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Set</button>
+                              <button onClick={() => handleUpdateBucketLimit(b.id)} style={{ height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Set</button>
                             </div>
                           ) : (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ fontFamily: 'monospace' }}>{formatBytes(b.sizeLimit)}</span>
-                              <button onClick={() => { setEditingLimitId(b.id); setNewLimitGB(String(parseInt(b.sizeLimit) / 1024 / 1024 / 1024)); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-white"><Pencil size={10} /></button>
+                              <button onClick={() => { setEditingLimitId(b.id); setNewLimitGB(String(parseInt(b.sizeLimit) / 1024 / 1024 / 1024)); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-[#1D1F20]"><Pencil size={10} /></button>
                             </div>
                           )}
                         </div>
@@ -608,32 +608,32 @@ export default function AdminTab() {
                   
                   {/* Metrics grid */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-                    <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', padding: '16px' }}>
+                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
                       <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Total VPS Disk</span>
-                      <span style={{ fontSize: '18px', fontWeight: 700, color: '#f1f3f6' }}>{formatBytes(storageData.disk.total)}</span>
+                      <span style={{ fontSize: '18px', fontWeight: 700, color: '#1d1f20' }}>{formatBytes(storageData.disk.total)}</span>
                     </div>
-                    <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', padding: '16px' }}>
+                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
                       <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Disk space Used</span>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                        <span style={{ fontSize: '18px', fontWeight: 700, color: '#a78bfa' }}>{formatBytes(storageData.disk.used)}</span>
+                        <span style={{ fontSize: '18px', fontWeight: 700, color: '#f6821f' }}>{formatBytes(storageData.disk.used)}</span>
                         <span style={{ fontSize: '10px', color: '#6b7280' }}>({storageData.disk.percentUsed}% used)</span>
                       </div>
                     </div>
-                    <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', padding: '16px' }}>
+                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
                       <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Free Space Available</span>
                       <span style={{ fontSize: '18px', fontWeight: 700, color: '#22c55e' }}>{formatBytes(storageData.disk.free)}</span>
                     </div>
                   </div>
 
                   {/* Progress Bar */}
-                  <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', padding: '16px' }}>
+                  <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase', marginBottom: '6px' }}>
                       <span>Used Space ({storageData.disk.percentUsed}%)</span>
                       <span>Free Space ({(100 - parseFloat(storageData.disk.percentUsed)).toFixed(1)}%)</span>
                     </div>
-                    <div style={{ width: '100%', height: '8px', backgroundColor: '#0e1015', borderRadius: '4px', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', height: '8px', backgroundColor: '#f7f8fa', borderRadius: '4px', overflow: 'hidden' }}>
                       <div 
-                        style={{ height: '100%', width: `${storageData.disk.percentUsed}%`, backgroundColor: '#7c3aed', borderRadius: '4px', transition: 'all 0.5s' }}
+                        style={{ height: '100%', width: `${storageData.disk.percentUsed}%`, backgroundColor: '#f6821f', borderRadius: '4px', transition: 'all 0.5s' }}
                       />
                     </div>
                   </div>
@@ -644,10 +644,10 @@ export default function AdminTab() {
                       <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Storage Consumers</div>
                     </div>
 
-                    <div style={{ border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', overflowX: 'auto' }}>
+                    <div style={{ border: '1px solid #e2e5e9', borderRadius: '10px', overflowX: 'auto' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '600px' }}>
                         <thead>
-                          <tr style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                          <tr style={{ backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9' }}>
                             <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Resource Name</th>
                             <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Type</th>
                             <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Organization</th>
@@ -657,19 +657,19 @@ export default function AdminTab() {
                         </thead>
                         <tbody>
                           {storageData.breakdown.map((item: any) => (
-                            <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }} className="hover:bg-white/[0.01]">
-                              <td style={{ padding: '8px 12px', fontWeight: 600, fontFamily: 'monospace', color: '#f1f3f6' }}>{item.name}</td>
+                            <tr key={item.id} style={{ borderBottom: '1px solid #f1f3f5' }} className="hover:bg-white/[0.01]">
+                              <td style={{ padding: '8px 12px', fontWeight: 600, fontFamily: 'monospace', color: '#1d1f20' }}>{item.name}</td>
                               <td style={{ padding: '8px 12px' }}>
-                                <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, backgroundColor: 'rgba(124,58,237,0.1)', color: '#c4b5fd', border: '1px solid rgba(124,58,237,0.2)' }}>{item.type}</span>
+                                <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, backgroundColor: 'rgba(246,130,31,0.1)', color: '#c25700', border: '1px solid rgba(246,130,31,0.2)' }}>{item.type}</span>
                               </td>
                               <td style={{ padding: '8px 12px', color: '#8a929e' }}>{item.teamName}</td>
                               <td style={{ padding: '8px 12px' }}>
                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                  <span style={{ color: '#f1f3f6' }}>{item.ownerName}</span>
+                                  <span style={{ color: '#1d1f20' }}>{item.ownerName}</span>
                                   <span style={{ fontSize: '10px', color: '#4b5563', fontFamily: 'monospace' }}>{item.ownerEmail}</span>
                                 </div>
                               </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: '#f1f3f6', fontWeight: 600 }}>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: '#1d1f20', fontWeight: 600 }}>
                                 {formatBytes(item.sizeUsed)}
                               </td>
                             </tr>
@@ -680,7 +680,7 @@ export default function AdminTab() {
                   </div>
 
                   {/* Storage Analyzer Section */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '16px', borderTop: '1px solid #e2e5e9' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>VPS System Analyzer &amp; Cleaner</div>
@@ -690,8 +690,8 @@ export default function AdminTab() {
                         <button
                           onClick={handleRunAnalyzer}
                           disabled={analyzerLoading || pruning}
-                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#9ba3af', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          className="hover:bg-white/5 hover:text-white"
+                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
                         >
                           {analyzerLoading ? <Loader2 size={11} className="animate-spin" /> : <Search size={11} />}
                           Scan Disk
@@ -718,14 +718,14 @@ export default function AdminTab() {
                     </div>
 
                     {analyzerLoading && (
-                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px' }}>
-                        <Loader2 className="animate-spin text-violet-400" size={16} /> Scanning disk layout on VPS server...
+                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid #e2e5e9', borderRadius: '10px' }}>
+                        <Loader2 className="animate-spin text-[#F6821F]" size={16} /> Scanning disk layout on VPS server...
                       </div>
                     )}
 
                     {pruning && (
-                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px' }}>
-                        <Loader2 className="animate-spin text-violet-400" size={16} /> Pruning unused Docker images and build caches...
+                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid #e2e5e9', borderRadius: '10px' }}>
+                        <Loader2 className="animate-spin text-[#F6821F]" size={16} /> Pruning unused Docker images and build caches...
                       </div>
                     )}
 
@@ -739,7 +739,7 @@ export default function AdminTab() {
                                 {r.success ? <Check size={11} /> : <Trash2 size={11} />}
                               </div>
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '11px', color: '#f1f3f6', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</div>
+                                <div style={{ fontSize: '11px', color: '#1d1f20', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</div>
                                 <div style={{ fontSize: '10px', color: r.success ? '#22c55e' : '#ef4444', fontFamily: 'monospace', marginTop: '1px' }}>Freed: {r.reclaimed}</div>
                               </div>
                             </div>
@@ -752,19 +752,19 @@ export default function AdminTab() {
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <span style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Top directories</span>
-                          <div style={{ border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', overflow: 'hidden' }}>
+                          <div style={{ border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '11px' }}>
                               <thead>
-                                <tr style={{ backgroundColor: 'rgba(255,255,255,0.01)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                                <tr style={{ backgroundColor: 'rgba(255,255,255,0.01)', borderBottom: '1px solid #e2e5e9' }}>
                                   <th style={{ padding: '6px 10px', color: '#4b5563' }}>Path</th>
                                   <th style={{ padding: '6px 10px', color: '#4b5563', textAlign: 'right' }}>Size</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {analyzerResult.topDirs.map((dir: any, i: number) => (
-                                  <tr key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                                  <tr key={i} style={{ borderBottom: '1px solid #f7f8fa' }}>
                                     <td style={{ padding: '6px 10px', fontFamily: 'monospace', color: '#8a929e' }}>{dir.path}</td>
-                                    <td style={{ padding: '6px 10px', fontFamily: 'monospace', color: '#f1f3f6', textAlign: 'right', fontWeight: 600 }}>{dir.size}</td>
+                                    <td style={{ padding: '6px 10px', fontFamily: 'monospace', color: '#1d1f20', textAlign: 'right', fontWeight: 600 }}>{dir.size}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -774,7 +774,7 @@ export default function AdminTab() {
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <span style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Docker System DF</span>
-                          <pre style={{ margin: 0, padding: '12px', borderRadius: '8px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.06)', color: '#8a929e', fontFamily: 'monospace', fontSize: '10px', lineHeight: 1.5, overflowX: 'auto', maxHeight: '180px' }}>
+                          <pre style={{ margin: 0, padding: '12px', borderRadius: '8px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#8a929e', fontFamily: 'monospace', fontSize: '10px', lineHeight: 1.5, overflowX: 'auto', maxHeight: '180px' }}>
                             {analyzerResult.dockerDf}
                           </pre>
                         </div>
@@ -805,7 +805,7 @@ export default function AdminTab() {
                             placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
                             value={overrideTeamId}
                             onChange={(e) => setOverrideTeamId(e.target.value)}
-                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
                           />
                         </div>
 
@@ -815,7 +815,7 @@ export default function AdminTab() {
                             <select
                               value={overridePlanId}
                               onChange={(e) => setOverridePlanId(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                               <option value="hobby">Hobby (Free)</option>
                               <option value="pro">Pro ($29/mo)</option>
@@ -828,7 +828,7 @@ export default function AdminTab() {
                             <select
                               value={overrideStatus}
                               onChange={(e) => setOverrideStatus(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
+                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                               <option value="active">Active</option>
                               <option value="past_due">Past Due</option>
@@ -840,7 +840,7 @@ export default function AdminTab() {
 
                         <button
                           type="submit"
-                          style={{ width: '100%', height: '36px', borderRadius: '7px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                          style={{ width: '100%', height: '36px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                         >
                           <Sliders size={12} /> Apply Override
                         </button>
@@ -848,7 +848,7 @@ export default function AdminTab() {
                     </div>
 
                     {/* Right: Quick Select Organizations Sidebar */}
-                    <div className="w-full md:w-[280px] shrink-0 border-t md:border-t-0 md:border-l border-white/5 pt-5 md:pt-0 md:pl-5 flex flex-col gap-3">
+                    <div className="w-full md:w-[280px] shrink-0 border-t md:border-t-0 md:border-l border-[#E2E5E9] pt-5 md:pt-0 md:pl-5 flex flex-col gap-3">
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Select Organization</div>
                       </div>
@@ -865,15 +865,15 @@ export default function AdminTab() {
                                 setOverrideStatus(t.status);
                               }}
                               style={{
-                                width: '100%', textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '4px', transition: 'all 0.12s',
-                                backgroundColor: isSelected ? 'rgba(124,58,237,0.08)' : 'transparent',
-                                borderColor: isSelected ? '#7c3aed' : 'rgba(255,255,255,0.06)'
+                                width: '100%', textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid #e2e5e9', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '4px', transition: 'all 0.12s',
+                                backgroundColor: isSelected ? 'rgba(246,130,31,0.08)' : 'transparent',
+                                borderColor: isSelected ? '#f6821f' : '#e2e5e9'
                               }}
-                              className={isSelected ? '' : 'hover:bg-white/5'}
+                              className={isSelected ? '' : 'hover:bg-[#F7F8FA]'}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                                <span style={{ fontWeight: 600, fontSize: '12px', color: '#f1f3f6' }}>{t.name}</span>
-                                <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 4px', borderRadius: '3px', backgroundColor: 'rgba(255,255,255,0.05)', color: '#8a929e', textTransform: 'uppercase' }}>{t.planId}</span>
+                                <span style={{ fontWeight: 600, fontSize: '12px', color: '#1d1f20' }}>{t.name}</span>
+                                <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 4px', borderRadius: '3px', backgroundColor: '#e2e5e9', color: '#8a929e', textTransform: 'uppercase' }}>{t.planId}</span>
                               </div>
                               <span style={{ fontSize: '9px', fontFamily: 'monospace', color: '#4b5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>{t.id}</span>
                             </button>

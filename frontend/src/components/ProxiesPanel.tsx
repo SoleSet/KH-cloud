@@ -223,7 +223,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '20px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#f1f3f6' }}>WebSocket Proxy</h3>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>WebSocket Proxy</h3>
               {wsProxy && (
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 600,
@@ -256,22 +256,22 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
         {wsProxy && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', padding: '14px', backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', padding: '14px', backgroundColor: '#fafbfc', borderRadius: '8px', border: '1px solid #e2e5e9' }}>
               <div>
                 <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Provider</div>
-                <div style={{ fontSize: '12px', color: '#e5e7eb', fontWeight: 600 }}>{wsProxy.provider}</div>
+                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>{wsProxy.provider}</div>
               </div>
               <div>
                 <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Protocol</div>
-                <div style={{ fontSize: '12px', color: '#e5e7eb', fontWeight: 600 }}>VLESS</div>
+                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>VLESS</div>
               </div>
               <div>
                 <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Transport</div>
-                <div style={{ fontSize: '12px', color: '#e5e7eb', fontWeight: 600 }}>WS (TLS 443)</div>
+                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>WS (TLS 443)</div>
               </div>
               <div>
                 <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Path</div>
-                <div style={{ fontSize: '12px', color: '#a78bfa', fontWeight: 600, fontFamily: 'monospace' }}>/v2ray-ws</div>
+                <div style={{ fontSize: '12px', color: '#f6821f', fontWeight: 600, fontFamily: 'monospace' }}>/v2ray-ws</div>
               </div>
             </div>
 
@@ -298,7 +298,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
                   </button>
                   <button 
                     className="rw-btn" 
-                    style={{ fontSize: '11px', padding: '4px 10px', height: 'auto', backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)' }}
+                    style={{ fontSize: '11px', padding: '4px 10px', height: 'auto', backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1' }}
                     onClick={() => handleDiagnose(wsProxy.id)}
                     disabled={diagnosing}
                   >
@@ -312,7 +312,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button 
                 className="rw-btn" 
-                style={{ backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)', color: '#e5e7eb' }}
+                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#1d1f20' }}
                 onClick={() => handleShowConnection(wsProxy.id)}
                 disabled={wsProxy.status !== 'READY' || actionInProgress?.startsWith('fetch-conn')}
               >
@@ -322,7 +322,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
 
               <button 
                 className="rw-btn" 
-                style={{ backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)', color: '#9ca3af' }}
+                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#9ca3af' }}
                 onClick={() => handleDiagnose(wsProxy.id)}
                 disabled={diagnosing || actionInProgress !== null}
                 title="Inspect Docker runtime container and health"
@@ -333,7 +333,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
               
               <button 
                 className="rw-btn" 
-                style={{ backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.1)', color: '#e5e7eb' }}
+                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#1d1f20' }}
                 onClick={() => handleRegenerate(wsProxy.id)}
                 disabled={wsProxy.status === 'PROVISIONING' || wsProxy.status === 'REMOVING' || actionInProgress !== null}
               >
@@ -354,9 +354,9 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
 
             {/* Diagnostics Drawer */}
             {diagnostics && (
-              <div style={{ padding: '14px', backgroundColor: '#0d1117', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ padding: '14px', backgroundColor: '#0d1117', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#e5e7eb', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Server size={14} style={{ color: diagnostics.running ? '#34d399' : '#f87171' }} />
                     Proxy Runtime Health
                   </div>
@@ -377,14 +377,14 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '11px', backgroundColor: 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: '6px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '11px', backgroundColor: '#fafbfc', padding: '10px', borderRadius: '6px' }}>
                   <div>
                     <span style={{ color: '#6b7280' }}>Edge Domain: </span>
-                    <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>{diagnostics.canonicalDomain}</span>
+                    <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{diagnostics.canonicalDomain}</span>
                   </div>
                   <div>
                     <span style={{ color: '#6b7280' }}>Internal Port: </span>
-                    <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>10000 (ws)</span>
+                    <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>10000 (ws)</span>
                   </div>
                   <div>
                     <span style={{ color: '#6b7280' }}>Exit Code: </span>
@@ -409,14 +409,14 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
 
             {/* Connection Information Drawer */}
             {connectionInfo?.id === wsProxy.id && connectionInfo.connectionInfo && (
-              <div style={{ marginTop: '8px', padding: '16px', backgroundColor: '#0e1015', borderRadius: '8px', border: '1px solid rgba(124,58,237,0.3)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ marginTop: '8px', padding: '16px', backgroundColor: '#f7f8fa', borderRadius: '8px', border: '1px solid rgba(246,130,31,0.3)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#c4b5fd' }}>VLESS Connection String (URI)</div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#c25700' }}>VLESS Connection String (URI)</div>
                     <button 
                       onClick={() => copyToClipboard(connectionInfo.connectionInfo.uri)}
                       className="rw-btn" 
-                      style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', backgroundColor: copied ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.1)' }}
+                      style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', backgroundColor: copied ? 'rgba(16,185,129,0.2)' : '#cbd5e1' }}
                     >
                       {copied ? <CheckCircle2 size={12} style={{ color: '#34d399' }}/> : <Copy size={12} />}
                       {copied ? 'Copied' : 'Copy URI'}
@@ -430,8 +430,8 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
                       value={connectionInfo.connectionInfo.uri}
                       style={{ 
                         width: '100%', padding: '10px 40px 10px 12px', backgroundColor: '#000', 
-                        border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', 
-                        color: '#a78bfa', fontFamily: 'monospace', fontSize: '11px', outline: 'none'
+                        border: '1px solid #cbd5e1', borderRadius: '6px', 
+                        color: '#f6821f', fontFamily: 'monospace', fontSize: '11px', outline: 'none'
                       }}
                     />
                     <button 
@@ -448,30 +448,30 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
                   <div style={{ fontSize: '11px', fontWeight: 600, color: '#9ca3af', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     Manual Client Parameters
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '11px', backgroundColor: '#000', padding: '10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '11px', backgroundColor: '#000', padding: '10px', borderRadius: '6px', border: '1px solid #e2e5e9' }}>
                     <div>
                       <span style={{ color: '#6b7280' }}>Address: </span>
-                      <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.address}</span>
+                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.address}</span>
                     </div>
                     <div>
                       <span style={{ color: '#6b7280' }}>Port: </span>
-                      <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.port}</span>
+                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.port}</span>
                     </div>
                     <div>
                       <span style={{ color: '#6b7280' }}>UUID: </span>
-                      <span style={{ color: '#a78bfa', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.uuid}</span>
+                      <span style={{ color: '#f6821f', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.uuid}</span>
                     </div>
                     <div>
                       <span style={{ color: '#6b7280' }}>Transport: </span>
-                      <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.transport} (WebSocket)</span>
+                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.transport} (WebSocket)</span>
                     </div>
                     <div>
                       <span style={{ color: '#6b7280' }}>Path: </span>
-                      <span style={{ color: '#a78bfa', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.path}</span>
+                      <span style={{ color: '#f6821f', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.path}</span>
                     </div>
                     <div>
                       <span style={{ color: '#6b7280' }}>TLS / SNI: </span>
-                      <span style={{ color: '#e5e7eb', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.sni}</span>
+                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.sni}</span>
                     </div>
                   </div>
                 </div>

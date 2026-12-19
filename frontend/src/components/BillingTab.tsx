@@ -56,7 +56,7 @@ export default function BillingTab() {
       <div className="rw-page-content">
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-            <Loader2 size={18} className="animate-spin" style={{ color: '#7c3aed' }} />
+            <Loader2 size={18} className="animate-spin" style={{ color: '#f6821f' }} />
             <span style={{ fontSize: '13px' }}>Loading billing information...</span>
           </div>
         ) : (
@@ -64,8 +64,8 @@ export default function BillingTab() {
 
             {/* Current plan banner */}
             <div style={{
-              backgroundColor: '#111318',
-              border: '1px solid rgba(255,255,255,0.08)',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e5e9',
               borderRadius: '12px',
               padding: '16px 20px',
               display: 'flex',
@@ -77,13 +77,13 @@ export default function BillingTab() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   width: '40px', height: '40px', borderRadius: '10px',
-                  backgroundColor: 'rgba(124,58,237,0.12)', border: '1px solid rgba(124,58,237,0.2)',
+                  backgroundColor: 'rgba(246,130,31,0.12)', border: '1px solid rgba(246,130,31,0.2)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <CreditCard size={18} style={{ color: '#a78bfa' }} />
+                  <CreditCard size={18} style={{ color: '#f6821f' }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>
                     {billing?.plans?.find((p: any) => p.id === billing?.subscription?.planId)?.name || 'Hobby'} Plan
                   </div>
                   <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>
@@ -107,13 +107,13 @@ export default function BillingTab() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
                 {[
-                  { label: 'Projects',     value: billing?.usage?.activeProjects,   icon: Layers,   color: '#7c3aed' },
+                  { label: 'Projects',     value: billing?.usage?.activeProjects,   icon: Layers,   color: '#f6821f' },
                   { label: 'Databases',    value: billing?.usage?.databasesCount,   icon: Database, color: '#3b82f6' },
                   { label: 'Storage',      value: `${billing?.usage?.storageGB} GB`, icon: HardDrive, color: '#22c55e' },
                   { label: 'Month Spend',  value: `₹${billing?.usage?.currentSpend}`, icon: DollarSign, color: '#f59e0b' },
                 ].map(({ label, value, icon: Icon, color }) => (
                   <div key={label} style={{
-                    backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+                    backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
                     borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -122,7 +122,7 @@ export default function BillingTab() {
                         <Icon size={12} style={{ color }} />
                       </div>
                     </div>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#f1f3f6' }}>{value ?? '—'}</div>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#1d1f20' }}>{value ?? '—'}</div>
                   </div>
                 ))}
               </div>
@@ -141,24 +141,24 @@ export default function BillingTab() {
                   const isCurrent = billing?.subscription?.planId === plan.id;
                   return (
                     <div key={plan.id} style={{
-                      backgroundColor: isCurrent ? 'rgba(124,58,237,0.04)' : '#111318',
-                      border: isCurrent ? '1px solid rgba(124,58,237,0.35)' : '1px solid rgba(255,255,255,0.07)',
+                      backgroundColor: isCurrent ? 'rgba(246,130,31,0.04)' : '#ffffff',
+                      border: isCurrent ? '1px solid rgba(246,130,31,0.35)' : '1px solid #e2e5e9',
                       borderRadius: '12px', padding: '20px',
                       display: 'flex', flexDirection: 'column', gap: '14px',
                     }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f3f6' }}>{plan.name}</span>
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>{plan.name}</span>
                           {isCurrent && (
                             <span style={{
                               padding: '2px 8px', borderRadius: '9999px', fontSize: '9px', fontWeight: 600,
-                              backgroundColor: 'rgba(124,58,237,0.15)', color: '#c4b5fd',
-                              border: '1px solid rgba(124,58,237,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em'
+                              backgroundColor: 'rgba(246,130,31,0.15)', color: '#c25700',
+                              border: '1px solid rgba(246,130,31,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em'
                             }}>ACTIVE</span>
                           )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px' }}>
-                          <span style={{ fontSize: '24px', fontWeight: 700, color: '#f1f3f6' }}>{plan.price === 0 ? 'Free' : `₹${plan.price}`}</span>
+                          <span style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20' }}>{plan.price === 0 ? 'Free' : `₹${plan.price}`}</span>
                           <span style={{ fontSize: '12px', color: '#4b5563' }}>{plan.price === 0 ? '' : '/month'}</span>
                         </div>
                         <p style={{ fontSize: '12px', color: '#6b7280', lineHeight: 1.5, margin: '4px 0 0 0' }}>{plan.specs}</p>
@@ -169,9 +169,9 @@ export default function BillingTab() {
                           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                           height: '32px', borderRadius: '7px', fontSize: '11px', fontWeight: 600,
                           cursor: 'not-allowed', opacity: 0.8,
-                          backgroundColor: isCurrent ? 'rgba(124,58,237,0.12)' : '#181b22',
-                          border: isCurrent ? '1px solid rgba(124,58,237,0.2)' : '1px solid rgba(255,255,255,0.07)',
-                          color: isCurrent ? '#a78bfa' : '#6b7280', width: '100%'
+                          backgroundColor: isCurrent ? 'rgba(246,130,31,0.12)' : '#f1f3f5',
+                          border: isCurrent ? '1px solid rgba(246,130,31,0.2)' : '1px solid #e2e5e9',
+                          color: isCurrent ? '#f6821f' : '#6b7280', width: '100%'
                         }}
                       >
                         {isCurrent ? <><Check size={11} /> Current Plan</> : <><Lock size={11} /> Locked</>}
@@ -188,7 +188,7 @@ export default function BillingTab() {
                 Invoice History
               </div>
               <div style={{
-                backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)',
+                backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
                 borderRadius: '12px', overflow: 'hidden',
               }}>
                 {billing?.invoices?.length === 0 ? (
@@ -202,24 +202,24 @@ export default function BillingTab() {
                       style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '14px 16px',
-                        borderBottom: i < billing.invoices.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                        borderBottom: i < billing.invoices.length - 1 ? '1px solid #e2e5e9' : 'none',
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <div style={{
                           width: '32px', height: '32px', borderRadius: '8px',
-                          backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.08)',
+                          backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                         }}>
                           <FileText size={14} style={{ color: '#6b7280' }} />
                         </div>
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>{inv.id}</div>
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>{inv.id}</div>
                           <div style={{ fontSize: '11px', color: '#4b5563', marginTop: '2px' }}>{inv.date}</div>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>{inv.amount}</span>
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>{inv.amount}</span>
                         <span style={{
                           padding: '2px 8px', borderRadius: '9999px', fontSize: '9px', fontWeight: 600,
                           backgroundColor: 'rgba(34,197,94,0.1)', color: '#22c55e',

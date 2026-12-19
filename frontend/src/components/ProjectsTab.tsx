@@ -4,9 +4,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest, getBaseDomain, getApiBase } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
-import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket } from 'lucide-react';
+import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDialog } from './CustomDialogProvider';
+import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
 import NetworkMonitorTab from './NetworkMonitorTab';
 import ProxiesPanel from './ProxiesPanel';
 
@@ -1341,341 +1342,589 @@ export default function ProjectsTab() {
     }
   };
 
+  const PROJECT_NAV_GROUPS: {
+    label: string;
+    items: { id: typeof detailsTab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }[];
+  }[] = [
+    {
+      label: 'Deploy & Build',
+      items: [
+        { id: 'deployments' as const, label: 'Deployments', icon: Rocket },
+        { id: 'env' as const, label: 'Environment Variables', icon: KeyRound },
+      ],
+    },
+    {
+      label: 'Networking & Edge',
+      items: [
+        { id: 'networking' as const, label: 'Domains & Proxies', icon: Globe },
+        { id: 'network' as const, label: 'Network Monitor', icon: Activity },
+      ],
+    },
+    {
+      label: 'Observability & Runtime',
+      items: [
+        { id: 'metrics' as const, label: 'Metrics', icon: BarChart3 },
+        { id: 'console' as const, label: 'Logs & Console', icon: Terminal },
+        { id: 'terminal' as const, label: 'Terminal', icon: Server },
+      ],
+    },
+    {
+      label: 'Configuration',
+      items: [{ id: 'settings' as const, label: 'Settings', icon: Settings }],
+    },
+  ];
+
+  const DETAILS_TAB_TITLES: Record<string, { title: string; subtitle: string }> = {
+    deployments: { title: 'Deployments', subtitle: 'Manage production and preview deployments for this application.' },
+    env: { title: 'Environment Variables', subtitle: 'Configure encrypted runtime secrets and build-time variables.' },
+    networking: { title: 'Domains & Proxies', subtitle: 'Manage custom domains, SSL certificates, and proxy routing.' },
+    network: { title: 'Network Monitor', subtitle: 'Inspect HTTP traffic, DDoS mitigation, and edge latency.' },
+    metrics: { title: 'Metrics', subtitle: 'Monitor CPU, memory, and request throughput over time.' },
+    console: { title: 'Logs & Console', subtitle: 'Stream live runtime stdout/stderr logs from your container.' },
+    terminal: { title: 'Terminal', subtitle: 'Execute commands directly inside your running container context.' },
+    settings: { title: 'Settings', subtitle: 'Update build commands, runtime port, Git branch, or delete project.' },
+  };
+
+  const allProjects = projects || [];
+  const liveProjectsCount = allProjects.filter((p: any) => p.status === 'READY').length;
+  const buildingProjectsCount = allProjects.filter((p: any) => p.status === 'BUILDING' || p.status === 'DEPLOYING').length;
+
+  const currentTabMeta = DETAILS_TAB_TITLES[detailsTab] || DETAILS_TAB_TITLES.deployments;
+  const projectTone =
+    projectDetails?.status === 'READY'
+      ? 'green'
+      : projectDetails?.status === 'BUILDING' || projectDetails?.status === 'DEPLOYING'
+      ? 'accent'
+      : projectDetails?.status === 'FAILED'
+      ? 'red'
+      : 'neutral';
+
+  /* ─── RENDER ─── */
   return (
-    <div className="rw-page">
-      {/* Dynamic Header */}
-      <div className="rw-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {activeProjectId && (
-            <button
-              onClick={() => handleSelectProject(null)}
-              style={{ width: '30px', height: '30px', borderRadius: '7px', backgroundColor: '#181b22', border: '1px solid rgba(255,255,255,0.09)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ba3af', cursor: 'pointer' }}
-            >
-              <ArrowLeft size={13} />
-            </button>
-          )}
-          <div>
-            <h1 className="rw-page-title" style={{ fontSize: activeProjectId ? '16px' : '20px' }}>
-              {activeProjectId ? projectDetails?.name || 'Loading...' : 'Deployments'}
-            </h1>
-            <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-              {activeProjectId ? 'Manage runtime, domains, environment, and deployments.' : 'Create, ship, and observe production apps from one workspace.'}
-            </p>
+    <div className="cf-page">
+      {!activeProjectId ? (
+        <>
+          <PageHeader
+            title="Projects"
+            subtitle="Create, ship, and observe production web applications from one workspace."
+            actions={
+              canDeploy ? (
+                <button type="button" onClick={() => setWizardOpen(true)} className="cf-btn-primary">
+                  <Plus size={14} />
+                  <span>Deploy App</span>
+                </button>
+              ) : undefined
+            }
+          />
+
+          <div className="cf-page-content space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <StatCard
+                label="Total Projects"
+                value={allProjects.length}
+                icon={<Layers size={16} className="text-[#F6821F]" />}
+                hint="Connected web applications"
+              />
+              <StatCard
+                label="Live Production"
+                value={liveProjectsCount}
+                accent="green"
+                icon={<Globe size={16} />}
+                hint="Serving live traffic"
+              />
+              <StatCard
+                label="Building / Deploying"
+                value={buildingProjectsCount}
+                accent={buildingProjectsCount > 0 ? 'orange' : 'default'}
+                icon={<Rocket size={16} />}
+                hint="Active CI/CD pipelines"
+              />
+            </div>
+
+            {loading ? (
+              <div className="bg-white border border-[#E2E5E9] rounded-md py-16 flex items-center justify-center gap-3 text-[#6B7280]">
+                <Loader2 size={18} className="animate-spin text-[#F6821F]" />
+                <span className="text-[13px]">Loading projects...</span>
+              </div>
+            ) : allProjects.length === 0 ? (
+              <EmptyState
+                icon={<Layers size={20} className="text-[#F6821F]" />}
+                title="No projects yet"
+                description="Import code from GitHub, configure your build and runtime settings, and launch a production-ready app with zero downtime."
+                action={
+                  <button type="button" onClick={() => setWizardOpen(true)} className="cf-btn-primary">
+                    <Plus size={14} />
+                    <span>Deploy First App</span>
+                  </button>
+                }
+              />
+            ) : (
+              <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#E2E5E9] flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[#1D1F20]">Web Applications</h2>
+                  <span className="text-xs text-[#6B7280] tabular-nums">{allProjects.length} total</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="cf-table">
+                    <thead>
+                      <tr>
+                        <th>Project</th>
+                        <th>Repository</th>
+                        <th>Primary Domain</th>
+                        <th>Status</th>
+                        <th>Last Deployed</th>
+                        <th className="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allProjects.map((proj: any) => {
+                        const latestDep = proj.deployments?.[0];
+                        const tone =
+                          proj.status === 'READY'
+                            ? 'green'
+                            : proj.status === 'BUILDING' || proj.status === 'DEPLOYING'
+                            ? 'accent'
+                            : proj.status === 'FAILED'
+                            ? 'red'
+                            : 'neutral';
+                        return (
+                          <tr
+                            key={proj.id}
+                            onClick={() => handleSelectProject(proj.id)}
+                            className="cursor-pointer"
+                          >
+                            <td>
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded bg-[#FFF4ED] border border-[#F6821F]/25 flex items-center justify-center text-[#F6821F] shrink-0">
+                                  <Server size={14} />
+                                </div>
+                                <div>
+                                  <div className="font-semibold text-[#1D1F20]">{proj.name}</div>
+                                  <div className="text-[11px] font-mono text-[#6B7280]">{proj.id.slice(0, 10)}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <span className="inline-flex items-center gap-1.5 text-xs text-[#4A5568]">
+                                <Github size={12} className="text-[#6B7280] shrink-0" />
+                                <span className="truncate max-w-[200px]">{proj.githubRepo || 'Manual upload'}</span>
+                              </span>
+                            </td>
+                            <td>
+                              {proj.domains?.[0]?.hostname ? (
+                                <span className="text-xs font-mono text-[#0051C3]">
+                                  {proj.domains[0].hostname}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-[#9CA3AF]">No domain</span>
+                              )}
+                            </td>
+                            <td>
+                              <StatusBadge tone={tone}>{proj.status}</StatusBadge>
+                            </td>
+                            <td className="text-xs text-[#6B7280] tabular-nums">
+                              {latestDep ? new Date(latestDep.createdAt).toLocaleDateString() : 'Never'}
+                            </td>
+                            <td className="text-right">
+                              <span className="text-xs font-medium text-[#0051C3] hover:underline">
+                                Manage →
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="flex-1 flex min-h-0 min-w-0 bg-[#F7F8FA]">
+      {/* Scoped Project Context Rail (Desktop) */}
+      <aside className="hidden md:flex flex-col w-60 shrink-0 bg-white border-r border-[#E2E5E9]">
+        <div className="p-3 border-b border-[#E2E5E9] space-y-2.5">
+          <button
+            type="button"
+            onClick={() => handleSelectProject(null)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5568] hover:text-[#1D1F20] transition-colors"
+          >
+            <ArrowLeft size={13} />
+            <span>Back to Projects</span>
+          </button>
+
+          <div className="p-2.5 rounded-md bg-[#F7F8FA] border border-[#E2E5E9]">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                {projectDetails?.name || 'Loading...'}
+              </span>
+              <StatusBadge tone={projectTone}>{projectDetails?.status || '...'}</StatusBadge>
+            </div>
+            {projectDetails?.domains?.[0]?.hostname && (
+              <a
+                href={`https://${projectDetails.domains[0].hostname}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-[11px] font-mono text-[#0051C3] hover:underline truncate"
+              >
+                {projectDetails.domains[0].hostname}
+              </a>
+            )}
           </div>
         </div>
-        {!activeProjectId && (
-          <button onClick={() => setWizardOpen(true)} className="rw-btn rw-btn-primary">
-            <Plus size={13} /> Deploy app
-          </button>
-        )}
-      </div>
 
-      {/* Main View Area */}
-      <div className="rw-page-content">
-        {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-            <Loader2 size={18} className="animate-spin" style={{ color: '#7c3aed' }} />
-            <span style={{ fontSize: '13px' }}>Loading projects...</span>
-          </div>
-        ) : !activeProjectId ? (
-          (projects || []).length === 0 ? (
-            <div className="rw-empty">
-              <div className="rw-empty-icon"><Layers size={20} style={{ color: '#6b7280' }} /></div>
-              <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f1f3f6' }}>No projects yet</h3>
-              <p style={{ fontSize: '13px', color: '#6b7280', maxWidth: '320px' }}>Import code from GitHub, configure the runtime, and launch a production-ready app in one flow.</p>
-              <button onClick={() => setWizardOpen(true)} className="rw-btn rw-btn-primary rw-btn-lg" style={{ marginTop: '4px' }}><Plus size={14} /> Deploy first app</button>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '10px' }}>
-              {(projects || []).map((proj) => {
-                const latestDep = proj.deployments?.[0];
-                const statusColors = proj.status === 'READY'
-                  ? { bg: 'rgba(34,197,94,0.1)', color: '#22c55e', border: 'rgba(34,197,94,0.2)' }
-                  : (proj.status === 'BUILDING' || proj.status === 'DEPLOYING')
-                  ? { bg: 'rgba(124,58,237,0.1)', color: '#a78bfa', border: 'rgba(124,58,237,0.2)' }
-                  : { bg: '#181b22', color: '#6b7280', border: 'rgba(255,255,255,0.07)' };
-                return (
-                  <div key={proj.id} onClick={() => handleSelectProject(proj.id)} className="rw-card-interactive" style={{ padding: '16px', cursor: 'pointer' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 500, color: '#f1f3f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>{proj.name}</span>
-                      <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '10px', fontWeight: 500, backgroundColor: statusColors.bg, color: statusColors.color, border: `1px solid ${statusColors.border}`, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        {proj.status}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#4b5563', marginBottom: '14px' }}>
-                      <Github size={11} style={{ color: '#6b7280' }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{proj.githubRepo || 'Manual upload'}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', fontSize: '11px' }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '150px', color: '#9ba3af' }}>{proj.domains?.[0]?.hostname || 'No domain'}</span>
-                      <span style={{ color: '#4b5563', flexShrink: 0 }}>
-                        {latestDep ? new Date(latestDep.createdAt).toLocaleDateString() : 'Never deployed'}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        ) : (
-          /* PROJECT DETAILS VIEW */
-            <div className="space-y-0">
-            {/* Project Header Bar */}
-            <div style={{ backgroundColor: '#111318', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(124,58,237,0.12)', border: '1px solid rgba(124,58,237,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Server size={16} style={{ color: '#a78bfa' }} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '15px', fontWeight: 600, color: '#f1f3f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{projectDetails?.name}</span>
-                    <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
-                      backgroundColor: projectDetails?.status === 'READY' ? 'rgba(34,197,94,0.1)' : 'rgba(124,58,237,0.1)',
-                      color: projectDetails?.status === 'READY' ? '#22c55e' : '#a78bfa',
-                      border: projectDetails?.status === 'READY' ? '1px solid rgba(34,197,94,0.2)' : '1px solid rgba(124,58,237,0.2)'
-                    }}>{projectDetails?.status}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', fontSize: '11px', color: '#6b7280' }}>
-                    <Globe size={11} />
-                    <a href={`https://${projectDetails?.domains?.[0]?.hostname}`} target="_blank" rel="noopener noreferrer" style={{ color: '#7c3aed', textDecoration: 'none' }} className="hover:underline">
-                      {projectDetails?.domains?.[0]?.hostname}
-                    </a>
-                  </div>
-                </div>
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {PROJECT_NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                {group.label}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                <button onClick={handleRestart} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#9ba3af', fontSize: '12px', fontWeight: 500, cursor: 'pointer', transition: 'all 0.12s' }} className="hover:bg-white/5 hover:text-white">
-                  <RefreshCw size={12} /> Restart
-                </button>
-                <button onClick={handleDeploy} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: '#7c3aed', border: '1px solid rgba(124,58,237,0.5)', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer', transition: 'all 0.12s' }}>
-                  <Play size={12} /> Redeploy
-                </button>
-              </div>
+              <nav className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = detailsTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setDetailsTab(item.id)}
+                      className={`cf-nav-item ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon
+                        size={15}
+                        className={isActive ? 'text-[#F6821F] shrink-0' : 'text-[#6B7280] shrink-0'}
+                      />
+                      <span className="flex-1 truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
+          ))}
+        </div>
+      </aside>
 
-            {/* Sub-tab Navigation - no glitch, fixed height */}
-            <div style={{ backgroundColor: '#0e1015', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: '0', overflowX: 'auto' }}>
-              {(['deployments', 'env', 'networking', 'metrics', 'network', 'console', 'terminal', 'settings'] as const).map(tab => {
-                const isActive = detailsTab === tab;
-                const labels: Record<string, string> = { deployments: 'Deployments', env: 'Variables', networking: 'Networking', metrics: 'Metrics', network: 'Network', console: 'Logs', terminal: 'Terminal', settings: 'Settings' };
-                return (
-                  <button
-                    key={tab}
-                    onClick={() => setDetailsTab(tab)}
-                    style={{
-                      position: 'relative', padding: '0 16px', height: '40px', fontSize: '12px', fontWeight: isActive ? 600 : 400,
-                      color: isActive ? '#c4b5fd' : '#6b7280', backgroundColor: 'transparent', border: 'none',
-                      borderBottom: isActive ? '2px solid #7c3aed' : '2px solid transparent',
-                      cursor: 'pointer', transition: 'color 0.12s', whiteSpace: 'nowrap', outline: 'none',
-                    }}
-                  >
-                    {labels[tab]}
-                  </button>
-                );
-              })}
-            </div>
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Projects', onClick: () => handleSelectProject(null) },
+            { label: projectDetails?.name || 'Project' },
+            { label: currentTabMeta.title },
+          ]}
+          title={currentTabMeta.title}
+          subtitle={currentTabMeta.subtitle}
+          badge={<StatusBadge tone={projectTone}>{projectDetails?.status || 'Loading'}</StatusBadge>}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => handleSelectProject(null)}
+                className="md:hidden cf-btn-secondary"
+              >
+                <ArrowLeft size={14} />
+                <span>Projects</span>
+              </button>
+              {projectDetails?.domains?.[0]?.hostname && (
+                <a
+                  href={`https://${projectDetails.domains[0].hostname}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cf-btn-secondary"
+                >
+                  <span>Visit Site</span>
+                  <ExternalLink size={13} />
+                </a>
+              )}
+              <button type="button" onClick={handleRestart} className="cf-btn-secondary">
+                <RefreshCw size={13} />
+                <span>Restart</span>
+              </button>
+              <button type="button" onClick={handleDeploy} className="cf-btn-primary">
+                <Play size={13} />
+                <span>Redeploy</span>
+              </button>
+            </>
+          }
+        />
 
-            {/* TAB CONTENT AREA */}
-            <div style={{ padding: '24px', minHeight: '400px' }}>
+        {/* Mobile Horizontal Sub-Tab Strip */}
+        <div className="md:hidden cf-tab-bar">
+          {PROJECT_NAV_GROUPS.flatMap((g) => g.items).map((item) => {
+            const isActive = detailsTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setDetailsTab(item.id)}
+                className={`cf-tab ${isActive ? 'active' : ''}`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
 
-              {/* ── Deployments ── */}
-              {detailsTab === 'deployments' && (() => {
-                const totalDeployments = pagedDeploymentsTotal ?? (projectDetails?.totalDeployments ?? (projectDetails?.deployments?.length || 0));
-                const totalPages = Math.ceil(totalDeployments / 20) || 1;
-                const currentDeploymentsList = deploymentsPage === 1 ? (projectDetails?.deployments || []) : (pagedDeployments || []);
+        {/* Tab Content Area */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {/* ── Deployments (2-Column Cloudflare Pages Layout) ── */}
+          {detailsTab === 'deployments' && (() => {
+            const totalDeployments = pagedDeploymentsTotal ?? (projectDetails?.totalDeployments ?? (projectDetails?.deployments?.length || 0));
+            const totalPages = Math.ceil(totalDeployments / 20) || 1;
+            const currentDeploymentsList = deploymentsPage === 1 ? (projectDetails?.deployments || []) : (pagedDeployments || []);
+            const latestProd = currentDeploymentsList.find((d: any) => d.status === 'READY') || currentDeploymentsList[0];
 
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            return (
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Left Column (~68%) */}
+                <div className="xl:col-span-8 space-y-5 min-w-0">
+                  {/* Featured Current Production Deployment Card */}
+                  {latestProd && (
+                    <div className="bg-white border border-[#E2E5E9] rounded-md p-5">
+                      <div className="flex items-center justify-between gap-2 mb-4">
+                        <h2 className="text-sm font-semibold text-[#1D1F20]">Current Production Deployment</h2>
+                        <StatusBadge tone={latestProd.status === 'READY' ? 'green' : latestProd.status === 'FAILED' ? 'red' : 'accent'}>
+                          {latestProd.status}
+                        </StatusBadge>
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-1.5 min-w-0">
+                          {projectDetails?.domains?.[0]?.hostname && (
+                            <a
+                              href={`https://${projectDetails.domains[0].hostname}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0051C3] hover:underline break-all"
+                            >
+                              https://{projectDetails.domains[0].hostname}
+                              <ExternalLink size={13} className="shrink-0" />
+                            </a>
+                          )}
+                          <div className="flex items-center gap-2 flex-wrap text-xs text-[#4A5568]">
+                            {latestProd.commitHash && (
+                              <code className="cf-code">{latestProd.commitHash}</code>
+                            )}
+                            <span className="font-medium text-[#1D1F20] truncate">
+                              {latestProd.commitMessage || 'Production Deployment'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#F1F3F5] border border-[#E2E5E9] text-[11px] font-mono text-[#4A5568]">
+                              {latestProd.branch || projectDetails?.branch || 'main'}
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#6B7280]">
+                            Deployed {new Date(latestProd.createdAt).toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const logs = await apiRequest(`/deployments/${latestProd.id}/logs`);
+                              const logsString = logs.logs || '';
+                              const lines = logsString.split('\n');
+                              setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
+                              setLogStatus(latestProd.status);
+                              setLogsOpen(true);
+                            }}
+                            className="cf-btn-secondary cf-btn-sm"
+                          >
+                            <Terminal size={12} />
+                            <span>View Build Logs</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Deployment History Table */}
+                  <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
+                    <div className="px-4 py-3 border-b border-[#E2E5E9] flex items-center justify-between gap-3">
                       <div>
-                        <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>Deployment History</div>
-                        <div style={{ fontSize: '12px', color: '#6b7280' }}>Each deployment is an immutable snapshot of your container. (20 per page)</div>
+                        <h2 className="text-sm font-semibold text-[#1D1F20]">Deployment History</h2>
+                        <p className="text-xs text-[#6B7280]">Immutable container snapshots (20 per page)</p>
                       </div>
                       {activeDeploymentId && (
-                        <button onClick={() => setLogsOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '30px', padding: '0 12px', borderRadius: '7px', backgroundColor: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.2)', color: '#c4b5fd', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}>
-                          <Terminal size={11} /> Live Logs
+                        <button
+                          type="button"
+                          onClick={() => setLogsOpen(true)}
+                          className="cf-btn-secondary cf-btn-sm"
+                        >
+                          <Terminal size={12} className="text-[#F6821F]" />
+                          <span>Live Logs</span>
                         </button>
                       )}
                     </div>
-                    <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', overflow: 'hidden' }}>
-                      {currentDeploymentsList.length === 0 && (
-                        <div style={{ padding: '48px 24px', textAlign: 'center', color: '#4b5563', fontSize: '13px' }}>
-                          {loadingDeploymentsPage ? 'Loading deployments...' : 'No deployments yet. Click Redeploy to trigger the first build.'}
-                        </div>
-                      )}
-                      {currentDeploymentsList.map((dep: any, i: number) => {
-                        const isQueued = dep.status === 'QUEUED';
-                        const isBuilding = dep.status === 'BUILDING' || dep.status === 'DEPLOYING';
-                        const isReady = dep.status === 'READY';
-                        const isFailed = dep.status === 'FAILED';
 
-                        return (
-                          <div key={dep.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: i < (currentDeploymentsList.length - 1) ? '1px solid rgba(255,255,255,0.06)' : 'none', gap: '12px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                              {/* Status dot */}
-                              <div style={{
-                                width: '8px',
-                                height: '8px',
-                                borderRadius: '50%',
-                                flexShrink: 0,
-                                backgroundColor: isReady ? '#22c55e' : isFailed ? '#ef4444' : isBuilding ? '#a78bfa' : isQueued ? '#f59e0b' : '#6b7280',
-                                boxShadow: isBuilding ? '0 0 8px rgba(167,139,250,0.6)' : isQueued ? '0 0 8px rgba(245,158,11,0.5)' : 'none'
-                              }} />
-                              <div style={{ minWidth: 0 }}>
-                                {/* Row 1: Trigger type badge + commit message */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                                  {/* Auto / Manual badge */}
+                    {currentDeploymentsList.length === 0 ? (
+                      <div className="p-12 text-center text-[13px] text-[#6B7280]">
+                        {loadingDeploymentsPage ? 'Loading deployments...' : 'No deployments yet. Click Redeploy to trigger the first build.'}
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#E5E7EB]">
+                        {currentDeploymentsList.map((dep: any, i: number) => {
+                          const isQueued = dep.status === 'QUEUED';
+                          const isBuilding = dep.status === 'BUILDING' || dep.status === 'DEPLOYING';
+                          const isReady = dep.status === 'READY';
+                          const isFailed = dep.status === 'FAILED';
+                          const tone = isReady ? 'green' : isFailed ? 'red' : isQueued ? 'yellow' : isBuilding ? 'accent' : 'neutral';
+
+                          return (
+                            <div key={dep.id} className="px-4 py-3.5 hover:bg-[#FAFBFB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
                                   {dep.triggeredBy === 'GITOPS' ? (
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 700, backgroundColor: 'rgba(124,58,237,0.15)', color: '#c4b5fd', border: '1px solid rgba(124,58,237,0.3)', letterSpacing: '0.03em', flexShrink: 0 }}>
-                                      ⚡ Auto Deploy
-                                    </span>
+                                    <span className="cf-badge-accent">⚡ Auto Deploy</span>
                                   ) : dep.triggeredByName === 'Rollback' ? (
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 700, backgroundColor: 'rgba(234,179,8,0.12)', color: '#fbbf24', border: '1px solid rgba(234,179,8,0.25)', letterSpacing: '0.03em', flexShrink: 0 }}>
-                                      ↩ Rollback
-                                    </span>
+                                    <span className="cf-badge-yellow">↩ Rollback</span>
                                   ) : (
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '1px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 700, backgroundColor: 'rgba(100,116,139,0.15)', color: '#94a3b8', border: '1px solid rgba(100,116,139,0.25)', letterSpacing: '0.03em', flexShrink: 0 }}>
-                                      ▶ Manual
-                                    </span>
+                                    <span className="cf-badge-neutral">▶ Manual</span>
                                   )}
-                                  {/* Commit hash pill */}
-                                  {dep.commitHash && (
-                                    <span style={{ fontFamily: 'monospace', fontSize: '11px', padding: '1px 6px', borderRadius: '5px', backgroundColor: 'rgba(255,255,255,0.05)', color: '#7c3aed', border: '1px solid rgba(124,58,237,0.15)', flexShrink: 0 }}>
-                                      {dep.commitHash}
-                                    </span>
-                                  )}
-                                  {/* Commit message or fallback label */}
-                                  <span style={{ fontSize: '13px', fontWeight: 500, color: '#f1f3f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {dep.commitHash && <code className="cf-code">{dep.commitHash}</code>}
+                                  <span className="text-[13px] font-medium text-[#1D1F20] truncate">
                                     {dep.commitMessage || (dep.triggeredBy === 'GITOPS' ? 'Git Push' : dep.triggeredByName === 'Rollback' ? 'Rollback Deploy' : 'Manual Deploy')}
                                   </span>
                                 </div>
-                                {/* Row 2: Who triggered + branch + time */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: '#4b5563', flexWrap: 'wrap' }}>
-                                  {dep.triggeredByName && (
-                                    <>
-                                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#6b7280' }}>
-                                        {dep.triggeredBy === 'GITOPS' ? (
-                                          <Github size={10} style={{ color: '#6b7280' }} />
-                                        ) : (
-                                          <span style={{ fontSize: '10px' }}>👤</span>
-                                        )}
-                                        {dep.triggeredByName}
-                                      </span>
-                                      <span>·</span>
-                                    </>
-                                  )}
-                                  {dep.commitAuthor && dep.triggeredBy === 'GITOPS' && dep.commitAuthor !== dep.triggeredByName?.replace('GitHub Push by ', '') && (
-                                    <>
-                                      <span style={{ color: '#6b7280' }}>authored by {dep.commitAuthor}</span>
-                                      <span>·</span>
-                                    </>
-                                  )}
-                                  <span>Branch: {dep.branch}</span>
+                                <div className="flex items-center gap-2 text-xs text-[#6B7280] flex-wrap">
+                                  {dep.triggeredByName && <span>{dep.triggeredByName} ·</span>}
+                                  <span>Branch: <strong className="font-medium text-[#4A5568]">{dep.branch}</strong></span>
                                   <span>·</span>
-                                  <span>{new Date(dep.createdAt).toLocaleString()}</span>
+                                  <span className="tabular-nums">{new Date(dep.createdAt).toLocaleString()}</span>
                                 </div>
                               </div>
-                            </div>
-                            {/* Right side: status badge + rollback + logs button */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                              <span style={{
-                                padding: '2px 8px',
-                                borderRadius: '9999px',
-                                fontSize: '10px',
-                                fontWeight: 600,
-                                textTransform: 'uppercase',
-                                backgroundColor: isReady ? 'rgba(34,197,94,0.1)' : isFailed ? 'rgba(239,68,68,0.1)' : isQueued ? 'rgba(245,158,11,0.12)' : 'rgba(124,58,237,0.1)',
-                                color: isReady ? '#22c55e' : isFailed ? '#ef4444' : isQueued ? '#fbbf24' : '#a78bfa',
-                                border: isReady ? '1px solid rgba(34,197,94,0.2)' : isFailed ? '1px solid rgba(239,68,68,0.2)' : isQueued ? '1px solid rgba(245,158,11,0.3)' : '1px solid rgba(124,58,237,0.2)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                              }}>
-                                {isQueued && <span>⏳</span>}
-                                {dep.status}
-                              </span>
 
-                              {/* Rollback button if eligible: READY, has commitHash, user has developer permissions, and is not the very first deployment in the list */}
-                              {canDeploy && isReady && dep.commitHash && (i > 0 || deploymentsPage > 1) && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <StatusBadge tone={tone}>{dep.status}</StatusBadge>
+                                {canDeploy && isReady && dep.commitHash && (i > 0 || deploymentsPage > 1) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRollback(dep.id)}
+                                    title="Roll back live site to this exact build snapshot"
+                                    className="cf-btn-secondary cf-btn-sm text-[#D97706] border-[#FDE68A] hover:bg-[#FFFBEB]"
+                                  >
+                                    ↩ Rollback
+                                  </button>
+                                )}
                                 <button
-                                  onClick={() => handleRollback(dep.id)}
-                                  title="Roll back live site to this exact build snapshot"
-                                  style={{ height: '26px', padding: '0 8px', borderRadius: '6px', backgroundColor: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.2)', color: '#fbbf24', fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                  className="hover:bg-amber-500/20"
+                                  type="button"
+                                  onClick={async () => {
+                                    const logs = await apiRequest(`/deployments/${dep.id}/logs`);
+                                    const logsString = logs.logs || '';
+                                    const lines = logsString.split('\n');
+                                    setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
+                                    setLogStatus(dep.status);
+                                    setLogsOpen(true);
+                                  }}
+                                  className="cf-btn-secondary cf-btn-sm"
                                 >
-                                  ↩ Rollback
+                                  <Terminal size={12} />
+                                  <span>Logs</span>
                                 </button>
-                              )}
-
-                              <button onClick={async () => { const logs = await apiRequest(`/deployments/${dep.id}/logs`); const logsString = logs.logs || ''; const lines = logsString.split('\n'); setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString); setLogStatus(dep.status); setLogsOpen(true); }}
-                                style={{ height: '26px', padding: '0 10px', borderRadius: '6px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.08)', color: '#9ba3af', fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }} className="hover:bg-white/5 hover:text-white">
-                                <Terminal size={10} /> Logs
-                              </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
+                    )}
 
-                      {/* Pagination Bar */}
-                      {totalPages > 1 && (
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '12px 16px',
-                          backgroundColor: 'rgba(255,255,255,0.02)',
-                          borderTop: '1px solid rgba(255,255,255,0.06)',
-                          fontSize: '12px',
-                          color: '#9ca3af'
-                        }}>
-                          <div>
-                            Showing <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{(deploymentsPage - 1) * 20 + 1}</span> to <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{Math.min(deploymentsPage * 20, totalDeployments)}</span> of <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{totalDeployments}</span> deployments
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <button
-                              onClick={() => handleDeploymentsPageChange(deploymentsPage - 1)}
-                              disabled={deploymentsPage <= 1 || loadingDeploymentsPage}
-                              style={{
-                                padding: '5px 12px',
-                                borderRadius: '6px',
-                                backgroundColor: deploymentsPage <= 1 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.06)',
-                                color: deploymentsPage <= 1 ? '#4b5563' : '#e5e7eb',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                fontSize: '11px',
-                                fontWeight: 500,
-                                cursor: deploymentsPage <= 1 ? 'not-allowed' : 'pointer',
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              ← Previous
-                            </button>
-                            <div style={{ fontSize: '11px', color: '#9ca3af', padding: '0 4px' }}>
-                              Page <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{deploymentsPage}</span> of <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{totalPages}</span>
-                            </div>
-                            <button
-                              onClick={() => handleDeploymentsPageChange(deploymentsPage + 1)}
-                              disabled={deploymentsPage >= totalPages || loadingDeploymentsPage}
-                              style={{
-                                padding: '5px 12px',
-                                borderRadius: '6px',
-                                backgroundColor: deploymentsPage >= totalPages ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.06)',
-                                color: deploymentsPage >= totalPages ? '#4b5563' : '#e5e7eb',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                fontSize: '11px',
-                                fontWeight: 500,
-                                cursor: deploymentsPage >= totalPages ? 'not-allowed' : 'pointer',
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              Next →
-                            </button>
-                          </div>
+                    {totalPages > 1 && (
+                      <div className="px-4 py-3 bg-[#FAFBFB] border-t border-[#E2E5E9] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B7280]">
+                        <div>
+                          Showing <strong className="text-[#1D1F20]">{(deploymentsPage - 1) * 20 + 1}</strong> to{' '}
+                          <strong className="text-[#1D1F20]">{Math.min(deploymentsPage * 20, totalDeployments)}</strong> of{' '}
+                          <strong className="text-[#1D1F20]">{totalDeployments}</strong>
                         </div>
-                      )}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDeploymentsPageChange(deploymentsPage - 1)}
+                            disabled={deploymentsPage <= 1 || loadingDeploymentsPage}
+                            className="cf-btn-secondary cf-btn-sm"
+                          >
+                            ← Previous
+                          </button>
+                          <span className="tabular-nums">
+                            Page {deploymentsPage} of {totalPages}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeploymentsPageChange(deploymentsPage + 1)}
+                            disabled={deploymentsPage >= totalPages || loadingDeploymentsPage}
+                            className="cf-btn-secondary cf-btn-sm"
+                          >
+                            Next →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Summary Rail (~32%) */}
+                <div className="xl:col-span-4 space-y-5">
+                  <div className="bg-white border border-[#E2E5E9] rounded-md p-5 space-y-3.5">
+                    <h3 className="text-sm font-semibold text-[#1D1F20]">Project Summary</h3>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#6B7280]">Repository</span>
+                        <span className="font-mono text-[#1D1F20] truncate max-w-[180px]">
+                          {projectDetails?.githubRepo || 'Manual'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#6B7280]">Production Branch</span>
+                        <code className="cf-code">{projectDetails?.branch || 'main'}</code>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#6B7280]">Port</span>
+                        <span className="font-mono text-[#1D1F20] tabular-nums">{projectDetails?.port || 3000}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#6B7280]">Domains</span>
+                        <button
+                          type="button"
+                          onClick={() => setDetailsTab('networking')}
+                          className="font-medium text-[#0051C3] hover:underline tabular-nums"
+                        >
+                          {projectDetails?.domains?.length || 0} configured
+                        </button>
+                      </div>
                     </div>
                   </div>
-                );
-              })()}
+
+                  <div className="bg-white border border-[#E2E5E9] rounded-md p-5 space-y-3">
+                    <h3 className="text-sm font-semibold text-[#1D1F20]">Quick Actions</h3>
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setDetailsTab('console')}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
+                      >
+                        <span>Open Runtime Logs</span>
+                        <ArrowRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDetailsTab('terminal')}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
+                      >
+                        <span>Open Container Terminal</span>
+                        <ArrowRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDetailsTab('env')}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
+                      >
+                        <span>Manage Environment Variables</span>
+                        <ArrowRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
               {/* ── Env Variables ── */}
               {detailsTab === 'env' && (
@@ -1687,7 +1936,7 @@ export default function ProjectsTab() {
                     </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button onClick={() => { setEnvBulkMode(!envBulkMode); setEnvBulkText(''); }}
-                        style={{ height: '28px', padding: '0 12px', borderRadius: '6px', border: `1px solid ${envBulkMode ? 'rgba(124,58,237,0.4)' : 'rgba(255,255,255,0.08)'}`, backgroundColor: envBulkMode ? 'rgba(124,58,237,0.1)' : 'transparent', color: envBulkMode ? '#c4b5fd' : '#9ba3af', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s' }}>
+                        style={{ height: '28px', padding: '0 12px', borderRadius: '6px', border: `1px solid ${envBulkMode ? 'rgba(246,130,31,0.4)' : '#e2e5e9'}`, backgroundColor: envBulkMode ? 'rgba(246,130,31,0.1)' : 'transparent', color: envBulkMode ? '#c25700' : '#4a5568', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s' }}>
                         {envBulkMode ? '✕ Cancel' : '⊞ Bulk Import'}
                       </button>
                       {envVars.length > 0 && (
@@ -1707,9 +1956,9 @@ export default function ProjectsTab() {
                       justifyContent: 'space-between',
                       padding: '14px 18px',
                       borderRadius: '10px',
-                      backgroundColor: 'rgba(124, 58, 237, 0.12)',
-                      border: '1px solid rgba(124, 58, 237, 0.35)',
-                      boxShadow: '0 4px 20px rgba(124, 58, 237, 0.15)',
+                      backgroundColor: 'rgba(246, 130, 31, 0.12)',
+                      border: '1px solid rgba(246, 130, 31, 0.35)',
+                      boxShadow: '0 4px 20px rgba(246, 130, 31, 0.15)',
                       gap: '16px',
                       flexWrap: 'wrap'
                     }}>
@@ -1718,7 +1967,7 @@ export default function ProjectsTab() {
                           width: '36px',
                           height: '36px',
                           borderRadius: '8px',
-                          backgroundColor: '#7c3aed',
+                          backgroundColor: '#f6821f',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1727,10 +1976,10 @@ export default function ProjectsTab() {
                           <Rocket size={18} style={{ color: '#fff' }} />
                         </div>
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#f3f4f6' }}>
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>
                             Environment variables updated & saved
                           </div>
-                          <div style={{ fontSize: '11px', color: '#c4b5fd', marginTop: '2px' }}>
+                          <div style={{ fontSize: '11px', color: '#c25700', marginTop: '2px' }}>
                             Changes are stored in the platform database. Hit <strong>Redeploy</strong> to inject them into your live container and build assets.
                           </div>
                         </div>
@@ -1745,13 +1994,13 @@ export default function ProjectsTab() {
                             height: '34px',
                             padding: '0 16px',
                             borderRadius: '7px',
-                            backgroundColor: '#7c3aed',
+                            backgroundColor: '#f6821f',
                             border: '1px solid rgba(255,255,255,0.2)',
                             color: '#fff',
                             fontSize: '12px',
                             fontWeight: 600,
                             cursor: 'pointer',
-                            boxShadow: '0 2px 8px rgba(124,58,237,0.4)',
+                            boxShadow: '0 2px 8px rgba(246,130,31,0.4)',
                             transition: 'all 0.15s'
                           }}
                         >
@@ -1764,8 +2013,8 @@ export default function ProjectsTab() {
                             width: '34px',
                             borderRadius: '7px',
                             backgroundColor: 'transparent',
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            color: '#9ba3af',
+                            border: '1px solid #cbd5e1',
+                            color: '#4a5568',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -1783,35 +2032,35 @@ export default function ProjectsTab() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       <div style={{ fontSize: '11px', color: '#6b7280' }}>Paste raw env contents directly (e.g. `KEY=VALUE` line-by-line).</div>
                       <textarea value={envBulkText} onChange={e => setEnvBulkText(e.target.value)} rows={8} placeholder={`DATABASE_URL=postgres://...\nAPI_SECRET=supersecretkey\nPORT=8080`}
-                        style={{ width: '100%', padding: '12px', borderRadius: '8px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#d1d5db', fontFamily: 'monospace', fontSize: '12px', lineHeight: 1.6, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
+                        style={{ width: '100%', padding: '12px', borderRadius: '8px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#4a5568', fontFamily: 'monospace', fontSize: '12px', lineHeight: 1.6, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }} />
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button onClick={handleBulkPaste} disabled={!envBulkText.trim()}
-                          style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', opacity: !envBulkText.trim() ? 0.4 : 1 }}>Import</button>
+                          style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', opacity: !envBulkText.trim() ? 0.4 : 1 }}>Import</button>
                         <button onClick={() => { setEnvBulkMode(false); setEnvBulkText(''); }}
-                          style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#9ba3af', fontSize: '12px', cursor: 'pointer' }}>Cancel</button>
+                          style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid #cbd5e1', color: '#4a5568', fontSize: '12px', cursor: 'pointer' }}>Cancel</button>
                       </div>
                     </div>
                   ) : (
                     <>
                       {/* Add new var row */}
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', backgroundColor: '#111318', padding: '16px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', backgroundColor: '#ffffff', padding: '16px', borderRadius: '10px', border: '1px solid #e2e5e9' }}>
                         <div style={{ flex: 1 }}>
                           <label style={{ fontSize: '10px', color: '#4b5563', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '6px' }}>Variable Key</label>
                           <input type="text" placeholder="VARIABLE_NAME" value={newEnvKey} onChange={e => setNewEnvKey(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''))}
-                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, outline: 'none', boxSizing: 'border-box' }} />
+                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontFamily: 'monospace', fontSize: '12px', fontWeight: 700, outline: 'none', boxSizing: 'border-box' }} />
                         </div>
                         <div style={{ flex: 2 }}>
                           <label style={{ fontSize: '10px', color: '#4b5563', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', display: 'block', marginBottom: '6px' }}>Variable Value</label>
                           <input type={newEnvSecret ? 'password' : 'text'} placeholder="value" value={newEnvVal} onChange={e => setNewEnvVal(e.target.value)}
-                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none', boxSizing: 'border-box' }} />
+                            style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none', boxSizing: 'border-box' }} />
                         </div>
                         <button type="button" onClick={() => setNewEnvSecret(!newEnvSecret)} title={newEnvSecret ? 'Secret variable (encrypted)' : 'Plaintext variable'}
-                          style={{ width: '34px', height: '34px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.08)', backgroundColor: '#0e1015', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          style={{ width: '34px', height: '34px', borderRadius: '6px', border: '1px solid #e2e5e9', backgroundColor: '#f7f8fa', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                          {newEnvSecret ? <Lock size={13} style={{ color: '#c4b5fd' }} /> : <Unlock size={13} style={{ color: '#6b7280' }} />}
+                          {newEnvSecret ? <Lock size={13} style={{ color: '#c25700' }} /> : <Unlock size={13} style={{ color: '#6b7280' }} />}
                         </button>
                         <button onClick={handleAddEnv} disabled={!newEnvKey.trim() || !newEnvVal.trim()}
-                          style={{ height: '34px', padding: '0 16px', borderRadius: '6px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (!newEnvKey.trim() || !newEnvVal.trim()) ? 0.4 : 1 }}>
+                          style={{ height: '34px', padding: '0 16px', borderRadius: '6px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (!newEnvKey.trim() || !newEnvVal.trim()) ? 0.4 : 1 }}>
                           Add
                         </button>
                       </div>
@@ -1819,26 +2068,26 @@ export default function ProjectsTab() {
                       {/* Variable list */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {envVars.length === 0 ? (
-                          <div style={{ padding: '32px', textAlign: 'center', color: '#4b5563', fontSize: '12px', border: '1px dashed rgba(255,255,255,0.06)', borderRadius: '8px' }}>
+                          <div style={{ padding: '32px', textAlign: 'center', color: '#4b5563', fontSize: '12px', border: '1px dashed #e2e5e9', borderRadius: '8px' }}>
                             No environment variables configured yet.
                           </div>
                         ) : (
                           envVars.map(env => (
-                            <div key={env.key} style={{ display: 'flex', alignItems: 'center', minHeight: '44px', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', gap: '12px' }}>
+                            <div key={env.key} style={{ display: 'flex', alignItems: 'center', minHeight: '44px', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', gap: '12px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                                 <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: env.isSecret ? 'rgba(245,158,11,0.1)' : 'rgba(255,255,255,0.05)', color: env.isSecret ? '#f59e0b' : '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                   {env.isSecret ? 'secret' : 'plain'}
                                 </span>
                               </div>
-                              <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '12px', color: '#f1f3f6', width: '160px', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{env.key}</span>
+                              <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '12px', color: '#1d1f20', width: '160px', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{env.key}</span>
                               
                               {envEditingKey === env.key ? (
                                 <div style={{ flex: 1, display: 'flex', gap: '6px' }}>
                                   <input autoFocus type="text" value={envEditVal} onChange={e => setEnvEditVal(e.target.value)}
                                     onKeyDown={e => { if (e.key === 'Enter') handleUpdateEnvValue(env.key, envEditVal); if (e.key === 'Escape') setEnvEditingKey(null); }}
-                                    style={{ flex: 1, height: '28px', padding: '0 8px', borderRadius: '5px', backgroundColor: '#0e1015', border: '1px solid rgba(124,58,237,0.4)', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none' }} />
+                                    style={{ flex: 1, height: '28px', padding: '0 8px', borderRadius: '5px', backgroundColor: '#f7f8fa', border: '1px solid rgba(246,130,31,0.4)', color: '#fff', fontFamily: 'monospace', fontSize: '12px', outline: 'none' }} />
                                   <button onClick={() => handleUpdateEnvValue(env.key, envEditVal)} style={{ height: '28px', padding: '0 10px', borderRadius: '5px', backgroundColor: '#22c55e15', border: '1px solid #22c55e30', color: '#22c55e', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>Save</button>
-                                  <button onClick={() => setEnvEditingKey(null)} style={{ height: '28px', width: '28px', borderRadius: '5px', border: '1px solid rgba(255,255,255,0.08)', color: '#6b7280', cursor: 'pointer', backgroundColor: 'transparent' }}>✕</button>
+                                  <button onClick={() => setEnvEditingKey(null)} style={{ height: '28px', width: '28px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#6b7280', cursor: 'pointer', backgroundColor: 'transparent' }}>✕</button>
                                 </div>
                               ) : (
                                 <span style={{ flex: 1, fontFamily: 'monospace', fontSize: '12px', color: '#8a929e', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1849,12 +2098,12 @@ export default function ProjectsTab() {
                               {envEditingKey !== env.key && (
                                 <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
                                   {env.isSecret && (
-                                    <button onClick={() => toggleReveal(env.key)} style={{ height: '26px', width: '26px', borderRadius: '5px', border: '1px solid rgba(255,255,255,0.08)', color: '#8a929e', cursor: 'pointer', backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.12s' }} className="hover:text-white hover:bg-white/5">
+                                    <button onClick={() => toggleReveal(env.key)} style={{ height: '26px', width: '26px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#8a929e', cursor: 'pointer', backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.12s' }} className="hover:text-[#1D1F20] hover:bg-[#F7F8FA]">
                                       {envRevealedKeys.has(env.key) ? <EyeOff size={12} /> : <Eye size={12} />}
                                     </button>
                                   )}
-                                  <button onClick={() => { setEnvEditingKey(env.key); setEnvEditVal(env.value); }} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid rgba(255,255,255,0.08)', color: '#9ba3af', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-white hover:bg-white/5">Edit</button>
-                                  <button onClick={() => handleRemoveEnv(env.key)} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid rgba(255,255,255,0.08)', color: '#6b7280', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-red-400 hover:border-red-500/30">Remove</button>
+                                  <button onClick={() => { setEnvEditingKey(env.key); setEnvEditVal(env.value); }} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-[#1D1F20] hover:bg-[#F7F8FA]">Edit</button>
+                                  <button onClick={() => handleRemoveEnv(env.key)} style={{ height: '26px', padding: '0 8px', borderRadius: '5px', border: '1px solid #e2e5e9', color: '#6b7280', fontSize: '11px', fontWeight: 600, cursor: 'pointer', backgroundColor: 'transparent' }} className="hover:text-red-400 hover:border-red-500/30">Remove</button>
                                 </div>
                               )}
                             </div>
@@ -1878,17 +2127,17 @@ export default function ProjectsTab() {
                     <div style={{ flex: 1, position: 'relative' }}>
                       <input type="text" required placeholder="yourdomain.com or subdomain.yourdomain.com" value={customDomain}
                         onChange={e => { setCustomDomain(e.target.value); setDomainError(''); }}
-                        style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
+                        style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#fff', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
                       {customDomain && getDomainType(customDomain) && (
                         <span style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', fontSize: '8px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
-                          backgroundColor: getDomainType(customDomain) === 'apex' ? 'rgba(245,158,11,0.15)' : 'rgba(124,58,237,0.15)',
-                          color: getDomainType(customDomain) === 'apex' ? '#f59e0b' : '#c4b5fd',
+                          backgroundColor: getDomainType(customDomain) === 'apex' ? 'rgba(245,158,11,0.15)' : 'rgba(246,130,31,0.15)',
+                          color: getDomainType(customDomain) === 'apex' ? '#f59e0b' : '#c25700',
                           textTransform: 'uppercase', letterSpacing: '0.04em'
                         }}>{getDomainType(customDomain) === 'apex' ? 'root' : getDomainType(customDomain) === 'www' ? 'www' : 'sub'}</span>
                       )}
                     </div>
                     <button type="submit" disabled={domainAdding || !customDomain.trim()}
-                      style={{ height: '36px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (domainAdding || !customDomain.trim()) ? 0.5 : 1 }}>
+                      style={{ height: '36px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (domainAdding || !customDomain.trim()) ? 0.5 : 1 }}>
                       {domainAdding ? 'Adding...' : 'Add Domain'}
                     </button>
                   </form>
@@ -1906,13 +2155,13 @@ export default function ProjectsTab() {
                         <div style={{ fontSize: '10px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em' }}>DNS Configuration Instructions</div>
                         
                         {showApex && (
-                          <div style={{ borderRadius: '8px', border: '1px solid rgba(245,158,11,0.15)', backgroundColor: '#111318', overflow: 'hidden' }}>
+                          <div style={{ borderRadius: '8px', border: '1px solid rgba(245,158,11,0.15)', backgroundColor: '#ffffff', overflow: 'hidden' }}>
                             <div style={{ padding: '8px 12px', backgroundColor: 'rgba(245,158,11,0.04)', borderBottom: '1px solid rgba(245,158,11,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(245,158,11,0.1)', color: '#f59e0b', textTransform: 'uppercase' }}>A Record (Recommended)</span>
                               <span style={{ fontSize: '11px', color: '#8a929e' }}>Apex / Root &amp; Subdomains (@ or www)</span>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
-                              {[{ l: 'Type', v: 'A', c: '#f59e0b' }, { l: 'Name / Host', v: dtype === 'www' ? 'www' : '@', c: '#f1f3f6' }, { l: 'Value / IPv4', v: '204.168.147.13', c: '#22c55e' }].map((f, i) => (
+                              {[{ l: 'Type', v: 'A', c: '#f59e0b' }, { l: 'Name / Host', v: dtype === 'www' ? 'www' : '@', c: '#1d1f20' }, { l: 'Value / IPv4', v: '204.168.147.13', c: '#22c55e' }].map((f, i) => (
                                 <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
                                   <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
                                   <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
@@ -1923,13 +2172,13 @@ export default function ProjectsTab() {
                         )}
                         
                         {showCname && (
-                          <div style={{ borderRadius: '8px', border: '1px solid rgba(124,58,237,0.15)', backgroundColor: '#111318', overflow: 'hidden' }}>
-                            <div style={{ padding: '8px 12px', backgroundColor: 'rgba(124,58,237,0.04)', borderBottom: '1px solid rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(124,58,237,0.15)', color: '#c4b5fd', textTransform: 'uppercase' }}>Alternative: CNAME Record</span>
+                          <div style={{ borderRadius: '8px', border: '1px solid rgba(246,130,31,0.15)', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+                            <div style={{ padding: '8px 12px', backgroundColor: 'rgba(246,130,31,0.04)', borderBottom: '1px solid rgba(246,130,31,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(246,130,31,0.15)', color: '#c25700', textTransform: 'uppercase' }}>Alternative: CNAME Record</span>
                               <span style={{ fontSize: '11px', color: '#8a929e' }}>Subdomain mapping (Non-Cloudflare DNS only)</span>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
-                              {[{ l: 'Type', v: 'CNAME', c: '#c4b5fd' }, { l: 'Name / Host', v: nameLabel, c: '#f1f3f6' }, { l: 'Value / Target', v: `cloud.${getBaseDomain()}`, c: '#22c55e' }].map((f, i) => (
+                              {[{ l: 'Type', v: 'CNAME', c: '#c25700' }, { l: 'Name / Host', v: nameLabel, c: '#1d1f20' }, { l: 'Value / Target', v: `cloud.${getBaseDomain()}`, c: '#22c55e' }].map((f, i) => (
                                 <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
                                   <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
                                   <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
@@ -1939,9 +2188,9 @@ export default function ProjectsTab() {
                           </div>
                         )}
                         <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px', lineHeight: '1.5' }}>
-                          ☁ <strong style={{ color: '#e5e7eb' }}>Cloudflare Users Notice:</strong><br />
-                          1. <strong>Do NOT use CNAME on Cloudflare:</strong> It causes <strong style={{ color: '#ef4444' }}>Error 1014 (CNAME Cross-User Banned)</strong>. Use an <strong>A Record</strong> pointing to <code style={{ color: '#22c55e', backgroundColor: '#111318', padding: '1px 4px', borderRadius: '3px' }}>204.168.147.13</code> for both <code style={{ color: '#f59e0b' }}>@</code> and <code style={{ color: '#c4b5fd' }}>www</code>.<br />
-                          2. <strong>SSL/TLS Settings:</strong> Set mode to <strong style={{ color: '#f59e0b' }}>Full</strong> (not Full Strict) or set Proxy status to <strong style={{ color: '#c4b5fd' }}>DNS only</strong> (gray cloud) so Traefik can complete Let&apos;s Encrypt validation.
+                          ☁ <strong style={{ color: '#1d1f20' }}>Cloudflare Users Notice:</strong><br />
+                          1. <strong>Do NOT use CNAME on Cloudflare:</strong> It causes <strong style={{ color: '#ef4444' }}>Error 1014 (CNAME Cross-User Banned)</strong>. Use an <strong>A Record</strong> pointing to <code style={{ color: '#22c55e', backgroundColor: '#ffffff', padding: '1px 4px', borderRadius: '3px' }}>204.168.147.13</code> for both <code style={{ color: '#f59e0b' }}>@</code> and <code style={{ color: '#c25700' }}>www</code>.<br />
+                          2. <strong>SSL/TLS Settings:</strong> Set mode to <strong style={{ color: '#f59e0b' }}>Full</strong> (not Full Strict) or set Proxy status to <strong style={{ color: '#c25700' }}>DNS only</strong> (gray cloud) so Traefik can complete Let&apos;s Encrypt validation.
                         </div>
                       </div>
                     );
@@ -1950,7 +2199,7 @@ export default function ProjectsTab() {
                   {/* Domain list */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {projectDetails?.domains?.length === 0 ? (
-                      <div style={{ padding: '24px', textAlign: 'center', color: '#4b5563', fontSize: '12px', border: '1px dashed rgba(255,255,255,0.06)', borderRadius: '8px' }}>
+                      <div style={{ padding: '24px', textAlign: 'center', color: '#4b5563', fontSize: '12px', border: '1px dashed #e2e5e9', borderRadius: '8px' }}>
                         No domains connected yet.
                       </div>
                     ) : (
@@ -1961,13 +2210,13 @@ export default function ProjectsTab() {
                         const verifyRes = domainVerifyResult[dom.id];
 
                         return (
-                          <div key={dom.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 16px', borderRadius: '8px', backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)' }}>
+                          <div key={dom.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 16px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                               <div style={{ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, backgroundColor: isPending ? '#f59e0b' : isActive ? '#22c55e' : '#ef4444' }} />
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <a href={`https://${dom.hostname}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6', textDecoration: 'none', transition: 'all 0.12s' }} className="hover:text-violet-400">{dom.hostname}</a>
-                                  {isSystem && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(124,58,237,0.1)', color: '#c4b5fd', textTransform: 'uppercase', letterSpacing: '0.04em' }}>free subdomain</span>}
+                                  <a href={`https://${dom.hostname}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20', textDecoration: 'none', transition: 'all 0.12s' }} className="hover:text-[#F6821F]">{dom.hostname}</a>
+                                  {isSystem && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(246,130,31,0.1)', color: '#c25700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>free subdomain</span>}
                                   {dom.isCustom && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.05)', color: '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>custom domain</span>}
                                 </div>
                                 <div style={{ fontSize: '11px', color: isPending ? '#f59e0b' : isActive ? '#22c55e' : '#ef4444', marginTop: '3px' }}>
@@ -1977,13 +2226,13 @@ export default function ProjectsTab() {
                               {!isSystem && (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <button onClick={() => handleVerifyDomain(dom.id)} disabled={verifyingDomainId === dom.id}
-                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid rgba(124,58,237,0.3)', backgroundColor: 'rgba(124,58,237,0.08)', color: '#c4b5fd', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: verifyingDomainId === dom.id ? 0.5 : 1 }}
+                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid rgba(246,130,31,0.3)', backgroundColor: 'rgba(246,130,31,0.08)', color: '#c25700', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: verifyingDomainId === dom.id ? 0.5 : 1 }}
                                     className="hover:bg-violet-600/20"
                                   >
                                     {verifyingDomainId === dom.id ? 'Checking...' : 'Check SSL'}
                                   </button>
                                   <button onClick={() => handleRemoveDomain(dom.id)} disabled={removingDomainId === dom.id}
-                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid rgba(255,255,255,0.08)', backgroundColor: 'transparent', color: '#8a929e', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: removingDomainId === dom.id ? 0.5 : 1 }}
+                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid #e2e5e9', backgroundColor: 'transparent', color: '#8a929e', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: removingDomainId === dom.id ? 0.5 : 1 }}
                                     className="hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10"
                                   >
                                     {removingDomainId === dom.id ? '...' : 'Remove'}
@@ -2010,7 +2259,7 @@ export default function ProjectsTab() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
                     {/* CPU Usage Card */}
-                    <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '20px' }}>
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '20px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                         <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#9ca3af', display: 'flex', alignItems: 'center', gap: '8px' }}>
                           CPU Usage (%)
@@ -2031,7 +2280,7 @@ export default function ProjectsTab() {
                               <defs><linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#818cf8" stopOpacity={0.25}/><stop offset="95%" stopColor="#818cf8" stopOpacity={0}/></linearGradient></defs>
                               <XAxis dataKey="time" stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
                               <YAxis stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', fontSize: '11px' }} />
+                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
                               <Area type="monotone" dataKey="value" stroke="#818cf8" fillOpacity={1} fill="url(#colorCpu)" strokeWidth={1.5} />
                             </AreaChart>
                           </RechartsContainer>
@@ -2041,7 +2290,7 @@ export default function ProjectsTab() {
                     </div>
 
                     {/* Memory Usage Card */}
-                    <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '20px' }}>
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '20px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                         <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#9ca3af', display: 'flex', alignItems: 'center', gap: '8px' }}>
                           Memory Usage (MB)
@@ -2062,7 +2311,7 @@ export default function ProjectsTab() {
                               <defs><linearGradient id="colorRam" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#c084fc" stopOpacity={0.25}/><stop offset="95%" stopColor="#c084fc" stopOpacity={0}/></linearGradient></defs>
                               <XAxis dataKey="time" stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
                               <YAxis stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', fontSize: '11px' }} />
+                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
                               <Area type="monotone" dataKey="value" stroke="#c084fc" fillOpacity={1} fill="url(#colorRam)" strokeWidth={1.5} />
                             </AreaChart>
                           </RechartsContainer>
@@ -2074,10 +2323,10 @@ export default function ProjectsTab() {
 
                   {/* Container Health & I/O Bar */}
                   {metrics?.live && (
-                    <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', fontSize: '12px' }}>
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', fontSize: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ color: '#6b7280' }}>Container:</span>
-                        <code style={{ color: '#e5e7eb', backgroundColor: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>
+                        <code style={{ color: '#1d1f20', backgroundColor: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>
                           {metrics.live.container || 'Not running'}
                         </code>
                       </div>
@@ -2088,7 +2337,7 @@ export default function ProjectsTab() {
                         </div>
                         <div>
                           <span style={{ color: '#6b7280' }}>Net Out (TX): </span>
-                          <span style={{ color: '#a78bfa', fontWeight: 600 }}>{metrics.live.netTx ?? 0} KB</span>
+                          <span style={{ color: '#f6821f', fontWeight: 600 }}>{metrics.live.netTx ?? 0} KB</span>
                         </div>
                         <div>
                           <span style={{ color: '#6b7280' }}>Processes (PIDs): </span>
@@ -2145,15 +2394,15 @@ export default function ProjectsTab() {
                         <button
                           onClick={() => fetchRuntimeLogs(false)}
                           disabled={logsLoading}
-                          style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '30px', padding: '0 12px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.08)', backgroundColor: 'transparent', color: '#9ba3af', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}
-                          className="hover:bg-white/5 hover:text-white"
+                          style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '30px', padding: '0 12px', borderRadius: '7px', border: '1px solid #e2e5e9', backgroundColor: 'transparent', color: '#4a5568', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}
+                          className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
                         >
                           <RefreshCw size={11} className={logsLoading ? 'animate-spin' : ''} /> Refresh
                         </button>
                         <button
                           onClick={() => setRuntimeLogs([])}
-                          style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '30px', padding: '0 12px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.08)', backgroundColor: 'transparent', color: '#9ba3af', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}
-                          className="hover:bg-white/5 hover:text-white"
+                          style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '30px', padding: '0 12px', borderRadius: '7px', border: '1px solid #e2e5e9', backgroundColor: 'transparent', color: '#4a5568', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}
+                          className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
                         >
                           Clear
                         </button>
@@ -2161,7 +2410,7 @@ export default function ProjectsTab() {
                     </div>
 
                     {/* Filter & Search Bar */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', backgroundColor: '#111318', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', backgroundColor: '#ffffff', padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e5e9' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {[
                           { id: 'all', label: `All Output (${cleanAppLogs.length})` },
@@ -2176,9 +2425,9 @@ export default function ProjectsTab() {
                               fontSize: '11px',
                               fontWeight: 600,
                               cursor: 'pointer',
-                              border: logFilter === tab.id ? '1px solid rgba(124,58,237,0.4)' : '1px solid transparent',
-                              backgroundColor: logFilter === tab.id ? 'rgba(124,58,237,0.15)' : 'transparent',
-                              color: logFilter === tab.id ? '#c4b5fd' : '#6b7280',
+                              border: logFilter === tab.id ? '1px solid rgba(246,130,31,0.4)' : '1px solid transparent',
+                              backgroundColor: logFilter === tab.id ? 'rgba(246,130,31,0.15)' : 'transparent',
+                              color: logFilter === tab.id ? '#c25700' : '#6b7280',
                               transition: 'all 0.12s',
                             }}
                           >
@@ -2195,8 +2444,8 @@ export default function ProjectsTab() {
                           style={{
                             height: '28px',
                             width: '200px',
-                            backgroundColor: '#08090c',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            backgroundColor: '#16191d',
+                            border: '1px solid #e2e5e9',
                             borderRadius: '6px',
                             padding: '0 10px',
                             color: '#e2e8f0',
@@ -2208,7 +2457,7 @@ export default function ProjectsTab() {
                     </div>
 
                     {/* Unified Console Container (Pterodactyl-style layout) */}
-                    <div style={{ position: 'relative', backgroundColor: '#08090c', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ position: 'relative', backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                       {/* Main Log Window with User Scroll-Lock Detection */}
                       <div
                         ref={logScrollRef}
@@ -2238,7 +2487,7 @@ export default function ProjectsTab() {
                             const isWarn = isWarningConsoleLine(line);
 
                             let color = '#e2e8f0';
-                            if (isExec) color = '#c4b5fd';
+                            if (isExec) color = '#c25700';
                             else if (isSystem) color = '#38bdf8';
                             else if (isErr) color = '#f87171';
                             else if (isWarn) color = '#fbbf24';
@@ -2256,7 +2505,7 @@ export default function ProjectsTab() {
                           })
                         )}
                         {consoleRunning && (
-                          <div style={{ color: '#a78bfa', display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 0 0 36px', fontSize: '11px' }}>
+                          <div style={{ color: '#f6821f', display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 0 0 36px', fontSize: '11px' }}>
                             <Loader2 size={11} className="animate-spin" /> Executing command in container...
                           </div>
                         )}
@@ -2276,7 +2525,7 @@ export default function ProjectsTab() {
                             position: 'absolute',
                             bottom: '56px',
                             right: '16px',
-                            backgroundColor: '#7c3aed',
+                            backgroundColor: '#f6821f',
                             color: '#ffffff',
                             padding: '5px 12px',
                             borderRadius: '9999px',
@@ -2303,7 +2552,7 @@ export default function ProjectsTab() {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          borderTop: '1px solid rgba(255,255,255,0.06)',
+                          borderTop: '1px solid #e2e5e9',
                           padding: '8px 12px',
                           backgroundColor: '#0d0f14',
                           gap: '10px',
@@ -2336,7 +2585,7 @@ export default function ProjectsTab() {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '6px',
-                              backgroundColor: consoleInput.trim() && !consoleRunning ? '#7c3aed' : 'rgba(255,255,255,0.05)',
+                              backgroundColor: consoleInput.trim() && !consoleRunning ? '#f6821f' : 'rgba(255,255,255,0.05)',
                               border: 'none',
                               color: consoleInput.trim() && !consoleRunning ? '#fff' : '#4b5563',
                               fontSize: '11px',
@@ -2364,9 +2613,9 @@ export default function ProjectsTab() {
                     <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>Interactive Shell</div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>Execute shell commands inside the live container environment.</div>
                   </div>
-                  <div style={{ backgroundColor: '#08090c', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '380px' }}>
+                  <div style={{ backgroundColor: '#16191d', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '380px' }}>
                     {/* Terminal header bar */}
-                    <div style={{ height: '32px', backgroundColor: '#0e1015', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px' }}>
+                    <div style={{ height: '32px', backgroundColor: '#f7f8fa', borderBottom: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
                         <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
@@ -2381,8 +2630,8 @@ export default function ProjectsTab() {
                           style={{
                             padding: '1px 8px',
                             borderRadius: '4px',
-                            backgroundColor: 'rgba(255,255,255,0.04)',
-                            border: '1px solid rgba(255,255,255,0.08)',
+                            backgroundColor: '#f1f3f5',
+                            border: '1px solid #e2e5e9',
                             color: '#94a3b8',
                             fontSize: '10px',
                             fontFamily: 'monospace',
@@ -2396,13 +2645,13 @@ export default function ProjectsTab() {
                     </div>
                     <div ref={terminalScrollRef} style={{ flex: 1, padding: '12px 16px', overflowY: 'auto', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px', lineHeight: 1.7 }}>
                       {terminalHistory.map((line, idx) => (
-                        <div key={idx} style={{ color: line.startsWith('$') ? '#c4b5fd' : line.startsWith('Error') || line.startsWith('error') ? '#f87171' : line.startsWith('[System]') ? '#38bdf8' : '#9ba3af', fontWeight: line.startsWith('$') ? 700 : 400, whiteSpace: 'pre-wrap' }}>
+                        <div key={idx} style={{ color: line.startsWith('$') ? '#c25700' : line.startsWith('Error') || line.startsWith('error') ? '#f87171' : line.startsWith('[System]') ? '#38bdf8' : '#4a5568', fontWeight: line.startsWith('$') ? 700 : 400, whiteSpace: 'pre-wrap' }}>
                           {line}
                         </div>
                       ))}
                       {terminalRunning && <div style={{ color: '#6b7280', display: 'flex', alignItems: 'center', gap: '8px' }}><Loader2 size={11} className="animate-spin" /> Executing...</div>}
                     </div>
-                    <form onSubmit={handleTerminalSubmit} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', padding: '8px 14px', backgroundColor: '#0a0b0e', gap: '8px' }}>
+                    <form onSubmit={handleTerminalSubmit} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid #e2e5e9', padding: '8px 14px', backgroundColor: '#0a0b0e', gap: '8px' }}>
                       <span style={{ color: '#22c55e', fontFamily: 'monospace', fontSize: '13px', fontWeight: 700, userSelect: 'none' }}>❯</span>
                       <input type="text" value={terminalInput} onChange={e => setTerminalInput(e.target.value)} placeholder="Type shell command or input to running container..." disabled={terminalRunning}
                         style={{ flex: 1, backgroundColor: 'transparent', border: 'none', outline: 'none', color: '#e2e8f0', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px' }} />
@@ -2412,7 +2661,7 @@ export default function ProjectsTab() {
                         style={{
                           padding: '4px 10px',
                           borderRadius: '6px',
-                          backgroundColor: terminalInput.trim() && !terminalRunning ? '#7c3aed' : 'rgba(255,255,255,0.05)',
+                          backgroundColor: terminalInput.trim() && !terminalRunning ? '#f6821f' : 'rgba(255,255,255,0.05)',
                           border: 'none',
                           color: terminalInput.trim() && !terminalRunning ? '#fff' : '#4b5563',
                           fontSize: '11px',
@@ -2430,8 +2679,8 @@ export default function ProjectsTab() {
               {/* ── Settings ── */}
               {detailsTab === 'settings' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1200px' }}>
-                  <form onSubmit={handleSaveSettings} style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>Project Configuration</div>
+                  <form onSubmit={handleSaveSettings} style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>Project Configuration</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
                       {[
                         { label: 'Project Name', value: editName, setter: setEditName, type: 'text', required: true, mono: false, placeholder: 'my-project' },
@@ -2445,34 +2694,34 @@ export default function ProjectsTab() {
                         <div key={field.label}>
                           <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>{field.label}</div>
                           <input type={field.type} required={field.required} value={field.value} onChange={e => field.setter(e.target.value)} placeholder={field.placeholder}
-                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.08)', color: '#f1f3f6', fontSize: '13px', fontFamily: field.mono ? 'monospace' : 'inherit', fontWeight: field.mono ? 500 : 400, outline: 'none', boxSizing: 'border-box' }} />
+                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: field.mono ? 'monospace' : 'inherit', fontWeight: field.mono ? 500 : 400, outline: 'none', boxSizing: 'border-box' }} />
                         </div>
                       ))}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                      <span style={{ fontSize: '11px', color: '#4b5563', flex: 1 }}>Repository: <strong style={{ color: '#9ba3af' }}>{projectDetails?.githubRepo}</strong></span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px', borderTop: '1px solid #e2e5e9' }}>
+                      <span style={{ fontSize: '11px', color: '#4b5563', flex: 1 }}>Repository: <strong style={{ color: '#4a5568' }}>{projectDetails?.githubRepo}</strong></span>
                       <button type="submit" disabled={settingsSaving}
-                        style={{ height: '34px', padding: '0 18px', borderRadius: '7px', backgroundColor: '#7c3aed', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', opacity: settingsSaving ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        style={{ height: '34px', padding: '0 18px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', opacity: settingsSaving ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {settingsSaving ? <><Loader2 size={12} className="animate-spin" /> Saving...</> : 'Save Settings'}
                       </button>
                     </div>
                   </form>
 
                   {/* GitOps */}
-                  <div style={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Github size={15} style={{ color: '#6b7280' }} />
-                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#f1f3f6' }}>GitOps Auto-Deployment</span>
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>GitOps Auto-Deployment</span>
                     </div>
                     <div style={{ fontSize: '12px', color: '#6b7280', lineHeight: 1.6 }}>Automatically trigger a rebuild on every push to your connected repository.</div>
-                    <div style={{ backgroundColor: '#0e1015', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '8px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563' }}>Webhook URL</div>
-                      <code style={{ fontFamily: 'monospace', fontSize: '12px', color: '#c4b5fd' }}>{getApiBase()}/github/webhook</code>
+                      <code style={{ fontFamily: 'monospace', fontSize: '12px', color: '#c25700' }}>{getApiBase()}/github/webhook</code>
                     </div>
                     <ol style={{ listStyleType: 'decimal', paddingLeft: '16px', fontSize: '12px', color: '#6b7280', lineHeight: 1.8, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <li>Go to your repo Settings → Webhooks → Add webhook</li>
                       <li>Paste the Webhook URL above as Payload URL</li>
-                      <li>Set Content type to <code style={{ fontFamily: 'monospace', color: '#9ba3af' }}>application/json</code></li>
+                      <li>Set Content type to <code style={{ fontFamily: 'monospace', color: '#4a5568' }}>application/json</code></li>
                       <li>Select <strong>Just the push event</strong> and click Add webhook</li>
                     </ol>
                   </div>
@@ -2491,44 +2740,44 @@ export default function ProjectsTab() {
 
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* New Project Wizard Modal (Vercel/Railway Style) */}
       {wizardOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4 md:p-6 transition-all duration-300">
-          <div className="bg-[#0b0c10] border border-white/10 rounded-2xl max-w-xl w-full shadow-2xl flex flex-col max-h-[85vh] overflow-hidden transform scale-100 transition-transform">
+        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-md z-50 flex items-center justify-center p-4 md:p-6 transition-all duration-300">
+          <div className="bg-[#ffffff] border border-[#E2E5E9] rounded-2xl max-w-xl w-full shadow-2xl flex flex-col max-h-[85vh] overflow-hidden transform scale-100 transition-transform">
             
             {/* Modal Header */}
-            <div className="p-5 border-b border-white/5 flex items-center justify-between shrink-0 bg-black/20">
+            <div className="p-5 border-b border-[#E2E5E9] flex items-center justify-between shrink-0 bg-[#FAFBFB]">
               <div>
-                <h3 className="text-sm font-bold text-white tracking-wide">Create a New Project</h3>
-                <p className="text-[10px] text-zinc-500 mt-0.5">Deploy your web application to production in seconds.</p>
+                <h3 className="text-sm font-bold text-[#1D1F20] tracking-wide">Create a New Project</h3>
+                <p className="text-[10px] text-[#6B7280] mt-0.5">Deploy your web application to production in seconds.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setWizardOpen(false)}
-                className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-all text-xs"
+                className="w-7 h-7 rounded-full bg-[#F7F8FA] hover:bg-[#F1F3F5] flex items-center justify-center text-[#6B7280] hover:text-[#1D1F20] transition-all text-xs"
               >
                 ✕
               </button>
             </div>
 
             {/* Stepper indicator (Railway Style) */}
-            <div className="px-6 py-4 bg-[#0d0e12] border-b border-white/5 flex items-center justify-between shrink-0 text-[10px] font-bold tracking-wider uppercase">
+            <div className="px-6 py-4 bg-[#0d0e12] border-b border-[#E2E5E9] flex items-center justify-between shrink-0 text-[10px] font-bold tracking-wider uppercase">
               <div className="flex items-center gap-6 w-full justify-around">
-                <span className={`flex items-center gap-1.5 ${wizardStep === 1 ? 'text-violet-400 font-extrabold' : 'text-zinc-500'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 1 ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30' : 'bg-zinc-800 text-zinc-600'}`}>1</span>
+                <span className={`flex items-center gap-1.5 ${wizardStep === 1 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 1 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>1</span>
                   Import Repo
                 </span>
-                <span className="h-px bg-white/5 flex-1 max-w-[40px]" />
-                <span className={`flex items-center gap-1.5 ${wizardStep === 2 ? 'text-violet-400 font-extrabold' : 'text-zinc-500'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 2 ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30' : 'bg-zinc-800 text-zinc-600'}`}>2</span>
+                <span className="h-px bg-[#F7F8FA] flex-1 max-w-[40px]" />
+                <span className={`flex items-center gap-1.5 ${wizardStep === 2 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 2 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>2</span>
                   Configure
                 </span>
-                <span className="h-px bg-white/5 flex-1 max-w-[40px]" />
-                <span className={`flex items-center gap-1.5 ${wizardStep === 3 ? 'text-violet-400 font-extrabold' : 'text-zinc-500'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 3 ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30' : 'bg-zinc-800 text-zinc-600'}`}>3</span>
+                <span className="h-px bg-[#F7F8FA] flex-1 max-w-[40px]" />
+                <span className={`flex items-center gap-1.5 ${wizardStep === 3 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 3 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>3</span>
                   Environment
                 </span>
               </div>
@@ -2544,26 +2793,26 @@ export default function ProjectsTab() {
                     
                     {/* Project Name input */}
                     <div className="space-y-1.5">
-                      <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Project Name</label>
+                      <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Project Name</label>
                       <input
                         type="text"
                         required
                         value={newProjectName}
                         onChange={(e) => setNewProjectName(e.target.value)}
                         placeholder="e.g. acme-landing-page"
-                        className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] hover:border-white/10 focus:border-purple-500/50 text-xs text-white placeholder-zinc-600 focus:outline-none transition-all"
+                        className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
                       />
                     </div>
 
                     {/* Mode Segmented Controls */}
-                    <div className="flex items-center gap-2 p-1 bg-white/[0.02] border border-white/5 rounded-xl">
+                    <div className="flex items-center gap-2 p-1 bg-white/[0.02] border border-[#E2E5E9] rounded-xl">
                       <button
                         type="button"
                         onClick={() => setImportMode('browse')}
                         className={`flex-1 h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           importMode === 'browse'
-                            ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/20'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/[0.02]'
+                            ? 'bg-[#F6821F] text-[#1D1F20] shadow-lg shadow-purple-500/20'
+                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-white/[0.02]'
                         }`}
                       >
                         <Github size={13} />
@@ -2574,8 +2823,8 @@ export default function ProjectsTab() {
                         onClick={() => setImportMode('direct')}
                         className={`flex-1 h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           importMode === 'direct'
-                            ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/20'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/[0.02]'
+                            ? 'bg-[#F6821F] text-[#1D1F20] shadow-lg shadow-purple-500/20'
+                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-white/[0.02]'
                         }`}
                       >
                         <Link2 size={13} />
@@ -2585,9 +2834,9 @@ export default function ProjectsTab() {
 
                     {/* DIRECT GIT IMPORT MODE */}
                     {importMode === 'direct' && (
-                      <div className="space-y-4 p-4 rounded-2xl border border-white/5 bg-white/[0.01]">
+                      <div className="space-y-4 p-4 rounded-2xl border border-[#E2E5E9] bg-white/[0.01]">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">
+                          <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">
                             Repository URL or Path
                           </label>
                           <div className="relative">
@@ -2596,18 +2845,18 @@ export default function ProjectsTab() {
                               value={directGitUrl}
                               onChange={(e) => setDirectGitUrl(e.target.value)}
                               placeholder="e.g. organization/repo or https://github.com/organization/repo"
-                              className="w-full h-10 px-3 pl-9 rounded-xl border border-white/10 bg-black/40 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-purple-500/50"
+                              className="w-full h-10 px-3 pl-9 rounded-xl border border-[#E2E5E9] bg-[#F7F8FA] text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none focus:border-[#F6821F]/50"
                             />
-                            <Github size={14} className="absolute left-3 top-3 text-zinc-500" />
+                            <Github size={14} className="absolute left-3 top-3 text-[#6B7280]" />
                           </div>
-                          <p className="text-[10px] text-zinc-500">
+                          <p className="text-[10px] text-[#6B7280]">
                             Paste any repository URL from your personal profile or any authorized organization.
                           </p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1.5">
-                            <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">
+                            <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">
                               Branch
                             </label>
                             <input
@@ -2615,11 +2864,11 @@ export default function ProjectsTab() {
                               value={directBranch}
                               onChange={(e) => setDirectBranch(e.target.value)}
                               placeholder="main"
-                              className="w-full h-9 px-3 rounded-xl border border-white/10 bg-black/40 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-purple-500/50 font-mono"
+                              className="w-full h-9 px-3 rounded-xl border border-[#E2E5E9] bg-[#F7F8FA] text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none focus:border-[#F6821F]/50 font-mono"
                             />
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">
+                            <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">
                               Root Directory (Optional)
                             </label>
                             <input
@@ -2627,7 +2876,7 @@ export default function ProjectsTab() {
                               value={rootDir}
                               onChange={(e) => setRootDir(e.target.value)}
                               placeholder="/"
-                              className="w-full h-9 px-3 rounded-xl border border-white/10 bg-black/40 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-purple-500/50 font-mono"
+                              className="w-full h-9 px-3 rounded-xl border border-[#E2E5E9] bg-[#F7F8FA] text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none focus:border-[#F6821F]/50 font-mono"
                             />
                           </div>
                         </div>
@@ -2636,7 +2885,7 @@ export default function ProjectsTab() {
                           type="button"
                           disabled={!directGitUrl.trim() || detectingProject}
                           onClick={handleImportDirectGit}
-                          className="w-full h-10 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20"
+                          className="w-full h-10 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20"
                         >
                           {detectingProject ? (
                             <>
@@ -2657,19 +2906,19 @@ export default function ProjectsTab() {
                     {importMode === 'browse' && (
                       <div className="space-y-3">
                         {!githubConnected && githubInstallations.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center p-8 text-center border border-dashed border-white/10 rounded-2xl bg-white/[0.01] transition-all">
-                            <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                              <Github size={24} className="text-zinc-300" />
+                          <div className="flex flex-col items-center justify-center p-8 text-center border border-dashed border-[#E2E5E9] rounded-2xl bg-white/[0.01] transition-all">
+                            <div className="w-12 h-12 rounded-full bg-[#F7F8FA] flex items-center justify-center mb-4">
+                              <Github size={24} className="text-[#4A5568]" />
                             </div>
-                            <h4 className="text-xs font-bold text-white mb-1.5">Connect GitHub Account or Organization</h4>
-                            <p className="text-[10px] text-zinc-500 max-w-sm mb-4 leading-relaxed">
+                            <h4 className="text-xs font-bold text-[#1D1F20] mb-1.5">Connect GitHub Account or Organization</h4>
+                            <p className="text-[10px] text-[#6B7280] max-w-sm mb-4 leading-relaxed">
                               Link the KH Cloud GitHub App to authorize repositories from your personal profile or organizations for automatic deployments.
                             </p>
                             <button
                               type="button"
                               onClick={() => openGithubAppInstall('install')}
                               disabled={githubConnecting}
-                              className="h-9 px-5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-lg shadow-purple-500/20 active:scale-95 duration-100 flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                              className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] text-xs font-bold transition-all shadow-lg shadow-purple-500/20 active:scale-95 duration-100 flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                             >
                               {githubConnecting ? (
                                 <>
@@ -2696,16 +2945,16 @@ export default function ProjectsTab() {
                           <div className="space-y-3">
                             {/* Interactive Account & Organization Switcher Bar */}
                             <div className="relative">
-                              <div className="flex items-center justify-between p-2.5 border border-white/5 rounded-xl bg-white/[0.01] gap-2">
+                              <div className="flex items-center justify-between p-2.5 border border-[#E2E5E9] rounded-xl bg-white/[0.01] gap-2">
                                 {/* Dropdown Trigger */}
                                 <button
                                   type="button"
                                   onClick={() => setAccountDropdownOpen(!accountDropdownOpen)}
                                   className="flex items-center gap-2.5 min-w-0 flex-1 hover:bg-white/[0.02] p-1.5 rounded-lg transition-all text-left group"
                                 >
-                                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shrink-0 overflow-hidden">
+                                  <div className="w-7 h-7 rounded-lg bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center shrink-0 overflow-hidden">
                                     {selectedInstallationId === 'all' ? (
-                                      <Globe size={13} className="text-violet-400" />
+                                      <Globe size={13} className="text-[#F6821F]" />
                                     ) : (
                                       (() => {
                                         const cur = githubInstallations.find(i => i.installationId === selectedInstallationId);
@@ -2713,29 +2962,29 @@ export default function ProjectsTab() {
                                           return <img src={cur.avatarUrl} alt="" className="w-full h-full object-cover" />;
                                         }
                                         return cur?.accountType === 'Organization' ? (
-                                          <Building2 size={13} className="text-violet-400" />
+                                          <Building2 size={13} className="text-[#F6821F]" />
                                         ) : (
-                                          <User size={13} className="text-violet-400" />
+                                          <User size={13} className="text-[#F6821F]" />
                                         );
                                       })()
                                     )}
                                   </div>
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[11px] font-bold text-zinc-200 truncate group-hover:text-white">
+                                      <span className="text-[11px] font-bold text-[#1D1F20] truncate group-hover:text-[#1D1F20]">
                                         {selectedInstallationId === 'all' ? (
                                           'All Repositories'
                                         ) : (
                                           `@${githubInstallations.find(i => i.installationId === selectedInstallationId)?.accountLogin || githubAccount}`
                                         )}
                                       </span>
-                                      <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-white/5 border border-white/5 text-zinc-400 font-medium shrink-0">
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-[#F7F8FA] border border-[#E2E5E9] text-[#6B7280] font-medium shrink-0">
                                         {selectedInstallationId === 'all'
                                           ? `${githubInstallations.length} accounts`
                                           : githubInstallations.find(i => i.installationId === selectedInstallationId)?.accountType || 'Account'}
                                       </span>
                                     </div>
-                                    <p className="text-[9px] text-zinc-500 truncate">
+                                    <p className="text-[9px] text-[#6B7280] truncate">
                                       {selectedInstallationId === 'all'
                                         ? 'Showing repositories from all connected accounts & orgs'
                                         : `Filtered to @${githubInstallations.find(i => i.installationId === selectedInstallationId)?.accountLogin || githubAccount}`}
@@ -2743,7 +2992,7 @@ export default function ProjectsTab() {
                                   </div>
                                   <ChevronDown
                                     size={14}
-                                    className={`text-zinc-500 transition-transform duration-200 shrink-0 ${accountDropdownOpen ? 'rotate-180 text-violet-400' : ''}`}
+                                    className={`text-[#6B7280] transition-transform duration-200 shrink-0 ${accountDropdownOpen ? 'rotate-180 text-[#F6821F]' : ''}`}
                                   />
                                 </button>
 
@@ -2752,16 +3001,16 @@ export default function ProjectsTab() {
                                   <button
                                     type="button"
                                     onClick={() => openGithubAppInstall('install')}
-                                    className="text-[10px] text-zinc-300 hover:text-white font-semibold transition-colors flex items-center gap-1 border border-white/5 hover:border-white/10 rounded-lg px-2.5 py-1.5 bg-white/[0.02] hover:bg-white/[0.04]"
+                                    className="text-[10px] text-[#4A5568] hover:text-[#1D1F20] font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] hover:border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-white/[0.02] hover:bg-white/[0.04]"
                                     title="Connect another GitHub organization or account"
                                   >
-                                    <Plus size={11} className="text-violet-400" />
+                                    <Plus size={11} className="text-[#F6821F]" />
                                     Add org
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => fetchGithubRepos()}
-                                    className="text-[10px] text-violet-400 hover:text-violet-300 font-semibold transition-colors flex items-center gap-1 border border-white/5 rounded-lg px-2.5 py-1.5 bg-white/[0.02]"
+                                    className="text-[10px] text-[#F6821F] hover:text-violet-300 font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-white/[0.02]"
                                     title="Refresh repositories"
                                   >
                                     <RefreshCw size={11} className={githubLoading ? 'animate-spin' : ''} />
@@ -2776,8 +3025,8 @@ export default function ProjectsTab() {
                                     className="fixed inset-0 z-40"
                                     onClick={() => setAccountDropdownOpen(false)}
                                   />
-                                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-white/10 bg-[#12131a] shadow-2xl p-2 space-y-1 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100">
-                                    <div className="px-2.5 py-1 text-[9px] font-bold text-zinc-500 uppercase tracking-wider">
+                                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-[#E2E5E9] bg-[#12131a] shadow-2xl p-2 space-y-1 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100">
+                                    <div className="px-2.5 py-1 text-[9px] font-bold text-[#6B7280] uppercase tracking-wider">
                                       Switch Account or Organization
                                     </div>
 
@@ -2787,25 +3036,25 @@ export default function ProjectsTab() {
                                       onClick={() => handleSelectInstallation('all')}
                                       className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-all ${
                                         selectedInstallationId === 'all'
-                                          ? 'bg-purple-500/10 text-white border border-purple-500/20'
-                                          : 'hover:bg-white/[0.03] text-zinc-300'
+                                          ? 'bg-[#FFF4ED] text-[#1D1F20] border border-[#F6821F]/20'
+                                          : 'hover:bg-white/[0.03] text-[#4A5568]'
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0">
                                         <div className="w-6 h-6 rounded-md bg-purple-500/20 flex items-center justify-center shrink-0">
-                                          <Globe size={12} className="text-violet-400" />
+                                          <Globe size={12} className="text-[#F6821F]" />
                                         </div>
                                         <div className="min-w-0">
                                           <div className="text-[11px] font-bold truncate">All Connected Repositories</div>
-                                          <div className="text-[9px] text-zinc-500">Combine personal and organization repos</div>
+                                          <div className="text-[9px] text-[#6B7280]">Combine personal and organization repos</div>
                                         </div>
                                       </div>
                                       {selectedInstallationId === 'all' && (
-                                        <Check size={13} className="text-violet-400 shrink-0" />
+                                        <Check size={13} className="text-[#F6821F] shrink-0" />
                                       )}
                                     </button>
 
-                                    <div className="h-px bg-white/5 my-1" />
+                                    <div className="h-px bg-[#F7F8FA] my-1" />
 
                                     {/* List of Connected Accounts */}
                                     <div className="max-h-48 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
@@ -2817,24 +3066,24 @@ export default function ProjectsTab() {
                                             onClick={() => handleSelectInstallation(inst.installationId)}
                                             className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-all cursor-pointer ${
                                               isSelected
-                                                ? 'bg-purple-500/10 text-white border border-purple-500/20'
-                                                : 'hover:bg-white/[0.03] text-zinc-300'
+                                                ? 'bg-[#FFF4ED] text-[#1D1F20] border border-[#F6821F]/20'
+                                                : 'hover:bg-white/[0.03] text-[#4A5568]'
                                             }`}
                                           >
                                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                              <div className="w-6 h-6 rounded-md bg-white/5 flex items-center justify-center shrink-0 overflow-hidden border border-white/5">
+                                              <div className="w-6 h-6 rounded-md bg-[#F7F8FA] flex items-center justify-center shrink-0 overflow-hidden border border-[#E2E5E9]">
                                                 {inst.avatarUrl ? (
                                                   <img src={inst.avatarUrl} alt="" className="w-full h-full object-cover" />
                                                 ) : inst.accountType === 'Organization' ? (
-                                                  <Building2 size={12} className="text-zinc-400" />
+                                                  <Building2 size={12} className="text-[#6B7280]" />
                                                 ) : (
-                                                  <User size={12} className="text-zinc-400" />
+                                                  <User size={12} className="text-[#6B7280]" />
                                                 )}
                                               </div>
                                               <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-1.5">
                                                   <span className="text-[11px] font-bold truncate">@{inst.accountLogin}</span>
-                                                  <span className="text-[8px] px-1 rounded bg-white/5 text-zinc-400 uppercase font-semibold">
+                                                  <span className="text-[8px] px-1 rounded bg-[#F7F8FA] text-[#6B7280] uppercase font-semibold">
                                                     {inst.accountType === 'Organization' ? 'Org' : 'User'}
                                                   </span>
                                                 </div>
@@ -2845,7 +3094,7 @@ export default function ProjectsTab() {
                                               <button
                                                 type="button"
                                                 onClick={() => openGithubAppInstall('manage', inst.installationId)}
-                                                className="text-[9px] text-zinc-400 hover:text-white p-1 rounded hover:bg-white/10 transition-colors"
+                                                className="text-[9px] text-[#6B7280] hover:text-[#1D1F20] p-1 rounded hover:bg-[#F1F3F5] transition-colors"
                                                 title="Configure repository permissions on GitHub"
                                               >
                                                 <Settings size={11} />
@@ -2859,7 +3108,7 @@ export default function ProjectsTab() {
                                                 <Trash2 size={11} />
                                               </button>
                                               {isSelected && (
-                                                <Check size={13} className="text-violet-400" />
+                                                <Check size={13} className="text-[#F6821F]" />
                                               )}
                                             </div>
                                           </div>
@@ -2867,7 +3116,7 @@ export default function ProjectsTab() {
                                       })}
                                     </div>
 
-                                    <div className="h-px bg-white/5 my-1" />
+                                    <div className="h-px bg-[#F7F8FA] my-1" />
 
                                     {/* Add New Org / Account Link */}
                                     <button
@@ -2876,7 +3125,7 @@ export default function ProjectsTab() {
                                         setAccountDropdownOpen(false);
                                         openGithubAppInstall('install');
                                       }}
-                                      className="w-full flex items-center gap-2 p-2 rounded-lg text-left text-[11px] font-bold text-violet-400 hover:bg-violet-500/10 transition-all"
+                                      className="w-full flex items-center gap-2 p-2 rounded-lg text-left text-[11px] font-bold text-[#F6821F] hover:bg-[#FFF4ED] transition-all"
                                     >
                                       <Plus size={13} />
                                       Connect another GitHub Account / Org
@@ -2893,20 +3142,20 @@ export default function ProjectsTab() {
                                 placeholder="Search repositories..."
                                 value={repoSearch}
                                 onChange={(e) => setRepoSearch(e.target.value)}
-                                className="w-full h-10 px-3 pl-9 rounded-xl border border-white/5 bg-white/[0.02] hover:border-white/10 focus:border-purple-500/50 text-xs text-white placeholder-zinc-600 focus:outline-none transition-all"
+                                className="w-full h-10 px-3 pl-9 rounded-xl border border-[#E2E5E9] bg-white/[0.02] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
                               />
-                              <Search size={14} className="absolute left-3 top-3 text-zinc-500" />
+                              <Search size={14} className="absolute left-3 top-3 text-[#6B7280]" />
                             </div>
 
                             {/* Repo list container */}
                             {githubLoading ? (
-                              <div className="h-40 flex flex-col items-center justify-center text-zinc-500 text-xs">
+                              <div className="h-40 flex flex-col items-center justify-center text-[#6B7280] text-xs">
                                 <Loader2 className="w-6 h-6 animate-spin text-purple-500 mb-2" />
                                 Loading your repositories...
                               </div>
                             ) : githubRepos.length === 0 ? (
-                              <div className="h-40 flex flex-col items-center justify-center text-zinc-500 text-xs text-center border border-white/5 rounded-xl bg-white/[0.01] p-6">
-                                <p className="font-semibold text-zinc-400">No repositories found</p>
+                              <div className="h-40 flex flex-col items-center justify-center text-[#6B7280] text-xs text-center border border-[#E2E5E9] rounded-xl bg-white/[0.01] p-6">
+                                <p className="font-semibold text-[#6B7280]">No repositories found</p>
                                 <p className="text-[10px] text-zinc-600 mt-1 max-w-[280px] leading-relaxed">
                                   Grant KH Cloud access to repositories on GitHub, or switch to another organization.
                                 </p>
@@ -2914,14 +3163,14 @@ export default function ProjectsTab() {
                                   <button
                                     type="button"
                                     onClick={() => openGithubAppInstall('manage', selectedInstallationId !== 'all' ? selectedInstallationId : undefined)}
-                                    className="text-violet-400 hover:underline text-[10px] font-bold"
+                                    className="text-[#F6821F] hover:underline text-[10px] font-bold"
                                   >
                                     Configure repos on GitHub →
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => openGithubAppInstall('install')}
-                                    className="text-zinc-400 hover:underline text-[10px] font-bold"
+                                    className="text-[#6B7280] hover:underline text-[10px] font-bold"
                                   >
                                     + Add Organization →
                                   </button>
@@ -2940,29 +3189,29 @@ export default function ProjectsTab() {
                                       key={repo.fullName}
                                       className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
                                         selectedRepo === repo.fullName
-                                          ? 'border-purple-500/50 bg-purple-500/[0.03]'
-                                          : 'border-white/5 bg-white/[0.01] hover:border-white/10 hover:bg-white/[0.02]'
+                                          ? 'border-[#F6821F]/50 bg-purple-500/[0.03]'
+                                          : 'border-[#E2E5E9] bg-white/[0.01] hover:border-[#E2E5E9] hover:bg-white/[0.02]'
                                       }`}
                                     >
                                       <div className="min-w-0 flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/5 flex items-center justify-center shrink-0 overflow-hidden">
+                                        <div className="w-8 h-8 rounded-lg bg-[#F7F8FA] border border-[#E2E5E9] flex items-center justify-center shrink-0 overflow-hidden">
                                           {repo.avatarUrl ? (
                                             <img src={repo.avatarUrl} alt="" className="w-full h-full object-cover" />
                                           ) : (
-                                            <Github size={14} className="text-zinc-400" />
+                                            <Github size={14} className="text-[#6B7280]" />
                                           )}
                                         </div>
                                         <div className="min-w-0">
                                           <div className="flex items-center gap-2">
-                                            <h4 className="text-xs font-bold text-white truncate leading-snug">{repo.fullName}</h4>
+                                            <h4 className="text-xs font-bold text-[#1D1F20] truncate leading-snug">{repo.fullName}</h4>
                                             {repo.accountLogin && (
-                                              <span className="text-[8px] px-1.5 py-0.2 rounded bg-white/5 text-zinc-400 font-semibold shrink-0">
+                                              <span className="text-[8px] px-1.5 py-0.2 rounded bg-[#F7F8FA] text-[#6B7280] font-semibold shrink-0">
                                                 @{repo.accountLogin}
                                               </span>
                                             )}
                                           </div>
-                                          <p className="text-[9px] text-zinc-500 flex items-center gap-1.5 mt-0.5">
-                                            <span className="font-mono text-zinc-400">{repo.defaultBranch}</span>
+                                          <p className="text-[9px] text-[#6B7280] flex items-center gap-1.5 mt-0.5">
+                                            <span className="font-mono text-[#6B7280]">{repo.defaultBranch}</span>
                                             <span>•</span>
                                             <span>{repo.private ? 'Private' : 'Public'}</span>
                                             {repo.accountType && (
@@ -3026,15 +3275,15 @@ export default function ProjectsTab() {
                   <div className="space-y-5">
                     
                     {/* Selected Repository Card */}
-                    <div className="p-3.5 border border-white/5 rounded-xl bg-white/[0.01] flex items-center justify-between shrink-0">
+                    <div className="p-3.5 border border-[#E2E5E9] rounded-xl bg-white/[0.01] flex items-center justify-between shrink-0">
                       <div className="flex items-center gap-2.5">
-                        <Github size={14} className="text-violet-400" />
-                        <span className="text-[11px] font-bold text-zinc-200">{selectedRepo}</span>
+                        <Github size={14} className="text-[#F6821F]" />
+                        <span className="text-[11px] font-bold text-[#1D1F20]">{selectedRepo}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setWizardStep(1)}
-                        className="text-[10px] text-zinc-400 hover:text-white underline font-semibold"
+                        className="text-[10px] text-[#6B7280] hover:text-[#1D1F20] underline font-semibold"
                       >
                         Change Repo
                       </button>
@@ -3042,32 +3291,32 @@ export default function ProjectsTab() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Git Branch</label>
+                        <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Git Branch</label>
                         <input
                           type="text"
                           required
                           value={selectedBranch}
                           onChange={(e) => setSelectedBranch(e.target.value)}
-                          className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Target Port</label>
+                        <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Target Port</label>
                         <input
                           type="number"
                           required
                           value={port}
                           onChange={(e) => setPort(parseInt(e.target.value))}
-                          className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                         />
                       </div>
                     </div>
 
                     {/* AI Auto-Analyze & Faster Deploy Guidance */}
-                    <div className="rounded-xl border border-purple-500/20 bg-purple-500/[0.06] p-3.5 space-y-3">
+                    <div className="rounded-xl border border-[#F6821F]/20 bg-purple-500/[0.06] p-3.5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Sparkles size={14} className="text-purple-400" />
+                          <Sparkles size={14} className="text-[#F6821F]" />
                           <span className="text-xs font-bold text-purple-200">AI Deploy Optimizer</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -3082,7 +3331,7 @@ export default function ProjectsTab() {
                                 }),
                               )
                             }
-                            className="h-7 px-2.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[10px] font-semibold text-zinc-200 transition-all"
+                            className="h-7 px-2.5 rounded-lg border border-[#E2E5E9] bg-white/[0.04] hover:bg-white/[0.08] text-[10px] font-semibold text-[#1D1F20] transition-all"
                           >
                             Ask AI Chat
                           </button>
@@ -3090,7 +3339,7 @@ export default function ProjectsTab() {
                             type="button"
                             onClick={runAiRepoAnalysis}
                             disabled={aiAnalyzingRepo || !selectedRepo}
-                            className="h-7 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold flex items-center gap-1.5 disabled:opacity-50 transition-all"
+                            className="h-7 px-3 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-white text-[10px] font-bold flex items-center gap-1.5 disabled:opacity-50 transition-all"
                           >
                             {aiAnalyzingRepo ? (
                               <>
@@ -3108,17 +3357,17 @@ export default function ProjectsTab() {
                       </div>
 
                       {aiRepoAnalysis && (
-                        <div className="space-y-2 text-[11px] text-zinc-300 border-t border-purple-500/15 pt-2.5">
+                        <div className="space-y-2 text-[11px] text-[#4A5568] border-t border-[#F6821F]/15 pt-2.5">
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-purple-300">
                               Detected: {aiRepoAnalysis.framework} (Port {aiRepoAnalysis.port})
                             </span>
                           </div>
                           {aiRepoAnalysis.aiSummary && (
-                            <p className="text-zinc-300 leading-relaxed whitespace-pre-wrap">{aiRepoAnalysis.aiSummary}</p>
+                            <p className="text-[#4A5568] leading-relaxed whitespace-pre-wrap">{aiRepoAnalysis.aiSummary}</p>
                           )}
                           {Array.isArray(aiRepoAnalysis.fasterDeployTips) && aiRepoAnalysis.fasterDeployTips.length > 0 && (
-                            <ul className="list-disc pl-4 space-y-1 text-zinc-300">
+                            <ul className="list-disc pl-4 space-y-1 text-[#4A5568]">
                               {aiRepoAnalysis.fasterDeployTips.map((tip: string, tIdx: number) => (
                                 <li key={tIdx}>{tip}</li>
                               ))}
@@ -3126,18 +3375,18 @@ export default function ProjectsTab() {
                           )}
                           {Array.isArray(aiRepoAnalysis.recommendedSnippets) &&
                             aiRepoAnalysis.recommendedSnippets.map((snip: any, sIdx: number) => (
-                              <div key={sIdx} className="rounded-lg bg-black/40 border border-white/10 p-2 space-y-1">
+                              <div key={sIdx} className="rounded-lg bg-[#F7F8FA] border border-[#E2E5E9] p-2 space-y-1">
                                 <div className="flex items-center justify-between text-[10px] text-purple-300 font-semibold">
                                   <span>Add `{snip.filename}` to deploy faster</span>
                                   <button
                                     type="button"
                                     onClick={() => navigator.clipboard?.writeText(snip.content)}
-                                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white"
+                                    className="px-2 py-0.5 rounded bg-[#F1F3F5] hover:bg-white/20 text-[#1D1F20]"
                                   >
                                     Copy
                                   </button>
                                 </div>
-                                <pre className="text-[10px] text-zinc-400 overflow-x-auto">{snip.content}</pre>
+                                <pre className="text-[10px] text-[#6B7280] overflow-x-auto">{snip.content}</pre>
                               </div>
                             ))}
                         </div>
@@ -3145,36 +3394,36 @@ export default function ProjectsTab() {
                     </div>
 
                     {/* Collapsible Build and Output Settings */}
-                    <div className="border border-white/5 rounded-xl overflow-hidden bg-white/[0.01]">
+                    <div className="border border-[#E2E5E9] rounded-xl overflow-hidden bg-white/[0.01]">
                       <button
                         type="button"
                         onClick={() => setBuildSettingsOpen(!buildSettingsOpen)}
-                        className="w-full h-11 px-4 flex items-center justify-between text-xs font-bold text-zinc-300 hover:bg-white/[0.02] transition-all"
+                        className="w-full h-11 px-4 flex items-center justify-between text-xs font-bold text-[#4A5568] hover:bg-white/[0.02] transition-all"
                       >
                         <span className="flex items-center gap-2">
                           ⚡ Build and Output Settings
                         </span>
-                        <span className="text-[10px] text-zinc-500 font-semibold">{buildSettingsOpen ? 'Hide Override' : 'Show Override'}</span>
+                        <span className="text-[10px] text-[#6B7280] font-semibold">{buildSettingsOpen ? 'Hide Override' : 'Show Override'}</span>
                       </button>
                       
                       {buildSettingsOpen && (
-                        <div className="p-4 border-t border-white/5 space-y-4 bg-black/[0.15]">
+                        <div className="p-4 border-t border-[#E2E5E9] space-y-4 bg-black/[0.15]">
                           
                           <div className="space-y-1.5">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Root Directory</label>
+                            <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Root Directory</label>
                             <div className="flex gap-2">
                               <input
                                 type="text"
                                 placeholder="e.g. frontend (leave blank for root)"
                                 value={rootDir}
                                 onChange={(e) => setRootDir(e.target.value)}
-                                className="flex-1 h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                                className="flex-1 h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                               <button
                                 type="button"
                                 onClick={reDetectProjectConfig}
                                 disabled={detectingProject}
-                                className="h-10 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-[10px] font-bold text-zinc-400 hover:text-white transition-all disabled:opacity-50 shrink-0 flex items-center gap-1.5"
+                                className="h-10 px-4 rounded-xl border border-[#E2E5E9] hover:bg-[#F7F8FA] text-[10px] font-bold text-[#6B7280] hover:text-[#1D1F20] transition-all disabled:opacity-50 shrink-0 flex items-center gap-1.5"
                               >
                                 {detectingProject ? (
                                   <>
@@ -3187,35 +3436,35 @@ export default function ProjectsTab() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Install Command</label>
+                            <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Install Command</label>
                             <input
                               type="text"
                               required
                               value={installCommand}
                               onChange={(e) => setInstallCommand(e.target.value)}
-                              className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                              className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                             />
                           </div>
 
                           <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                              <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Build Command</label>
+                              <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Build Command</label>
                               <input
                                 type="text"
                                 required
                                 value={buildCommand}
                                 onChange={(e) => setBuildCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                             </div>
                             <div className="space-y-1.5">
-                              <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Start Command</label>
+                              <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Start Command</label>
                               <input
                                 type="text"
                                 required
                                 value={startCommand}
                                 onChange={(e) => setStartCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-semibold text-white focus:outline-none focus:border-purple-500/50"
+                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                             </div>
                           </div>
@@ -3223,18 +3472,18 @@ export default function ProjectsTab() {
                       )}
                     </div>
 
-                    <div className="flex justify-between pt-4 border-t border-white/5">
+                    <div className="flex justify-between pt-4 border-t border-[#E2E5E9]">
                       <button
                         type="button"
                         onClick={() => setWizardStep(1)}
-                        className="h-9 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-zinc-300"
+                        className="h-9 px-4 rounded-xl bg-[#F7F8FA] hover:bg-[#F1F3F5] text-xs font-bold text-[#4A5568]"
                       >
                         Back
                       </button>
                       <button
                         type="button"
                         onClick={() => setWizardStep(3)}
-                        className="h-9 px-5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs active:scale-95 shadow-lg shadow-purple-500/10 transition-all"
+                        className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] font-bold text-xs active:scale-95 shadow-lg shadow-purple-500/10 transition-all"
                       >
                         Configure Environment
                       </button>
@@ -3248,42 +3497,42 @@ export default function ProjectsTab() {
                     
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">Paste .env file contents (Optional)</label>
-                        <span className="text-[9px] text-zinc-500 font-semibold">Auto-parsed into variables</span>
+                        <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Paste .env file contents (Optional)</label>
+                        <span className="text-[9px] text-[#6B7280] font-semibold">Auto-parsed into variables</span>
                       </div>
                       <textarea
                         value={rawEnvText}
                         onChange={(e) => setRawEnvText(e.target.value)}
                         placeholder="DATABASE_URL=postgresql://user:pass@host/db&#10;PORT=3000&#10;API_KEY=mysecretkey"
-                        className="w-full h-36 p-3.5 rounded-xl border border-white/5 bg-white/[0.02] text-xs font-mono text-white placeholder-zinc-700 resize-none focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.03] transition-all"
+                        className="w-full h-36 p-3.5 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-mono text-[#1D1F20] placeholder-zinc-700 resize-none focus:outline-none focus:border-[#F6821F]/50 focus:bg-white/[0.03] transition-all"
                       />
                     </div>
 
                     {parsedEnvVars.length > 0 && (
                       <div className="space-y-2">
-                        <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">Parsed Key-Value Pairs ({parsedEnvVars.length})</label>
-                        <div className="max-h-36 overflow-y-auto border border-white/5 rounded-xl p-3 bg-black/40 space-y-1.5 pr-1 custom-scrollbar">
+                        <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Parsed Key-Value Pairs ({parsedEnvVars.length})</label>
+                        <div className="max-h-36 overflow-y-auto border border-[#E2E5E9] rounded-xl p-3 bg-[#F7F8FA] space-y-1.5 pr-1 custom-scrollbar">
                           {parsedEnvVars.map((ev, idx) => (
-                            <div key={idx} className="flex items-center justify-between text-[10px] bg-white/[0.02] border border-white/5 px-3 py-1.5 rounded-lg">
-                              <span className="font-mono text-violet-400 font-bold">{ev.key}</span>
-                              <span className="font-mono text-zinc-500 truncate max-w-[220px]">{ev.value}</span>
+                            <div key={idx} className="flex items-center justify-between text-[10px] bg-white/[0.02] border border-[#E2E5E9] px-3 py-1.5 rounded-lg">
+                              <span className="font-mono text-[#F6821F] font-bold">{ev.key}</span>
+                              <span className="font-mono text-[#6B7280] truncate max-w-[220px]">{ev.value}</span>
                             </div>
                           ))}
                         </div>
                       </div>
                     )}
 
-                    <div className="flex justify-between pt-4 border-t border-white/5">
+                    <div className="flex justify-between pt-4 border-t border-[#E2E5E9]">
                       <button
                         type="button"
                         onClick={() => setWizardStep(2)}
-                        className="h-9 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-zinc-300"
+                        className="h-9 px-4 rounded-xl bg-[#F7F8FA] hover:bg-[#F1F3F5] text-xs font-bold text-[#4A5568]"
                       >
                         Back
                       </button>
                       <button
                         type="submit"
-                        className="h-9 px-6 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs active:scale-95 shadow-xl shadow-purple-500/20 transition-all flex items-center gap-1.5"
+                        className="h-9 px-6 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] font-bold text-xs active:scale-95 shadow-xl shadow-purple-500/20 transition-all flex items-center gap-1.5"
                       >
                         🚀 Deploy Container
                       </button>
@@ -3299,25 +3548,25 @@ export default function ProjectsTab() {
       {/* Deployment Logs Console Modal */}
       {logsOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-          <div style={{ backgroundColor: "#111318", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "14px" }} className="rounded-2xl max-w-3xl w-full h-[500px] border border-white/10 shadow-2xl flex flex-col overflow-hidden">
-            <div className="h-14 border-b border-white/5 px-6 flex items-center justify-between shrink-0 bg-black/40">
+          <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="rounded-2xl max-w-3xl w-full h-[500px] border border-[#E2E5E9] shadow-2xl flex flex-col overflow-hidden">
+            <div className="h-14 border-b border-[#E2E5E9] px-6 flex items-center justify-between shrink-0 bg-[#F7F8FA]">
               <div className="flex items-center gap-2">
-                <Terminal size={16} className="text-violet-400" />
+                <Terminal size={16} className="text-[#F6821F]" />
                 <h3 className="text-xs font-bold font-mono">Deployment Console Logs</h3>
                 <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase ${
-                  logStatus === 'READY' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-purple-500/10 text-violet-400'
+                  logStatus === 'READY' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-[#FFF4ED] text-[#F6821F]'
                 }`}>
                   {logStatus || 'BUILDING'}
                 </span>
               </div>
               <button
                 onClick={() => setLogsOpen(false)}
-                className="text-zinc-500 hover:text-white transition-colors"
+                className="text-[#6B7280] hover:text-[#1D1F20] transition-colors"
               >
                 ✕
               </button>
             </div>
-            <div className="flex-1 bg-[#020203] p-6 font-mono text-[10px] text-zinc-300 overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
+            <div className="flex-1 bg-[#020203] p-6 font-mono text-[10px] text-[#4A5568] overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
               {buildLogs || 'Awaiting log feed...'}
             </div>
           </div>
@@ -3327,14 +3576,14 @@ export default function ProjectsTab() {
       {/* Delete Project Confirmation Modal */}
       {deleteConfirmOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-          <div style={{ backgroundColor: "#111318", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "14px" }} className="p-6 rounded-2xl max-w-md w-full border border-white/10 shadow-2xl space-y-4 text-left">
+          <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="p-6 rounded-2xl max-w-md w-full border border-[#E2E5E9] shadow-2xl space-y-4 text-left">
             <h3 className="text-sm font-bold text-red-400">Delete Project</h3>
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-[#6B7280] leading-relaxed">
               This action **cannot be undone**. This will permanently delete the project **{projectDetails?.name}**, all associated deployments, database logs, and stop the running Docker container on the host VPS.
             </p>
             <div className="space-y-1.5 bg-red-500/5 border border-red-500/10 p-3.5 rounded-xl">
-              <span className="text-[10px] text-zinc-400 block leading-normal">
-                To confirm deletion, please type the project name <code className="text-white font-bold select-all bg-white/5 px-1.5 py-0.5 rounded font-mono">{projectDetails?.name}</code> in the box below:
+              <span className="text-[10px] text-[#6B7280] block leading-normal">
+                To confirm deletion, please type the project name <code className="text-[#1D1F20] font-bold select-all bg-[#F7F8FA] px-1.5 py-0.5 rounded font-mono">{projectDetails?.name}</code> in the box below:
               </span>
             </div>
             <input
@@ -3342,7 +3591,7 @@ export default function ProjectsTab() {
               value={deleteConfirmInput}
               onChange={(e) => setDeleteConfirmInput(e.target.value)}
               placeholder={projectDetails?.name}
-              className="w-full h-10 px-3 rounded-xl glass-input text-xs font-semibold text-white focus:outline-none"
+              className="w-full h-10 px-3 rounded-xl glass-input text-xs font-semibold text-[#1D1F20] focus:outline-none"
             />
             <div className="flex justify-end gap-3 pt-2">
               <button
@@ -3351,7 +3600,7 @@ export default function ProjectsTab() {
                   setDeleteConfirmOpen(false);
                   setDeleteConfirmInput('');
                 }}
-                className="h-9 px-4 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-semibold text-zinc-300 transition-colors"
+                className="h-9 px-4 rounded-lg bg-[#F7F8FA] hover:bg-[#F1F3F5] text-xs font-semibold text-[#4A5568] transition-colors"
               >
                 Cancel
               </button>
@@ -3359,7 +3608,7 @@ export default function ProjectsTab() {
                 type="button"
                 disabled={deleteConfirmInput !== projectDetails?.name}
                 onClick={confirmDeleteProject}
-                className="h-9 px-4 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-zinc-700 disabled:text-zinc-400 text-white font-bold text-xs transition-all active:scale-95 duration-100 shadow-md shadow-red-500/10"
+                className="h-9 px-4 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-zinc-700 disabled:text-[#6B7280] text-[#1D1F20] font-bold text-xs transition-all active:scale-95 duration-100 shadow-md shadow-red-500/10"
               >
                 Permanently Delete
               </button>

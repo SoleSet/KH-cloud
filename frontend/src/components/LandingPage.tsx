@@ -1,12 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Server,
   Database,
-  Layers,
   Zap,
   HardDrive,
   Mail,
@@ -16,6 +14,9 @@ import {
   ShieldCheck,
   Menu,
   X,
+  GitBranch,
+  Activity,
+  Lock,
 } from 'lucide-react';
 import { getBaseDomain } from '@/lib/api';
 
@@ -23,540 +24,476 @@ interface LandingProps {
   onEnterApp: () => void;
 }
 
-const fadeUp: any = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } },
-};
-
-const stagger: any = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.08 } },
-};
-
-const features = [
+const PRODUCT_SUITE = [
   {
-    icon: Server,
-    color: '#7c3aed',
-    bg: 'rgba(124,58,237,0.12)',
-    border: 'rgba(124,58,237,0.2)',
-    title: 'Zero-Downtime GitOps Deploys',
-    desc: 'Connect GitHub repositories and deploy with blue-green container staging, live build logs, and instant rollbacks.',
-  },
-  {
-    icon: Sparkles,
-    color: '#a78bfa',
-    bg: 'rgba(167,139,250,0.12)',
-    border: 'rgba(167,139,250,0.2)',
-    title: 'AI Deploy Assistant',
-    desc: 'Tenant-isolated AI powered by NVIDIA NIM that auto-analyzes repos, suggests faster Docker builds, and provisions resources.',
+    icon: GitBranch,
+    title: 'GitOps Deploys',
+    desc: 'Connect GitHub repositories for zero-downtime blue-green container deploys, live build logs, and instant rollbacks.',
   },
   {
     icon: Database,
-    color: '#3b82f6',
-    bg: 'rgba(59,130,246,0.12)',
-    border: 'rgba(59,130,246,0.2)',
     title: 'Managed Databases',
-    desc: 'Isolated PostgreSQL, MySQL, Redis, and MongoDB instances with credential rotation and built-in query tools.',
+    desc: 'Isolated PostgreSQL, MySQL, Redis, and MongoDB instances with SQL console, table editor, and network firewall rules.',
   },
   {
     icon: HardDrive,
-    color: '#22c55e',
-    bg: 'rgba(34,197,94,0.12)',
-    border: 'rgba(34,197,94,0.2)',
     title: 'S3 Object Storage',
-    desc: 'MinIO S3-compatible buckets with per-bucket isolated access keys, quota tracking, and instant asset previews.',
+    desc: 'S3-compatible buckets with per-bucket isolated access keys, quota tracking, and instant asset previews.',
   },
   {
     icon: Zap,
-    color: '#f59e0b',
-    bg: 'rgba(245,158,11,0.12)',
-    border: 'rgba(245,158,11,0.2)',
     title: 'Edge Functions',
     desc: 'Run sandboxed serverless JavaScript handlers in isolated V8 isolates with SSRF protection and live console logs.',
   },
   {
     icon: Mail,
-    color: '#ec4899',
-    bg: 'rgba(236,72,153,0.12)',
-    border: 'rgba(236,72,153,0.2)',
-    title: 'Transactional Mail & SMTP',
-    desc: 'Built-in SMTP server and Resend-compatible REST API with custom domains and SPF/DKIM/DMARC verification.',
+    title: 'Mail Service',
+    desc: 'Domain-verified transactional email routing with DKIM/SPF checks, SMTP credentials, and delivery diagnostics.',
   },
   {
-    icon: Globe,
-    color: '#06b6d4',
-    bg: 'rgba(6,182,212,0.12)',
-    border: 'rgba(6,182,212,0.2)',
-    title: 'Custom Domains & SSL',
-    desc: 'Attach custom domains with automatic Let’s Encrypt TLS, Traefik routing, and branded 404 fallback pages.',
-  },
-  {
-    icon: ShieldCheck,
-    color: '#10b981',
-    bg: 'rgba(16,185,129,0.12)',
-    border: 'rgba(16,185,129,0.2)',
-    title: 'Security & Encrypted Backups',
-    desc: 'Admin-approved access, team RBAC, Redis DDoS rate limiting, and AES-256 encrypted disaster recovery snapshots.',
+    icon: Sparkles,
+    title: 'AI Deploy Assistant',
+    desc: 'Context-aware AI assistant that analyzes repositories, optimizes Dockerfiles, and provisions cloud resources.',
   },
 ];
 
-const plans = [
+const WORKFLOW_STEPS = [
   {
-    name: 'Hobby',
+    step: '01',
+    title: 'Connect your repository',
+    desc: 'Authorize GitHub or import any Git repository. Auto-detect frameworks, build commands, and runtime ports.',
+  },
+  {
+    step: '02',
+    title: 'Provision data & edge',
+    desc: 'Attach managed PostgreSQL/Redis, S3 object buckets, and environment secrets in one unified control plane.',
+  },
+  {
+    step: '03',
+    title: 'Ship with zero downtime',
+    desc: 'Every push builds in an isolated container, passes health checks, and routes live traffic with instant rollback.',
+  },
+];
+
+const PLANS = [
+  {
+    name: 'Developer',
     price: '$0',
-    period: '/mo',
-    desc: 'For personal projects and experiments.',
-    items: ['1 active project', '1 managed database', '1 edge function', 'AI Deploy Assistant', 'Community support'],
-    cta: 'Request access',
-    featured: false,
+    period: '/month',
+    desc: 'For personal projects, prototypes, and learning.',
+    features: [
+      'Up to 3 deployed web services',
+      '1 managed database instance',
+      '5 GB S3 object storage',
+      'Edge Functions & GitOps deploys',
+    ],
+    cta: 'Start Free',
+    highlighted: false,
   },
   {
     name: 'Pro',
-    price: '$29',
-    period: '/mo',
-    desc: 'For teams shipping production apps.',
-    items: [
-      '10 active projects',
-      '5 managed databases',
-      '10 edge functions',
-      '10 GB S3 object storage',
-      'Custom domains & SSL',
-      'Priority support',
+    price: '$24',
+    period: '/month',
+    desc: 'For production apps and growing engineering teams.',
+    features: [
+      'Unlimited web services & custom domains',
+      'PostgreSQL, MySQL, Redis & MongoDB',
+      '100 GB S3 object storage + backups',
+      'Team RBAC & AI Deploy Assistant',
     ],
-    cta: 'Start Pro',
-    featured: true,
+    cta: 'Get Started',
+    highlighted: true,
   },
   {
     name: 'Enterprise',
-    price: '$250',
-    period: '/mo',
-    desc: 'For organizations with custom scale needs.',
-    items: [
-      'Unlimited projects & databases',
-      'Unlimited edge functions & S3',
-      'Encrypted remote backups',
-      'Dedicated SLA & support',
+    price: 'Custom',
+    period: '',
+    desc: 'Dedicated isolation, SLAs, and priority support.',
+    features: [
+      'Dedicated compute & network isolation',
+      'Automated cross-region snapshots',
+      'Custom SSO, audit logs & compliance',
+      '24/7 engineering support',
     ],
-    cta: 'Contact us',
-    featured: false,
+    cta: 'Contact Sales',
+    highlighted: false,
   },
 ];
 
 export default function LandingPage({ onEnterApp }: LandingProps) {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [baseDomain, setBaseDomain] = useState('khcloud.app');
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    window.addEventListener('scroll', onScroll);
-    return () => window.removeEventListener('scroll', onScroll);
+    setBaseDomain(getBaseDomain());
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0b0d11] text-[#f1f3f6] overflow-x-hidden">
-      {/* ─── Navigation ─────────────────────────────────────────────────── */}
-      <header
-        className={`sticky top-0 z-50 border-b transition-all duration-200 ${
-          scrolled
-            ? 'border-white/10 bg-[#0b0d11]/90 backdrop-blur-md'
-            : 'border-transparent bg-transparent'
-        }`}
-      >
-        <div className="max-w-[1100px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <img src="/logo.png" alt="KH Cloud" className="w-8 h-8 rounded-lg" />
-            <span className="text-[15px] font-bold tracking-tight text-[#f1f3f6]">KH Cloud</span>
+    <div className="min-h-screen bg-white text-[#1D1F20] flex flex-col">
+      {/* Top Sticky Navigation */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#E2E5E9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-8">
+            <a href="#" className="flex items-center gap-2.5 shrink-0">
+              <img
+                src="/logo.png"
+                alt="KH Cloud"
+                className="w-8 h-8 rounded-md border border-[#E2E5E9]"
+              />
+              <span className="text-base font-bold tracking-tight text-[#1D1F20]">KH Cloud</span>
+            </a>
+
+            <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[#4A5568]">
+              <a href="#products" className="hover:text-[#1D1F20] transition-colors">
+                Products
+              </a>
+              <a href="#architecture" className="hover:text-[#1D1F20] transition-colors">
+                Architecture
+              </a>
+              <a href="#pricing" className="hover:text-[#1D1F20] transition-colors">
+                Pricing
+              </a>
+            </nav>
           </div>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1.5">
-            <a
-              href="#features"
-              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
-            >
-              Features
-            </a>
-            <a
-              href="#how-it-works"
-              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
-            >
-              Architecture
-            </a>
-            <a
-              href="#security"
-              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
-            >
-              Security
-            </a>
-            <a
-              href="https://github.com/SoleSet/KH-cloud"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-md text-[13px] font-medium text-[#9ba3af] hover:text-[#f1f3f6] hover:bg-white/[0.06] transition-colors"
-            >
-              Docs
-            </a>
+          <div className="hidden md:flex items-center gap-3">
             <button
+              type="button"
               onClick={onEnterApp}
-              className="ml-2 inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white text-[13px] font-medium shadow-sm transition-all cursor-pointer"
+              className="cf-btn-ghost text-[13px]"
             >
-              Launch console <ArrowRight size={13} />
-            </button>
-          </nav>
-
-          {/* Mobile Menu Toggle */}
-          <div className="flex md:hidden items-center gap-2">
-            <button
-              onClick={onEnterApp}
-              className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-[#7c3aed] text-white text-xs font-medium"
-            >
-              Console <ArrowRight size={12} />
+              Log in
             </button>
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label="Toggle navigation menu"
-              className="p-2 rounded-lg border border-white/10 bg-white/[0.04] text-zinc-300"
+              onClick={onEnterApp}
+              className="cf-btn-primary text-[13px]"
             >
-              {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+              Get Started
+              <ArrowRight size={14} />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(!mobileNavOpen)}
+            className="md:hidden w-9 h-9 rounded-md border border-[#E2E5E9] flex items-center justify-center text-[#4A5568]"
+            aria-label="Toggle navigation"
+          >
+            {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
         </div>
 
-        {/* Mobile Dropdown */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/10 bg-[#0e1015] px-4 py-3 flex flex-col gap-2">
+        {/* Mobile Nav Dropdown */}
+        {mobileNavOpen && (
+          <div className="md:hidden border-t border-[#E2E5E9] bg-white px-4 py-4 space-y-3">
             <a
-              href="#features"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+              href="#products"
+              onClick={() => setMobileNavOpen(false)}
+              className="block py-2 text-sm font-medium text-[#1D1F20]"
             >
-              Features
+              Products
             </a>
             <a
-              href="#how-it-works"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+              href="#architecture"
+              onClick={() => setMobileNavOpen(false)}
+              className="block py-2 text-sm font-medium text-[#1D1F20]"
             >
               Architecture
             </a>
             <a
-              href="#security"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
+              href="#pricing"
+              onClick={() => setMobileNavOpen(false)}
+              className="block py-2 text-sm font-medium text-[#1D1F20]"
             >
-              Security
+              Pricing
             </a>
-            <a
-              href="https://github.com/SoleSet/KH-cloud"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg text-sm text-[#9ba3af] hover:text-white hover:bg-white/[0.05]"
-            >
-              Docs &amp; GitHub
-            </a>
+            <div className="pt-2 border-t border-[#E2E5E9] flex flex-col gap-2">
+              <button type="button" onClick={onEnterApp} className="cf-btn-secondary w-full">
+                Log in
+              </button>
+              <button type="button" onClick={onEnterApp} className="cf-btn-primary w-full">
+                Get Started
+              </button>
+            </div>
           </div>
         )}
       </header>
 
-      {/* ─── Hero ───────────────────────────────────────────────────────── */}
-      <motion.section
-        variants={stagger}
-        initial="hidden"
-        animate="visible"
-        className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-14 sm:pt-24 pb-12 sm:pb-20 text-center"
-      >
-        <motion.div variants={fadeUp} className="flex justify-center mb-6 sm:mb-7">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#7c3aed]/15 border border-[#7c3aed]/30 text-xs font-medium text-[#c4b5fd]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#7c3aed] shadow-[0_0_8px_rgba(124,58,237,0.8)]" />
-            Self-hosted PaaS + AI Deploy Assistant
-          </div>
-        </motion.div>
-
-        <motion.h1
-          variants={fadeUp}
-          className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] text-[#f1f3f6] max-w-[820px] mx-auto mb-5"
-        >
-          The cloud platform built for{' '}
-          <span className="bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] bg-clip-text text-transparent">
-            teams that ship.
-          </span>
-        </motion.h1>
-
-        <motion.p
-          variants={fadeUp}
-          className="text-sm sm:text-base text-[#9ba3af] leading-relaxed max-w-[600px] mx-auto mb-8 sm:mb-9 px-2"
-        >
-          Deploy GitHub apps with zero-downtime blue-green builds, provision PostgreSQL, MySQL, Redis, and MongoDB,
-          store S3 objects, run Edge Functions, send transactional mail, and get instant help from your isolated AI Deploy Assistant.
-        </motion.p>
-
-        <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-          <button
-            onClick={onEnterApp}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[10px] bg-[#7c3aed] hover:bg-[#6d28d9] border border-[#7c3aed]/50 text-white text-sm font-semibold shadow-[0_4px_20px_rgba(124,58,237,0.35)] transition-all cursor-pointer"
-          >
-            Get started <ArrowRight size={15} />
-          </button>
-          <a
-            href="#features"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[10px] bg-[#181b22] hover:bg-[#1e222c] border border-white/10 hover:border-white/20 text-[#d1d5db] text-sm font-medium transition-all"
-          >
-            Explore platform
-          </a>
-        </motion.div>
-
-        <motion.div
-          variants={fadeUp}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-10 max-w-[700px] mx-auto mt-12 sm:mt-16"
-        >
-          {[
-            ['4 Engines', 'Postgres · MySQL · Redis · Mongo'],
-            ['Zero-Downtime', 'Blue-Green Deploys'],
-            ['V8 Isolates', 'Sandboxed Edge Functions'],
-            ['AI Guided', 'Repo Auto-Analyze'],
-          ].map(([val, label]) => (
-            <div key={label} className="text-center">
-              <div className="text-lg sm:text-[22px] font-bold text-[#f1f3f6] tracking-tight">{val}</div>
-              <div className="text-[11px] sm:text-xs text-[#6b7280] mt-1">{label}</div>
+      {/* Enterprise Split Hero */}
+      <section className="border-b border-[#E2E5E9] bg-gradient-to-b from-white to-[#F7F8FA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF4ED] border border-[#F6821F]/30 text-[#C25700] text-xs font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F6821F]" />
+              Unified Cloud Control Plane
             </div>
-          ))}
-        </motion.div>
-      </motion.section>
 
-      {/* ─── Dashboard preview card ───────────────────────────────────── */}
-      <section className="max-w-[1100px] mx-auto px-4 sm:px-6 pb-14 sm:pb-20">
-        <div className="bg-[#111318] border border-white/[0.08] rounded-2xl overflow-hidden shadow-[0_32px_80px_rgba(0,0,0,0.5)]">
-          <div className="h-10 bg-[#0e1015] border-b border-white/[0.06] flex items-center px-4 gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]/70" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]/70" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e]/70" />
-            <div className="flex-1 ml-2 h-6 bg-[#181b22] rounded-md border border-white/[0.06] flex items-center px-3 text-[11px] text-[#6b7280] truncate">
-              cloud.{getBaseDomain()}
+            <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight text-[#1D1F20] leading-[1.12]">
+              Enterprise Cloud, Simplified at the Edge
+            </h1>
+
+            <p className="text-base sm:text-lg text-[#4A5568] leading-relaxed max-w-xl">
+              Deploy web applications, managed databases, S3 object storage, and serverless edge functions from one clear, high-speed control plane.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onEnterApp}
+                className="cf-btn-primary h-11 px-6 text-sm"
+              >
+                Get Started Free
+                <ArrowRight size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={onEnterApp}
+                className="cf-btn-secondary h-11 px-6 text-sm"
+              >
+                Open Control Plane
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-[#6B7280]">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-[#16A34A]" />
+                Zero-downtime deploys
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Lock size={14} className="text-[#16A34A]" />
+                Tenant-isolated workloads
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Globe size={14} className="text-[#F6821F]" />
+                Custom domains &amp; SSL
+              </span>
             </div>
           </div>
 
-          <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              { label: 'App Deployments', value: 'GitOps CI/CD', color: '#7c3aed', icon: Layers },
-              { label: 'Managed Databases', value: '4 Engines', color: '#3b82f6', icon: Database },
-              { label: 'S3 Object Storage', value: 'MinIO S3', color: '#22c55e', icon: HardDrive },
-              { label: 'Edge & Mail APIs', value: 'Isolated', color: '#f59e0b', icon: Zap },
-            ].map(({ label, value, color, icon: Icon }) => (
-              <div key={label} className="bg-[#181b22] border border-white/[0.07] rounded-[10px] p-4">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-[11px] text-[#6b7280] font-medium uppercase tracking-wider">{label}</span>
-                  <div
-                    className="w-7 h-7 rounded-[7px] flex items-center justify-center"
-                    style={{ backgroundColor: `${color}20` }}
-                  >
-                    <Icon size={13} style={{ color }} />
-                  </div>
+          {/* Right: Clean Control Plane Preview Card */}
+          <div className="lg:col-span-6">
+            <div className="bg-white border border-[#E2E5E9] rounded-xl shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#E2E5E9] bg-[#FAFBFB] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[#1D1F20]">Control Plane</span>
+                  <span className="text-[#CBD5E1]">•</span>
+                  <span className="text-xs font-mono text-[#6B7280]">production.{baseDomain}</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-bold text-[#f1f3f6] tracking-tight">{value}</div>
+                <span className="cf-badge-green">
+                  <span className="cf-dot cf-dot-green" />
+                  Operational
+                </span>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-3">
+                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-md bg-[#FFF4ED] border border-[#F6821F]/25 flex items-center justify-center text-[#F6821F] shrink-0">
+                      <Server size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                        web-storefront
+                      </div>
+                      <div className="text-xs text-[#6B7280] font-mono truncate">
+                        main@a4f9c2e · Blue-Green Active
+                      </div>
+                    </div>
+                  </div>
+                  <span className="cf-badge-green shrink-0">Live</span>
+                </div>
+
+                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#0051C3] shrink-0">
+                      <Zap size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                        edge-auth-worker
+                      </div>
+                      <div className="text-xs text-[#6B7280] font-mono truncate">
+                        V8 Isolate · 2.4ms p95 latency
+                      </div>
+                    </div>
+                  </div>
+                  <span className="cf-badge-blue shrink-0">Global</span>
+                </div>
+
+                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#16A34A] shrink-0">
+                      <Database size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                        main-postgres
+                      </div>
+                      <div className="text-xs text-[#6B7280] font-mono truncate">
+                        PostgreSQL 16 · Automated Backups
+                      </div>
+                    </div>
+                  </div>
+                  <span className="cf-badge-green shrink-0">Healthy</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Product Suite Grid */}
+      <section id="products" className="py-16 sm:py-20 bg-[#F7F8FA] border-b border-[#E2E5E9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
+              Product Suite
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
+              Everything required to run modern cloud workloads
+            </h2>
+            <p className="text-sm sm:text-base text-[#4A5568] mt-2">
+              Built with clear separation of compute, data, storage, and edge networking.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {PRODUCT_SUITE.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="bg-white border border-[#E2E5E9] hover:border-[#CBD5E1] rounded-lg p-6 transition-colors flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <div className="w-10 h-10 rounded-md bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center text-[#F6821F] mb-4">
+                      <Icon size={18} />
+                    </div>
+                    <h3 className="text-base font-semibold text-[#1D1F20] mb-1.5">{item.title}</h3>
+                    <p className="text-[13px] text-[#4A5568] leading-relaxed">{item.desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onEnterApp}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0051C3] hover:underline self-start"
+                  >
+                    Explore in console
+                    <ArrowRight size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Architecture / 3-Step Flow */}
+      <section id="architecture" className="py-16 sm:py-20 bg-white border-b border-[#E2E5E9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
+              Workflow
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
+              From Git push to production in three clear steps
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {WORKFLOW_STEPS.map((s) => (
+              <div
+                key={s.step}
+                className="border border-[#E2E5E9] rounded-lg p-6 bg-[#FAFBFB]"
+              >
+                <div className="text-xs font-mono font-semibold text-[#F6821F] mb-3">
+                  STEP {s.step}
+                </div>
+                <h3 className="text-base font-semibold text-[#1D1F20] mb-2">{s.title}</h3>
+                <p className="text-[13px] text-[#4A5568] leading-relaxed">{s.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ─── Features ───────────────────────────────────────────────────── */}
-      <section id="features" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16">
-        <div className="mb-10 sm:mb-12">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
-            <Zap size={11} /> Platform features
+      {/* Pricing */}
+      <section id="pricing" className="py-16 sm:py-20 bg-[#F7F8FA] border-b border-[#E2E5E9]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
+              Pricing
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
+              Transparent plans that scale with your infrastructure
+            </h2>
           </div>
-          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
-            Everything in one control plane
-          </h2>
-          <p className="text-sm sm:text-[15px] text-[#9ba3af] max-w-[560px]">
-            Built for speed, strict multi-tenant isolation, and full-stack productivity — from Git push to production SSL.
-          </p>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {features.map((f) => {
-            const Icon = f.icon;
-            return (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {PLANS.map((plan) => (
               <div
-                key={f.title}
-                className="bg-[#111318] border border-white/[0.07] hover:border-white/[0.15] rounded-xl p-5 transition-colors"
+                key={plan.name}
+                className={`bg-white rounded-lg p-6 flex flex-col justify-between ${
+                  plan.highlighted
+                    ? 'border-2 border-[#F6821F] shadow-sm'
+                    : 'border border-[#E2E5E9]'
+                }`}
               >
-                <div
-                  className="w-9 h-9 rounded-[9px] flex items-center justify-center mb-3.5"
-                  style={{ backgroundColor: f.bg, border: `1px solid ${f.border}` }}
-                >
-                  <Icon size={16} style={{ color: f.color }} />
-                </div>
-                <h3 className="text-sm font-semibold text-[#f1f3f6] mb-1.5">{f.title}</h3>
-                <p className="text-[13px] text-[#8a929e] leading-relaxed">{f.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ─── How It Works ───────────────────────────────────────────────── */}
-      <section id="how-it-works" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16">
-        <div className="mb-8 sm:mb-10">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#7c3aed] mb-3">
-            <Layers size={11} /> Deployment workflow
-          </div>
-          <h2 className="text-2xl sm:text-[32px] font-bold tracking-tight text-[#f1f3f6] mb-3">
-            From repository to production in four steps
-          </h2>
-          <p className="text-sm sm:text-[15px] text-[#9ba3af] max-w-[580px]">
-            Every deployment runs inside isolated Docker containers behind Traefik v3 with automated SSL and health verification.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {[
-            {
-              step: '01',
-              title: 'Connect & AI Analyze',
-              desc: 'Select a GitHub repository and let the AI Deploy Optimizer detect your framework, port, build commands, and faster-deploy tips.',
-            },
-            {
-              step: '02',
-              title: 'Blue-Green Container Build',
-              desc: 'Docker BuildKit builds and stages your new container with isolated env vars, cutting over only after health checks pass.',
-            },
-            {
-              step: '03',
-              title: 'Attach Data & Edge Services',
-              desc: 'Provision PostgreSQL, MySQL, Redis, or MongoDB, create MinIO S3 buckets, deploy V8 Edge Functions, and set up SMTP mail.',
-            },
-            {
-              step: '04',
-              title: 'Custom Domains & SSL',
-              desc: 'Bind custom domains with automatic Let’s Encrypt TLS, live container logs, real-time metrics, and branded 404 fallback.',
-            },
-          ].map((item) => (
-            <div key={item.step} className="bg-[#111318] border border-white/[0.07] rounded-xl p-5 space-y-2.5">
-              <div className="text-xs font-mono font-bold text-[#a78bfa]">{item.step}</div>
-              <h3 className="text-sm font-semibold text-[#f1f3f6]">{item.title}</h3>
-              <p className="text-[13px] text-[#8a929e] leading-relaxed">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ─── Security & Stack ───────────────────────────────────────────── */}
-      <section id="security" className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 sm:py-16 pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-[#111318] border border-white/[0.07] rounded-2xl p-6 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#10b981]">
-              <ShieldCheck size={12} /> Security &amp; Tenant Isolation
-            </div>
-            <h3 className="text-xl font-bold text-[#f1f3f6]">Built-in protection at every layer</h3>
-            <div className="space-y-2.5 text-[13px] text-[#9ba3af]">
-              {[
-                'Admin-approved onboarding & disposable/fake email blocking on signup',
-                'Strict team RBAC (OWNER, ADMIN, DEVELOPER, VIEWER) & HttpOnly JWT cookies',
-                'Tenant-isolated AI Assistant with prompt-injection & cross-tenant guardrails',
-                'Two-tier DDoS protection (Traefik rate limits + Redis sliding-window auto-ban)',
-                'SSRF-safe V8 isolated-vm Edge Functions & path-traversal-hardened S3 fallback',
-                'AES-256 encrypted disaster recovery snapshots to GitHub Releases or S3/R2',
-              ].map((point) => (
-                <div key={point} className="flex items-start gap-2.5">
-                  <div className="w-4 h-4 rounded-full bg-[#10b981]/15 flex items-center justify-center shrink-0 mt-0.5">
-                    <Check size={10} className="text-[#10b981]" />
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h3 className="text-base font-semibold text-[#1D1F20]">{plan.name}</h3>
+                    {plan.highlighted && <span className="cf-badge-accent">Recommended</span>}
                   </div>
-                  <span>{point}</span>
+                  <div className="flex items-baseline gap-1 mb-2">
+                    <span className="text-3xl font-bold text-[#1D1F20] tabular-nums">
+                      {plan.price}
+                    </span>
+                    {plan.period && (
+                      <span className="text-xs text-[#6B7280]">{plan.period}</span>
+                    )}
+                  </div>
+                  <p className="text-[13px] text-[#4A5568] mb-5">{plan.desc}</p>
+                  <ul className="space-y-2.5 mb-6">
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-[13px] text-[#1D1F20]">
+                        <Check size={15} className="text-[#16A34A] shrink-0 mt-0.5" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="bg-[#111318] border border-white/[0.07] rounded-2xl p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-[#a78bfa]">
-                <Server size={12} /> Open-Source Stack
+                <button
+                  type="button"
+                  onClick={onEnterApp}
+                  className={plan.highlighted ? 'cf-btn-primary w-full' : 'cf-btn-secondary w-full'}
+                >
+                  {plan.cta}
+                </button>
               </div>
-              <h3 className="text-xl font-bold text-[#f1f3f6]">100% self-hosted on your VPS</h3>
-              <p className="text-[13px] text-[#8a929e] leading-relaxed">
-                No vendor lock-in. Deploy the entire platform on any Ubuntu/Debian server with one command and manage everything from a unified control plane.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                {[
-                  'Next.js 16',
-                  'NestJS 11',
-                  'Prisma 7',
-                  'Traefik v3',
-                  'Docker BuildKit',
-                  'PostgreSQL',
-                  'MySQL',
-                  'Redis',
-                  'MongoDB 7',
-                  'MinIO S3',
-                  'NVIDIA NIM',
-                ].map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium text-zinc-300"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                onClick={onEnterApp}
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] text-white text-xs font-semibold transition-all cursor-pointer"
-              >
-                Open Control Plane <ArrowRight size={13} />
-              </button>
-              <a
-                href="https://github.com/SoleSet/KH-cloud"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 text-xs font-medium transition-all"
-              >
-                View Source on GitHub
-              </a>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ─── Footer ────────────────────────────────────────────────────── */}
-      <footer className="border-t border-white/[0.06] bg-[#0e1015] px-4 sm:px-6 py-8">
-        <div className="max-w-[1100px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+      {/* Footer */}
+      <footer className="bg-white py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-[7px] bg-gradient-to-br from-[#7c3aed] to-[#6d28d9] flex items-center justify-center">
-              <span className="text-[9px] font-extrabold text-white">KH</span>
-            </div>
-            <span className="text-[13px] text-[#6b7280]">© 2026 KH Cloud by SoleSet. All rights reserved.</span>
+            <img
+              src="/logo.png"
+              alt="KH Cloud"
+              className="w-6 h-6 rounded border border-[#E2E5E9]"
+            />
+            <span className="text-sm font-semibold text-[#1D1F20]">KH Cloud</span>
+            <span className="text-xs text-[#6B7280]">· Cloud Control Plane</span>
           </div>
-          <div className="flex flex-wrap justify-center gap-5">
-            <a
-              href="https://github.com/SoleSet/KH-cloud"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
-            >
-              GitHub
-            </a>
-            <a
-              href="https://github.com/SoleSet/KH-cloud/blob/main/SECURITY.md"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
-            >
-              Security
-            </a>
-            <a
-              href="https://github.com/SoleSet/KH-cloud/blob/main/CONTRIBUTING.md"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[13px] text-[#6b7280] hover:text-[#9ba3af] transition-colors"
-            >
-              Contributing
-            </a>
+          <div className="flex items-center gap-5 text-xs text-[#6B7280]">
+            <span className="inline-flex items-center gap-1.5">
+              <Activity size={13} className="text-[#16A34A]" />
+              All systems operational
+            </span>
+            <span>© {new Date().getFullYear()} KH Cloud</span>
           </div>
         </div>
       </footer>
