@@ -92,7 +92,7 @@ const markdownComponents: React.ComponentProps<typeof ReactMarkdown>['components
     </td>
   ),
   pre: ({ children }) => (
-    <pre className="bg-[#16191D] border border-[#262B33] rounded-md p-3 overflow-x-auto my-2 text-xs text-[#E2E8F0]">
+    <pre className="bg-[#FAFBFB] border border-[#E2E5E9] rounded-md p-3 overflow-x-auto my-2 text-xs text-[#1D1F20]">
       {children}
     </pre>
   ),
@@ -100,7 +100,7 @@ const markdownComponents: React.ComponentProps<typeof ReactMarkdown>['components
     const isBlock = Boolean(className?.includes('language-'));
     if (isBlock) {
       return (
-        <code className={`${className || ''} font-mono text-[#E2E8F0]`} {...props}>
+        <code className={`${className || ''} font-mono text-[#1D1F20]`} {...props}>
           {children}
         </code>
       );
@@ -295,7 +295,7 @@ export default function AiDeployChat() {
                   <div
                     className={`rounded-lg px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${
                       m.role === 'user'
-                        ? 'max-w-[85%] bg-[#1D1F20] text-white whitespace-pre-wrap'
+                        ? 'max-w-[85%] bg-[#F1F3F5] border border-[#E2E5E9] text-[#1D1F20] whitespace-pre-wrap'
                         : 'w-full bg-white border border-[#E2E5E9] text-[#1D1F20]'
                     }`}
                   >

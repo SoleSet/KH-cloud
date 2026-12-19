@@ -13,6 +13,7 @@ import {
   Menu,
   ChevronRight,
   Building2,
+  Sparkles,
 } from 'lucide-react';
 import { apiRequest, getDomainUrl } from '@/lib/api';
 
@@ -195,8 +196,18 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
           </div>
         </div>
 
-        {/* Right: Admin switch + User + Logout */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Right: AI trigger + Admin switch + User + Logout */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('kh-ai-open'))}
+            title="Open AI Deploy Assistant"
+            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-white hover:bg-[#FFF4ED] border border-[#E2E5E9] hover:border-[#F6821F]/40 text-[#4A5568] hover:text-[#C25700] text-xs font-medium transition-colors"
+          >
+            <Sparkles size={13} className="text-[#F6821F]" />
+            <span className="hidden lg:inline">AI Assistant</span>
+          </button>
+
           {user?.role === 'ADMIN' && (
             <button
               type="button"
@@ -210,9 +221,15 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
           )}
 
           {user && (
-            <div className="hidden md:flex flex-col items-end leading-tight">
-              <span className="text-[13px] font-medium text-[#1D1F20]">{user.name}</span>
-              <span className="text-[11px] text-[#6B7280]">{user.email}</span>
+            <div className="hidden md:flex items-center gap-2.5 pl-2 border-l border-[#E2E5E9]">
+              <div className="flex flex-col items-end leading-tight">
+                <span className="text-[12.5px] font-medium text-[#1D1F20]">{user.name}</span>
+                <span className="text-[11px] text-[#6B7280]">{user.email}</span>
+              </div>
+              <div className="relative w-8 h-8 rounded-full bg-[#FFF4ED] border border-[#F6821F]/30 text-[#C25700] text-xs font-semibold flex items-center justify-center shrink-0">
+                {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#16A34A] ring-2 ring-white" />
+              </div>
             </div>
           )}
 

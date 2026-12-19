@@ -1995,7 +1995,7 @@ export default function ProjectsTab() {
                             padding: '0 16px',
                             borderRadius: '7px',
                             backgroundColor: '#f6821f',
-                            border: '1px solid rgba(255,255,255,0.2)',
+                            border: '1px solid #e2e5e9',
                             color: '#fff',
                             fontSize: '12px',
                             fontWeight: 600,
@@ -2075,7 +2075,7 @@ export default function ProjectsTab() {
                           envVars.map(env => (
                             <div key={env.key} style={{ display: 'flex', alignItems: 'center', minHeight: '44px', padding: '8px 12px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', gap: '12px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                                <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: env.isSecret ? 'rgba(245,158,11,0.1)' : 'rgba(255,255,255,0.05)', color: env.isSecret ? '#f59e0b' : '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: env.isSecret ? 'rgba(245,158,11,0.1)' : '#f1f3f5', color: env.isSecret ? '#f59e0b' : '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                   {env.isSecret ? 'secret' : 'plain'}
                                 </span>
                               </div>
@@ -2162,7 +2162,7 @@ export default function ProjectsTab() {
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
                               {[{ l: 'Type', v: 'A', c: '#f59e0b' }, { l: 'Name / Host', v: dtype === 'www' ? 'www' : '@', c: '#1d1f20' }, { l: 'Value / IPv4', v: '204.168.147.13', c: '#22c55e' }].map((f, i) => (
-                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid #f1f3f5' : 'none' }}>
                                   <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
                                   <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
                                 </div>
@@ -2179,7 +2179,7 @@ export default function ProjectsTab() {
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
                               {[{ l: 'Type', v: 'CNAME', c: '#c25700' }, { l: 'Name / Host', v: nameLabel, c: '#1d1f20' }, { l: 'Value / Target', v: `cloud.${getBaseDomain()}`, c: '#22c55e' }].map((f, i) => (
-                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid #f1f3f5' : 'none' }}>
                                   <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
                                   <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
                                 </div>
@@ -2217,7 +2217,7 @@ export default function ProjectsTab() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                   <a href={`https://${dom.hostname}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20', textDecoration: 'none', transition: 'all 0.12s' }} className="hover:text-[#F6821F]">{dom.hostname}</a>
                                   {isSystem && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(246,130,31,0.1)', color: '#c25700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>free subdomain</span>}
-                                  {dom.isCustom && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.05)', color: '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>custom domain</span>}
+                                  {dom.isCustom && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#f1f3f5', color: '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>custom domain</span>}
                                 </div>
                                 <div style={{ fontSize: '11px', color: isPending ? '#f59e0b' : isActive ? '#22c55e' : '#ef4444', marginTop: '3px' }}>
                                   {isPending ? '⟳ Provisioning SSL certificate & routing...' : isActive ? '✓ HTTPS Active' : '⚠ Verification / SSL pending'}
@@ -2227,7 +2227,7 @@ export default function ProjectsTab() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <button onClick={() => handleVerifyDomain(dom.id)} disabled={verifyingDomainId === dom.id}
                                     style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid rgba(246,130,31,0.3)', backgroundColor: 'rgba(246,130,31,0.08)', color: '#c25700', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: verifyingDomainId === dom.id ? 0.5 : 1 }}
-                                    className="hover:bg-violet-600/20"
+                                    className="hover:bg-[#FFF4ED]"
                                   >
                                     {verifyingDomainId === dom.id ? 'Checking...' : 'Check SSL'}
                                   </button>
@@ -2280,7 +2280,7 @@ export default function ProjectsTab() {
                               <defs><linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#818cf8" stopOpacity={0.25}/><stop offset="95%" stopColor="#818cf8" stopOpacity={0}/></linearGradient></defs>
                               <XAxis dataKey="time" stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
                               <YAxis stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
+                              <Tooltip contentStyle={{ background: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
                               <Area type="monotone" dataKey="value" stroke="#818cf8" fillOpacity={1} fill="url(#colorCpu)" strokeWidth={1.5} />
                             </AreaChart>
                           </RechartsContainer>
@@ -2311,7 +2311,7 @@ export default function ProjectsTab() {
                               <defs><linearGradient id="colorRam" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#c084fc" stopOpacity={0.25}/><stop offset="95%" stopColor="#c084fc" stopOpacity={0}/></linearGradient></defs>
                               <XAxis dataKey="time" stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
                               <YAxis stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <Tooltip contentStyle={{ background: '#0a0a0c', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
+                              <Tooltip contentStyle={{ background: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
                               <Area type="monotone" dataKey="value" stroke="#c084fc" fillOpacity={1} fill="url(#colorRam)" strokeWidth={1.5} />
                             </AreaChart>
                           </RechartsContainer>
@@ -2326,7 +2326,7 @@ export default function ProjectsTab() {
                     <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', fontSize: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ color: '#6b7280' }}>Container:</span>
-                        <code style={{ color: '#1d1f20', backgroundColor: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>
+                        <code style={{ color: '#1d1f20', backgroundColor: '#f1f3f5', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>
                           {metrics.live.container || 'Not running'}
                         </code>
                       </div>
@@ -2532,7 +2532,7 @@ export default function ProjectsTab() {
                             fontSize: '11px',
                             fontWeight: 600,
                             boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
-                            border: '1px solid rgba(255,255,255,0.2)',
+                            border: '1px solid #e2e5e9',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -2540,7 +2540,7 @@ export default function ProjectsTab() {
                             zIndex: 20,
                             transition: 'all 0.15s ease',
                           }}
-                          className="hover:bg-violet-600 active:scale-95"
+                          className="hover:bg-[#E06D0B] active:scale-95"
                         >
                           <ArrowDown size={12} /> Auto-scroll paused • Scroll to bottom
                         </button>
@@ -2554,7 +2554,7 @@ export default function ProjectsTab() {
                           alignItems: 'center',
                           borderTop: '1px solid #e2e5e9',
                           padding: '8px 12px',
-                          backgroundColor: '#0d0f14',
+                          backgroundColor: '#fafbfc',
                           gap: '10px',
                         }}
                       >
@@ -2585,7 +2585,7 @@ export default function ProjectsTab() {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '6px',
-                              backgroundColor: consoleInput.trim() && !consoleRunning ? '#f6821f' : 'rgba(255,255,255,0.05)',
+                              backgroundColor: consoleInput.trim() && !consoleRunning ? '#f6821f' : '#f1f3f5',
                               border: 'none',
                               color: consoleInput.trim() && !consoleRunning ? '#fff' : '#4b5563',
                               fontSize: '11px',
@@ -2637,7 +2637,7 @@ export default function ProjectsTab() {
                             fontFamily: 'monospace',
                             cursor: 'pointer',
                           }}
-                          className="hover:bg-violet-600/20 hover:text-violet-300"
+                          className="hover:bg-[#FFF4ED] hover:text-[#C25700]"
                         >
                           clear
                         </button>
@@ -2651,7 +2651,7 @@ export default function ProjectsTab() {
                       ))}
                       {terminalRunning && <div style={{ color: '#6b7280', display: 'flex', alignItems: 'center', gap: '8px' }}><Loader2 size={11} className="animate-spin" /> Executing...</div>}
                     </div>
-                    <form onSubmit={handleTerminalSubmit} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid #e2e5e9', padding: '8px 14px', backgroundColor: '#0a0b0e', gap: '8px' }}>
+                    <form onSubmit={handleTerminalSubmit} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid #e2e5e9', padding: '8px 14px', backgroundColor: '#fafbfc', gap: '8px' }}>
                       <span style={{ color: '#22c55e', fontFamily: 'monospace', fontSize: '13px', fontWeight: 700, userSelect: 'none' }}>❯</span>
                       <input type="text" value={terminalInput} onChange={e => setTerminalInput(e.target.value)} placeholder="Type shell command or input to running container..." disabled={terminalRunning}
                         style={{ flex: 1, backgroundColor: 'transparent', border: 'none', outline: 'none', color: '#1d1f20', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px' }} />
@@ -2661,7 +2661,7 @@ export default function ProjectsTab() {
                         style={{
                           padding: '4px 10px',
                           borderRadius: '6px',
-                          backgroundColor: terminalInput.trim() && !terminalRunning ? '#f6821f' : 'rgba(255,255,255,0.05)',
+                          backgroundColor: terminalInput.trim() && !terminalRunning ? '#f6821f' : '#f1f3f5',
                           border: 'none',
                           color: terminalInput.trim() && !terminalRunning ? '#fff' : '#4b5563',
                           fontSize: '11px',
@@ -2764,20 +2764,20 @@ export default function ProjectsTab() {
             </div>
 
             {/* Stepper indicator (Railway Style) */}
-            <div className="px-6 py-4 bg-[#0d0e12] border-b border-[#E2E5E9] flex items-center justify-between shrink-0 text-[10px] font-bold tracking-wider uppercase">
+            <div className="px-6 py-4 bg-[#fafbfc] border-b border-[#E2E5E9] flex items-center justify-between shrink-0 text-[10px] font-bold tracking-wider uppercase">
               <div className="flex items-center gap-6 w-full justify-around">
                 <span className={`flex items-center gap-1.5 ${wizardStep === 1 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 1 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>1</span>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 1 ? 'bg-[#FFF4ED] text-[#F6821F] border border-[#F6821F]/30' : 'bg-[#F1F3F5] text-[#6B7280] border border-[#E2E5E9]'}`}>1</span>
                   Import Repo
                 </span>
                 <span className="h-px bg-[#F7F8FA] flex-1 max-w-[40px]" />
                 <span className={`flex items-center gap-1.5 ${wizardStep === 2 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 2 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>2</span>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 2 ? 'bg-[#FFF4ED] text-[#F6821F] border border-[#F6821F]/30' : 'bg-[#F1F3F5] text-[#6B7280] border border-[#E2E5E9]'}`}>2</span>
                   Configure
                 </span>
                 <span className="h-px bg-[#F7F8FA] flex-1 max-w-[40px]" />
                 <span className={`flex items-center gap-1.5 ${wizardStep === 3 ? 'text-[#F6821F] font-extrabold' : 'text-[#6B7280]'}`}>
-                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 3 ? 'bg-violet-500/20 text-[#F6821F] border border-[#F6821F]/30' : 'bg-zinc-800 text-zinc-600'}`}>3</span>
+                  <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] ${wizardStep === 3 ? 'bg-[#FFF4ED] text-[#F6821F] border border-[#F6821F]/30' : 'bg-[#F1F3F5] text-[#6B7280] border border-[#E2E5E9]'}`}>3</span>
                   Environment
                 </span>
               </div>
@@ -2800,19 +2800,19 @@ export default function ProjectsTab() {
                         value={newProjectName}
                         onChange={(e) => setNewProjectName(e.target.value)}
                         placeholder="e.g. acme-landing-page"
-                        className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
+                        className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
                       />
                     </div>
 
                     {/* Mode Segmented Controls */}
-                    <div className="flex items-center gap-2 p-1 bg-white/[0.02] border border-[#E2E5E9] rounded-xl">
+                    <div className="flex items-center gap-2 p-1 bg-[#FAFBFB] border border-[#E2E5E9] rounded-xl">
                       <button
                         type="button"
                         onClick={() => setImportMode('browse')}
                         className={`flex-1 h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           importMode === 'browse'
-                            ? 'bg-[#F6821F] text-[#1D1F20] shadow-lg shadow-purple-500/20'
-                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-white/[0.02]'
+                            ? 'bg-[#F6821F] text-white shadow-lg shadow-none'
+                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#FAFBFB]'
                         }`}
                       >
                         <Github size={13} />
@@ -2823,8 +2823,8 @@ export default function ProjectsTab() {
                         onClick={() => setImportMode('direct')}
                         className={`flex-1 h-8 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                           importMode === 'direct'
-                            ? 'bg-[#F6821F] text-[#1D1F20] shadow-lg shadow-purple-500/20'
-                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-white/[0.02]'
+                            ? 'bg-[#F6821F] text-white shadow-lg shadow-none'
+                            : 'text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#FAFBFB]'
                         }`}
                       >
                         <Link2 size={13} />
@@ -2885,7 +2885,7 @@ export default function ProjectsTab() {
                           type="button"
                           disabled={!directGitUrl.trim() || detectingProject}
                           onClick={handleImportDirectGit}
-                          className="w-full h-10 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-600/20"
+                          className="w-full h-10 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white font-bold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-none"
                         >
                           {detectingProject ? (
                             <>
@@ -2918,7 +2918,7 @@ export default function ProjectsTab() {
                               type="button"
                               onClick={() => openGithubAppInstall('install')}
                               disabled={githubConnecting}
-                              className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] text-xs font-bold transition-all shadow-lg shadow-purple-500/20 active:scale-95 duration-100 flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                              className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white text-xs font-bold transition-all shadow-lg shadow-none active:scale-95 duration-100 flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                             >
                               {githubConnecting ? (
                                 <>
@@ -2933,8 +2933,8 @@ export default function ProjectsTab() {
                               )}
                             </button>
                             {(githubConnecting || githubLoading) && (
-                              <p className="text-[10px] text-zinc-600 mt-3 flex items-center gap-1.5 justify-center">
-                                <Loader2 size={11} className="animate-spin text-purple-500" />
+                              <p className="text-[10px] text-[#6B7280] mt-3 flex items-center gap-1.5 justify-center">
+                                <Loader2 size={11} className="animate-spin text-[#F6821F]" />
                                 {githubConnecting
                                   ? 'Complete install in the GitHub window — this will update automatically.'
                                   : 'Checking installation status...'}
@@ -2950,7 +2950,7 @@ export default function ProjectsTab() {
                                 <button
                                   type="button"
                                   onClick={() => setAccountDropdownOpen(!accountDropdownOpen)}
-                                  className="flex items-center gap-2.5 min-w-0 flex-1 hover:bg-white/[0.02] p-1.5 rounded-lg transition-all text-left group"
+                                  className="flex items-center gap-2.5 min-w-0 flex-1 hover:bg-[#FAFBFB] p-1.5 rounded-lg transition-all text-left group"
                                 >
                                   <div className="w-7 h-7 rounded-lg bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center shrink-0 overflow-hidden">
                                     {selectedInstallationId === 'all' ? (
@@ -3001,7 +3001,7 @@ export default function ProjectsTab() {
                                   <button
                                     type="button"
                                     onClick={() => openGithubAppInstall('install')}
-                                    className="text-[10px] text-[#4A5568] hover:text-[#1D1F20] font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] hover:border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-white/[0.02] hover:bg-white/[0.04]"
+                                    className="text-[10px] text-[#4A5568] hover:text-[#1D1F20] font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] hover:border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-[#FAFBFB] hover:bg-white/[0.04]"
                                     title="Connect another GitHub organization or account"
                                   >
                                     <Plus size={11} className="text-[#F6821F]" />
@@ -3010,7 +3010,7 @@ export default function ProjectsTab() {
                                   <button
                                     type="button"
                                     onClick={() => fetchGithubRepos()}
-                                    className="text-[10px] text-[#F6821F] hover:text-violet-300 font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-white/[0.02]"
+                                    className="text-[10px] text-[#F6821F] hover:text-[#C25700] font-semibold transition-colors flex items-center gap-1 border border-[#E2E5E9] rounded-lg px-2.5 py-1.5 bg-[#FAFBFB]"
                                     title="Refresh repositories"
                                   >
                                     <RefreshCw size={11} className={githubLoading ? 'animate-spin' : ''} />
@@ -3025,7 +3025,7 @@ export default function ProjectsTab() {
                                     className="fixed inset-0 z-40"
                                     onClick={() => setAccountDropdownOpen(false)}
                                   />
-                                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-[#E2E5E9] bg-[#12131a] shadow-2xl p-2 space-y-1 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100">
+                                  <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-[#E2E5E9] bg-[#fafbfc] shadow-2xl p-2 space-y-1 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100">
                                     <div className="px-2.5 py-1 text-[9px] font-bold text-[#6B7280] uppercase tracking-wider">
                                       Switch Account or Organization
                                     </div>
@@ -3041,7 +3041,7 @@ export default function ProjectsTab() {
                                       }`}
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="w-6 h-6 rounded-md bg-purple-500/20 flex items-center justify-center shrink-0">
+                                        <div className="w-6 h-6 rounded-md bg-[#FFF4ED] flex items-center justify-center shrink-0">
                                           <Globe size={12} className="text-[#F6821F]" />
                                         </div>
                                         <div className="min-w-0">
@@ -3142,7 +3142,7 @@ export default function ProjectsTab() {
                                 placeholder="Search repositories..."
                                 value={repoSearch}
                                 onChange={(e) => setRepoSearch(e.target.value)}
-                                className="w-full h-10 px-3 pl-9 rounded-xl border border-[#E2E5E9] bg-white/[0.02] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
+                                className="w-full h-10 px-3 pl-9 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] hover:border-[#E2E5E9] focus:border-[#F6821F]/50 text-xs text-[#1D1F20] placeholder-zinc-600 focus:outline-none transition-all"
                               />
                               <Search size={14} className="absolute left-3 top-3 text-[#6B7280]" />
                             </div>
@@ -3150,13 +3150,13 @@ export default function ProjectsTab() {
                             {/* Repo list container */}
                             {githubLoading ? (
                               <div className="h-40 flex flex-col items-center justify-center text-[#6B7280] text-xs">
-                                <Loader2 className="w-6 h-6 animate-spin text-purple-500 mb-2" />
+                                <Loader2 className="w-6 h-6 animate-spin text-[#F6821F] mb-2" />
                                 Loading your repositories...
                               </div>
                             ) : githubRepos.length === 0 ? (
                               <div className="h-40 flex flex-col items-center justify-center text-[#6B7280] text-xs text-center border border-[#E2E5E9] rounded-xl bg-white/[0.01] p-6">
                                 <p className="font-semibold text-[#6B7280]">No repositories found</p>
-                                <p className="text-[10px] text-zinc-600 mt-1 max-w-[280px] leading-relaxed">
+                                <p className="text-[10px] text-[#6B7280] mt-1 max-w-[280px] leading-relaxed">
                                   Grant KH Cloud access to repositories on GitHub, or switch to another organization.
                                 </p>
                                 <div className="flex gap-3 mt-3">
@@ -3189,8 +3189,8 @@ export default function ProjectsTab() {
                                       key={repo.fullName}
                                       className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
                                         selectedRepo === repo.fullName
-                                          ? 'border-[#F6821F]/50 bg-purple-500/[0.03]'
-                                          : 'border-[#E2E5E9] bg-white/[0.01] hover:border-[#E2E5E9] hover:bg-white/[0.02]'
+                                          ? 'border-[#F6821F]/50 bg-[#FFF4ED]'
+                                          : 'border-[#E2E5E9] bg-white/[0.01] hover:border-[#E2E5E9] hover:bg-[#FAFBFB]'
                                       }`}
                                     >
                                       <div className="min-w-0 flex items-center gap-3">
@@ -3297,7 +3297,7 @@ export default function ProjectsTab() {
                           required
                           value={selectedBranch}
                           onChange={(e) => setSelectedBranch(e.target.value)}
-                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -3307,17 +3307,17 @@ export default function ProjectsTab() {
                           required
                           value={port}
                           onChange={(e) => setPort(parseInt(e.target.value))}
-                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                         />
                       </div>
                     </div>
 
                     {/* AI Auto-Analyze & Faster Deploy Guidance */}
-                    <div className="rounded-xl border border-[#F6821F]/20 bg-purple-500/[0.06] p-3.5 space-y-3">
+                    <div className="rounded-xl border border-[#F6821F]/20 bg-[#FFF4ED] p-3.5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <Sparkles size={14} className="text-[#F6821F]" />
-                          <span className="text-xs font-bold text-purple-200">AI Deploy Optimizer</span>
+                          <span className="text-xs font-bold text-[#1D1F20]">AI Deploy Optimizer</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -3359,7 +3359,7 @@ export default function ProjectsTab() {
                       {aiRepoAnalysis && (
                         <div className="space-y-2 text-[11px] text-[#4A5568] border-t border-[#F6821F]/15 pt-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-purple-300">
+                            <span className="font-semibold text-[#C25700]">
                               Detected: {aiRepoAnalysis.framework} (Port {aiRepoAnalysis.port})
                             </span>
                           </div>
@@ -3376,7 +3376,7 @@ export default function ProjectsTab() {
                           {Array.isArray(aiRepoAnalysis.recommendedSnippets) &&
                             aiRepoAnalysis.recommendedSnippets.map((snip: any, sIdx: number) => (
                               <div key={sIdx} className="rounded-lg bg-[#F7F8FA] border border-[#E2E5E9] p-2 space-y-1">
-                                <div className="flex items-center justify-between text-[10px] text-purple-300 font-semibold">
+                                <div className="flex items-center justify-between text-[10px] text-[#C25700] font-semibold">
                                   <span>Add `{snip.filename}` to deploy faster</span>
                                   <button
                                     type="button"
@@ -3398,7 +3398,7 @@ export default function ProjectsTab() {
                       <button
                         type="button"
                         onClick={() => setBuildSettingsOpen(!buildSettingsOpen)}
-                        className="w-full h-11 px-4 flex items-center justify-between text-xs font-bold text-[#4A5568] hover:bg-white/[0.02] transition-all"
+                        className="w-full h-11 px-4 flex items-center justify-between text-xs font-bold text-[#4A5568] hover:bg-[#FAFBFB] transition-all"
                       >
                         <span className="flex items-center gap-2">
                           ⚡ Build and Output Settings
@@ -3407,7 +3407,7 @@ export default function ProjectsTab() {
                       </button>
                       
                       {buildSettingsOpen && (
-                        <div className="p-4 border-t border-[#E2E5E9] space-y-4 bg-black/[0.15]">
+                        <div className="p-4 border-t border-[#E2E5E9] space-y-4 bg-[#FAFBFB]">
                           
                           <div className="space-y-1.5">
                             <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Root Directory</label>
@@ -3417,7 +3417,7 @@ export default function ProjectsTab() {
                                 placeholder="e.g. frontend (leave blank for root)"
                                 value={rootDir}
                                 onChange={(e) => setRootDir(e.target.value)}
-                                className="flex-1 h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                className="flex-1 h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                               <button
                                 type="button"
@@ -3427,7 +3427,7 @@ export default function ProjectsTab() {
                               >
                                 {detectingProject ? (
                                   <>
-                                    <Loader2 size={10} className="animate-spin text-purple-500" />
+                                    <Loader2 size={10} className="animate-spin text-[#F6821F]" />
                                     Scanning...
                                   </>
                                 ) : 'Detect Config'}
@@ -3442,7 +3442,7 @@ export default function ProjectsTab() {
                               required
                               value={installCommand}
                               onChange={(e) => setInstallCommand(e.target.value)}
-                              className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                              className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                             />
                           </div>
 
@@ -3454,7 +3454,7 @@ export default function ProjectsTab() {
                                 required
                                 value={buildCommand}
                                 onChange={(e) => setBuildCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                             </div>
                             <div className="space-y-1.5">
@@ -3464,7 +3464,7 @@ export default function ProjectsTab() {
                                 required
                                 value={startCommand}
                                 onChange={(e) => setStartCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
                               />
                             </div>
                           </div>
@@ -3483,7 +3483,7 @@ export default function ProjectsTab() {
                       <button
                         type="button"
                         onClick={() => setWizardStep(3)}
-                        className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] font-bold text-xs active:scale-95 shadow-lg shadow-purple-500/10 transition-all"
+                        className="h-9 px-5 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white font-bold text-xs active:scale-95 shadow-lg shadow-none transition-all"
                       >
                         Configure Environment
                       </button>
@@ -3504,7 +3504,7 @@ export default function ProjectsTab() {
                         value={rawEnvText}
                         onChange={(e) => setRawEnvText(e.target.value)}
                         placeholder="DATABASE_URL=postgresql://user:pass@host/db&#10;PORT=3000&#10;API_KEY=mysecretkey"
-                        className="w-full h-36 p-3.5 rounded-xl border border-[#E2E5E9] bg-white/[0.02] text-xs font-mono text-[#1D1F20] placeholder-zinc-700 resize-none focus:outline-none focus:border-[#F6821F]/50 focus:bg-white/[0.03] transition-all"
+                        className="w-full h-36 p-3.5 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-mono text-[#1D1F20] placeholder-zinc-700 resize-none focus:outline-none focus:border-[#F6821F]/50 focus:bg-white/[0.03] transition-all"
                       />
                     </div>
 
@@ -3513,7 +3513,7 @@ export default function ProjectsTab() {
                         <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Parsed Key-Value Pairs ({parsedEnvVars.length})</label>
                         <div className="max-h-36 overflow-y-auto border border-[#E2E5E9] rounded-xl p-3 bg-[#F7F8FA] space-y-1.5 pr-1 custom-scrollbar">
                           {parsedEnvVars.map((ev, idx) => (
-                            <div key={idx} className="flex items-center justify-between text-[10px] bg-white/[0.02] border border-[#E2E5E9] px-3 py-1.5 rounded-lg">
+                            <div key={idx} className="flex items-center justify-between text-[10px] bg-[#FAFBFB] border border-[#E2E5E9] px-3 py-1.5 rounded-lg">
                               <span className="font-mono text-[#F6821F] font-bold">{ev.key}</span>
                               <span className="font-mono text-[#6B7280] truncate max-w-[220px]">{ev.value}</span>
                             </div>
@@ -3532,7 +3532,7 @@ export default function ProjectsTab() {
                       </button>
                       <button
                         type="submit"
-                        className="h-9 px-6 rounded-xl bg-[#F6821F] hover:bg-purple-700 text-[#1D1F20] font-bold text-xs active:scale-95 shadow-xl shadow-purple-500/20 transition-all flex items-center gap-1.5"
+                        className="h-9 px-6 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-white font-bold text-xs active:scale-95 shadow-xl shadow-none transition-all flex items-center gap-1.5"
                       >
                         🚀 Deploy Container
                       </button>
@@ -3547,7 +3547,7 @@ export default function ProjectsTab() {
 
       {/* Deployment Logs Console Modal */}
       {logsOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-6">
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="rounded-2xl max-w-3xl w-full h-[500px] border border-[#E2E5E9] shadow-2xl flex flex-col overflow-hidden">
             <div className="h-14 border-b border-[#E2E5E9] px-6 flex items-center justify-between shrink-0 bg-[#F7F8FA]">
               <div className="flex items-center gap-2">
@@ -3566,7 +3566,7 @@ export default function ProjectsTab() {
                 ✕
               </button>
             </div>
-            <div className="flex-1 bg-[#020203] p-6 font-mono text-[10px] text-[#4A5568] overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
+            <div className="flex-1 bg-[#fafbfc] p-6 font-mono text-[10px] text-[#4A5568] overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
               {buildLogs || 'Awaiting log feed...'}
             </div>
           </div>
@@ -3575,7 +3575,7 @@ export default function ProjectsTab() {
 
       {/* Delete Project Confirmation Modal */}
       {deleteConfirmOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-6">
           <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="p-6 rounded-2xl max-w-md w-full border border-[#E2E5E9] shadow-2xl space-y-4 text-left">
             <h3 className="text-sm font-bold text-[#DC2626]">Delete Project</h3>
             <p className="text-[11px] text-[#6B7280] leading-relaxed">

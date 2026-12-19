@@ -180,14 +180,14 @@ export default function AuthPage({ onBack, onAuthSuccess }: AuthPageProps) {
               <div>
                 <label className="cf-label">Full name</label>
                 <div className="relative">
-                  <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                  <User size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Alex Mercer"
-                    className="cf-input pl-9 h-10"
+                    className="cf-input pl-10 h-10"
                   />
                 </div>
               </div>
@@ -196,14 +196,14 @@ export default function AuthPage({ onBack, onAuthSuccess }: AuthPageProps) {
             <div>
               <label className="cf-label">Email address</label>
               <div className="relative">
-                <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="cf-input pl-9 h-10"
+                  className="cf-input pl-10 h-10"
                 />
               </div>
             </div>
@@ -211,14 +211,14 @@ export default function AuthPage({ onBack, onAuthSuccess }: AuthPageProps) {
             <div>
               <label className="cf-label">Password</label>
               <div className="relative">
-                <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="cf-input pl-9 pr-10 h-10"
+                  className="cf-input pl-10 pr-10 h-10"
                 />
                 <button
                   type="button"

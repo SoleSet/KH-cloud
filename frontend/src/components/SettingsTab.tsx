@@ -10,9 +10,9 @@ import {
   Check,
   AlertCircle,
   Loader2,
-  Settings,
   Hash,
 } from 'lucide-react';
+import { PageHeader } from './ui';
 
 export default function SettingsTab() {
   const { user, setUser } = useAppStore();
@@ -111,349 +111,172 @@ export default function SettingsTab() {
   };
 
   return (
-    <div className="rw-page">
-      {/* Page header */}
-      <div className="rw-page-header">
-        <div>
-          <h1 className="rw-page-title">User Settings</h1>
-          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-            Manage account settings, webhook integrations, and notification
-            preferences.
-          </p>
-        </div>
-      </div>
+    <div className="cf-page">
+      <PageHeader
+        title="Settings"
+        subtitle="Manage account preferences, webhook integrations, and real-time notification rules."
+      />
 
-      {/* Content */}
-      <div className="rw-page-content">
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '900px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '24px',
-          }}
-        >
-          {/* Form */}
-          <form
-            onSubmit={handleSave}
-            style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
-          >
-            {/* Status alerts */}
-            {successMsg && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                  border: '1px solid rgba(34, 197, 94, 0.25)',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  color: '#22c55e',
-                  fontSize: '13px',
-                }}
-              >
-                <Check size={16} />
-                <span>{successMsg}</span>
+      <div className="cf-page-content">
+        <form onSubmit={handleSave} className="max-w-5xl space-y-6">
+          {/* Status Alerts */}
+          {successMsg && (
+            <div className="flex items-center gap-2.5 bg-[#F0FDF4] border border-[#BBF7D0] px-4 py-3 rounded-md text-[#16A34A] text-[13px] font-medium">
+              <Check size={16} className="shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="flex items-center gap-2.5 bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 rounded-md text-[#DC2626] text-[13px] font-medium">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Profile Summary Section (Cloudflare 2-column row) */}
+          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+              <h2 className="text-sm font-semibold text-[#1D1F20]">Account Profile</h2>
+              <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">
+                Your identity across all KH Cloud workspaces and audit logs.
+              </p>
+            </div>
+            <div className="lg:col-span-8 p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="cf-label">Display Name</label>
+                <input type="text" value={user?.name || ''} disabled className="cf-input" />
               </div>
-            )}
-
-            {errorMsg && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  color: '#ef4444',
-                  fontSize: '13px',
-                }}
-              >
-                <AlertCircle size={16} />
-                <span>{errorMsg}</span>
+              <div>
+                <label className="cf-label">Email Address</label>
+                <input type="email" value={user?.email || ''} disabled className="cf-input" />
               </div>
-            )}
+            </div>
+          </div>
 
-            {/* Discord webhook section */}
-            <div
-              style={{
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e5e9',
-                borderRadius: '12px',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(246,130,31,0.12)',
-                    border: '1px solid rgba(246,130,31,0.2)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Bell size={16} style={{ color: '#f6821f' }} />
-                </div>
-                <div>
-                  <h3
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      color: '#1d1f20',
-                    }}
-                  >
-                    Discord Integration
-                  </h3>
-                  <p style={{ fontSize: '12px', color: '#6b7280' }}>
-                    Receive real-time updates directly to your Discord channel.
-                  </p>
-                </div>
+          {/* Discord Webhook Section (Cloudflare 2-column row) */}
+          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+              <div className="flex items-center gap-2 mb-1">
+                <Bell size={15} className="text-[#F6821F]" />
+                <h2 className="text-sm font-semibold text-[#1D1F20]">Discord Integration</h2>
               </div>
-
-              {/* Webhook input */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="rw-label">Discord Webhook URL</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <div style={{ position: 'relative', flex: 1 }}>
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: '12px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: '#4b5563',
-                        display: 'flex',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Hash size={14} />
-                    </span>
+              <p className="text-xs text-[#6B7280] leading-relaxed">
+                Receive real-time deployment, database, and error alerts directly in your Discord channel.
+              </p>
+            </div>
+            <div className="lg:col-span-8 p-5 sm:p-6 space-y-4">
+              <div>
+                <label className="cf-label">Discord Webhook URL</label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Hash size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
                     <input
                       type="url"
                       value={webhookUrl}
                       onChange={(e) => setWebhookUrl(e.target.value)}
                       placeholder="https://discord.com/api/webhooks/..."
-                      className="rw-input"
-                      style={{ paddingLeft: '32px', width: '100%' }}
+                      className="cf-input pl-9"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={testing || !webhookUrl}
                     onClick={handleSendTest}
-                    className="rw-btn-secondary"
-                    style={{
-                      whiteSpace: 'nowrap',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
+                    className="cf-btn-secondary shrink-0"
                   >
-                    {testing ? (
-                      <Loader2 size={13} className="animate-spin" />
-                    ) : (
-                      <Send size={13} />
-                    )}
-                    Test
+                    {testing ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                    <span>Send Test</span>
                   </button>
                 </div>
-                <p style={{ fontSize: '11px', color: '#4b5563', marginTop: '2px' }}>
-                  Provide a webhook URL created in your Discord channel's
-                  Integrations settings.
+                <p className="text-xs text-[#6B7280] mt-1.5">
+                  Create a webhook in your Discord channel under Integrations → Webhooks.
                 </p>
               </div>
 
-              {/* Test result display */}
               {testResult && (
                 <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    backgroundColor: testResult.success
-                      ? 'rgba(34, 197, 94, 0.08)'
-                      : 'rgba(239, 68, 68, 0.08)',
-                    border: testResult.success
-                      ? '1px solid rgba(34, 197, 94, 0.15)'
-                      : '1px solid rgba(239, 68, 68, 0.15)',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    color: testResult.success ? '#22c55e' : '#ef4444',
-                  }}
+                  className={`flex items-center gap-2 px-3.5 py-2.5 rounded-md border text-xs font-medium ${
+                    testResult.success
+                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
+                      : 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                  }`}
                 >
-                  {testResult.success ? (
-                    <Check size={14} />
-                  ) : (
-                    <AlertCircle size={14} />
-                  )}
+                  {testResult.success ? <Check size={14} /> : <AlertCircle size={14} />}
                   <span>{testResult.msg}</span>
                 </div>
               )}
+            </div>
+          </div>
 
-              {/* Notification Toggles */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
-                  marginTop: '10px',
-                  borderTop: '1px solid #e2e5e9',
-                  paddingTop: '16px',
-                }}
-              >
+          {/* Notification Preferences Section */}
+          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+              <h2 className="text-sm font-semibold text-[#1D1F20]">Notification Events</h2>
+              <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">
+                Choose which platform events trigger webhook notifications.
+              </p>
+            </div>
+            <div className="lg:col-span-8 divide-y divide-[#E5E7EB]">
+              {[
+                {
+                  id: 'deploys',
+                  label: 'Deployments',
+                  desc: 'Notify when builds start, succeed, or fail.',
+                  value: notifyDeploys,
+                  setter: setNotifyDeploys,
+                },
+                {
+                  id: 'databases',
+                  label: 'Databases',
+                  desc: 'Notify on database creation, deletion, or status changes.',
+                  value: notifyDatabases,
+                  setter: setNotifyDatabases,
+                },
+                {
+                  id: 'errors',
+                  label: 'Errors & Failures',
+                  desc: 'Receive alerts when builds fail or containers crash.',
+                  value: notifyErrors,
+                  setter: setNotifyErrors,
+                },
+              ].map((item) => (
                 <div
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    color: '#4b5563',
-                  }}
+                  key={item.id}
+                  className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4"
                 >
-                  Notification Preferences
-                </div>
-
-                {[
-                  {
-                    id: 'deploys',
-                    label: 'Deployments',
-                    desc: 'Notify when builds start, complete successfully, or fail.',
-                    value: notifyDeploys,
-                    setter: setNotifyDeploys,
-                  },
-                  {
-                    id: 'databases',
-                    label: 'Databases',
-                    desc: 'Notify on database creation, deletion, or online status.',
-                    value: notifyDatabases,
-                    setter: setNotifyDatabases,
-                  },
-                  {
-                    id: 'errors',
-                    label: 'Errors & Failures',
-                    desc: 'Receive alerts when builds fail or containers crash.',
-                    value: notifyErrors,
-                    setter: setNotifyErrors,
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      gap: '16px',
-                      padding: '8px 0',
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 500,
-                          color: '#4a5568',
-                        }}
-                      >
-                        {item.label}
-                      </span>
-                      <span style={{ fontSize: '11px', color: '#6b7280' }}>
-                        {item.desc}
-                      </span>
-                    </div>
-
-                    {/* Styled Checkbox / Toggle Switch */}
-                    <label
-                      style={{
-                        position: 'relative',
-                        display: 'inline-block',
-                        width: '38px',
-                        height: '20px',
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={item.value}
-                        onChange={(e) => item.setter(e.target.checked)}
-                        style={{
-                          opacity: 0,
-                          width: 0,
-                          height: 0,
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          backgroundColor: item.value
-                            ? '#f6821f'
-                            : '#e2e5e9',
-                          borderRadius: '100px',
-                          border: item.value
-                            ? '1px solid rgba(246,130,31,0.4)'
-                            : '1px solid #cbd5e1',
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        <span
-                          style={{
-                            position: 'absolute',
-                            left: item.value ? '20px' : '3px',
-                            bottom: '2px',
-                            width: '14px',
-                            height: '14px',
-                            backgroundColor: item.value ? '#ffffff' : '#4b5563',
-                            borderRadius: '50%',
-                            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                            boxShadow: item.value
-                              ? '0 1px 3px rgba(0,0,0,0.3)'
-                              : 'none',
-                          }}
-                        />
-                      </span>
-                    </label>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium text-[#1D1F20]">{item.label}</div>
+                    <div className="text-xs text-[#6B7280] mt-0.5">{item.desc}</div>
                   </div>
-                ))}
-              </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={item.value}
+                    onClick={() => item.setter(!item.value)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                      item.value ? 'bg-[#F6821F]' : 'bg-[#CBD5E1]'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        item.value ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              ))}
             </div>
+          </div>
 
-            {/* Save bar */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                marginTop: '4px',
-              }}
-            >
-              <button
-                type="submit"
-                disabled={saving}
-                className="rw-btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-              >
-                {saving ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Save size={14} />
-                )}
-                Save Changes
-              </button>
-            </div>
-          </form>
-        </div>
+          {/* Save Bar */}
+          <div className="flex items-center justify-end gap-3 pt-1">
+            <button type="submit" disabled={saving} className="cf-btn-primary">
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -237,21 +237,21 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               Deploy web applications, managed databases, S3 object storage, and serverless edge functions from one clear, high-speed control plane.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-1">
               <button
                 type="button"
                 onClick={onEnterApp}
                 className="cf-btn-primary h-11 px-6 text-sm"
               >
                 Get Started Free
-                <ArrowRight size={15} />
               </button>
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="cf-btn-secondary h-11 px-6 text-sm"
+                className="inline-flex items-center justify-center gap-1.5 h-11 px-2 text-sm font-semibold text-[#0051C3] hover:text-[#003E99] hover:underline transition-colors"
               >
-                Open Control Plane
+                <span>Open Control Plane</span>
+                <ArrowRight size={14} />
               </button>
             </div>
 
@@ -346,12 +346,12 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
       {/* Product Suite Grid */}
       <section id="products" className="py-16 sm:py-20 bg-[#F7F8FA] border-b border-[#E2E5E9]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-10">
+          <div className="text-center max-w-2xl mx-auto mb-12">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
               Product Suite
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
-              Everything required to run modern cloud workloads
+              Enterprise cloud platform, built for modern developers
             </h2>
             <p className="text-sm sm:text-base text-[#4A5568] mt-2">
               Built with clear separation of compute, data, storage, and edge networking.
