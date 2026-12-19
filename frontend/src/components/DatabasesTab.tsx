@@ -418,6 +418,7 @@ export default function DatabasesTab() {
     const dbName = db.dbName || (db.type === 'REDIS' ? '0' : db.name);
     if (db.type === 'POSTGRESQL') return `postgresql://${user}:${pass}@${db.host}:${db.port}/${dbName}`;
     if (db.type === 'REDIS') return `redis://default:${pass}@${db.host}:${db.port}`;
+    if (db.type === 'MONGODB') return `mongodb://${user}:${pass}@${db.host}:${db.port}/${dbName}?authSource=${dbName}`;
     return `mysql://${user}:${pass}@${db.host}:${db.port}/${dbName}`;
   };
 
@@ -473,7 +474,7 @@ export default function DatabasesTab() {
           </div>
 
           <div style={{ display: 'flex', gap: '16px' }}>
-            {([['table-editor', activeDb.type === 'REDIS' ? 'Key Browser' : 'Table Editor', LayoutGrid], ['sql', activeDb.type === 'REDIS' ? 'Redis Console' : 'SQL Console', Terminal], ['guide', 'Guide', FileText], ['network', 'Network Access', Shield]] as const).map(([id, label, Icon]) => {
+            {([['table-editor', activeDb.type === 'REDIS' ? 'Key Browser' : activeDb.type === 'MONGODB' ? 'Collections' : 'Table Editor', LayoutGrid], ['sql', activeDb.type === 'REDIS' ? 'Redis Console' : activeDb.type === 'MONGODB' ? 'Mongo Console' : 'SQL Console', Terminal], ['guide', 'Guide', FileText], ['network', 'Network Access', Shield]] as const).map(([id, label, Icon]) => {
               const isActive = dbView === id;
               return (
                 <button
@@ -498,7 +499,9 @@ export default function DatabasesTab() {
           
           <div style={{ borderRight: '1px solid rgba(255,255,255,0.06)', backgroundColor: '#0e1015', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto', minHeight: 0, flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Tables</span>
+              <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>
+                {activeDb.type === 'MONGODB' ? 'Collections' : activeDb.type === 'REDIS' ? 'Keys' : 'Tables'}
+              </span>
               <button
                 onClick={() => fetchTables(activeDb.id)}
                 style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ba3af', cursor: 'pointer', transition: 'all 0.12s' }}
@@ -515,7 +518,11 @@ export default function DatabasesTab() {
                 </div>
               ) : tables.length === 0 ? (
                 <div style={{ padding: '24px 8px', textAlign: 'center', color: '#4b5563', fontSize: '11px', lineHeight: 1.5, border: '1px dashed rgba(255,255,255,0.05)', borderRadius: '8px' }}>
-                  No tables yet.<br />Use console to build schema.
+                  {activeDb.type === 'MONGODB' ? (
+                    <>No collections yet.<br />Use Mongo Console to insert documents.</>
+                  ) : (
+                    <>No tables yet.<br />Use console to build schema.</>
+                  )}
                 </div>
               ) : (
                 tables.map(t => {
@@ -720,10 +727,14 @@ export default function DatabasesTab() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>
-                      {activeDb.type === 'REDIS' ? 'Redis Command Console' : 'SQL Query Console'}
+                      {activeDb.type === 'REDIS' ? 'Redis Command Console' : activeDb.type === 'MONGODB' ? 'MongoDB Shell Console' : 'SQL Query Console'}
                     </div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      {activeDb.type === 'REDIS' ? 'Execute direct Redis commands (e.g. SET, GET, HSET, KEYS, PING, INFO).' : 'Execute direct SQL statements against this database instance.'}
+                      {activeDb.type === 'REDIS'
+                        ? 'Execute direct Redis commands (e.g. SET, GET, HSET, KEYS, PING, INFO).'
+                        : activeDb.type === 'MONGODB'
+                          ? 'Execute MongoDB shell expressions (e.g. db.getCollectionNames(), db.users.find({}).toArray(), db.users.insertOne({...})).'
+                          : 'Execute direct SQL statements against this database instance.'}
                     </div>
                   </div>
                   <button
@@ -740,7 +751,13 @@ export default function DatabasesTab() {
                   value={sqlQuery}
                   onChange={e => setSqlQuery(e.target.value)}
                   rows={8}
-                  placeholder={activeDb.type === 'REDIS' ? 'SET user:100 "active"\nGET user:100\nKEYS *' : 'SELECT * FROM ...'}
+                  placeholder={
+                    activeDb.type === 'REDIS'
+                      ? 'SET user:100 "active"\nGET user:100\nKEYS *'
+                      : activeDb.type === 'MONGODB'
+                        ? 'db.getCollectionNames()\ndb.users.insertOne({ name: "Alice" })\ndb.users.find({}).toArray()'
+                        : 'SELECT * FROM ...'
+                  }
                   style={{ width: '100%', padding: '16px', borderRadius: '10px', backgroundColor: '#08090c', border: '1px solid rgba(255,255,255,0.06)', color: '#c4b5fd', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px', lineHeight: 1.7, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
                 />
 

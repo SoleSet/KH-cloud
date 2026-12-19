@@ -99,4 +99,68 @@ describe('DatabasesService Suite', () => {
     prisma.databaseInstance.findFirst.mockResolvedValue(null);
     await expect(service.deleteDatabase('missing-id', 'team-1')).rejects.toThrow(NotFoundException);
   });
+
+  describe('MongoDB Studio & Query Support', () => {
+    const mongoDb = {
+      id: 'db-mongo-1',
+      name: 'docs',
+      type: 'MONGODB',
+      teamId: 'team-1',
+      dbName: 'docs_db',
+      username: 'u_mongo',
+      password: 'secret',
+    };
+
+    beforeEach(() => {
+      prisma.databaseInstance.findFirst.mockResolvedValue(mongoDb);
+    });
+
+    it('lists MongoDB collections via getTables', async () => {
+      jest.spyOn(service as any, 'execMongosh').mockResolvedValue('["orders","users"]');
+      const tables = await service.getTables('db-mongo-1', 'team-1');
+      expect(tables).toEqual(['orders', 'users']);
+    });
+
+    it('reads inferred MongoDB collection schema and documents', async () => {
+      jest
+        .spyOn(service as any, 'execMongosh')
+        .mockResolvedValueOnce('{"columns":[{"cid":0,"name":"_id","type":"ObjectId","notnull":true,"pk":true},{"cid":1,"name":"name","type":"string","notnull":false,"pk":false}],"primaryKey":"_id"}')
+        .mockResolvedValueOnce('{"rows":[{"_id":"65f000000000000000000001","name":"Alice"}],"columns":["_id","name"],"total":1}');
+
+      const schema = await service.getTableSchema('db-mongo-1', 'team-1', 'users');
+      expect(schema.primaryKey).toBe('_id');
+      expect(schema.columns.map((c: any) => c.name)).toEqual(['_id', 'name']);
+
+      const rowsRes = await service.getTableRows('db-mongo-1', 'team-1', 'users', 1, 50, '');
+      expect(rowsRes.total).toBe(1);
+      expect(rowsRes.rows[0].name).toBe('Alice');
+    });
+
+    it('runs MongoDB shell queries and document CRUD operations', async () => {
+      jest
+        .spyOn(service as any, 'execMongosh')
+        .mockResolvedValueOnce('{"kind":"array","rows":[{"_id":"1","name":"Alice"}]}')
+        .mockResolvedValueOnce('{"id":"65f000000000000000000002"}')
+        .mockResolvedValueOnce('{"modifiedCount":1}')
+        .mockResolvedValueOnce('{"deletedCount":1}');
+
+      const qRes = await service.runQuery('db-mongo-1', 'team-1', 'db.users.find({}).toArray()');
+      expect(qRes.success).toBe(true);
+      expect(qRes.rows).toHaveLength(1);
+
+      const ins = await service.insertRow('db-mongo-1', 'team-1', 'users', { name: 'Bob' });
+      expect(ins.success).toBe(true);
+      expect(ins.lastInsertRowid).toBe('65f000000000000000000002');
+
+      const upd = await service.updateRow('db-mongo-1', 'team-1', 'users', '_id', '65f000000000000000000002', { name: 'Bobby' });
+      expect(upd.affectedRows).toBe(1);
+
+      const del = await service.deleteRow('db-mongo-1', 'team-1', 'users', '_id', '65f000000000000000000002');
+      expect(del.affectedRows).toBe(1);
+    });
+
+    it('rejects invalid MongoDB collection names', async () => {
+      await expect(service.getTableRows('db-mongo-1', 'team-1', 'system.users')).rejects.toThrow();
+    });
+  });
 });
