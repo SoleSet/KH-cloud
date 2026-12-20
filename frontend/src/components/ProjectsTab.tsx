@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest, getBaseDomain, getApiBase } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
-import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound, GitBranch, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
+import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound, GitBranch, CheckCircle2, XCircle, RotateCcw, X, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDialog } from './CustomDialogProvider';
 import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
@@ -23,6 +23,79 @@ const Github = ({ size = 24, ...props }: IconProps) => (
 );
 
 import { ResponsiveContainer as RechartsContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
+
+const getDeployTriggerMeta = (dep: any) => {
+  const rawName = (dep?.triggeredByName || '').trim();
+  const lower = rawName.toLowerCase();
+  const isAi = lower.includes('ai deploy') || lower.includes('ai assistant') || lower === 'ai';
+  const isRollback = lower === 'rollback';
+  const isGitOps = dep?.triggeredBy === 'GITOPS';
+
+  let actor = rawName;
+  if (isGitOps && lower.startsWith('github push by ')) {
+    actor = rawName.slice('GitHub Push by '.length).trim();
+  } else if (isGitOps && !actor) {
+    actor = dep?.commitAuthor || 'GitHub Push';
+  } else if (isRollback) {
+    actor = 'Rollback';
+  } else if (!actor) {
+    actor = dep?.commitAuthor || 'Dashboard User';
+  }
+
+  let reason = 'Manual dashboard deploy';
+  if (isAi) {
+    reason = 'Deployed by AI Deploy Assistant';
+  } else if (isRollback) {
+    reason = dep?.commitHash ? `Rolled back to ${dep.commitHash}` : 'Rolled back to previous build';
+  } else if (isGitOps) {
+    reason = rawName || 'Automatic GitHub push';
+  } else if (rawName) {
+    reason = `Triggered manually by ${rawName}`;
+  }
+
+  const kind: 'ai' | 'gitops' | 'rollback' | 'manual' = isAi
+    ? 'ai'
+    : isRollback
+    ? 'rollback'
+    : isGitOps
+    ? 'gitops'
+    : 'manual';
+
+  return { kind, actor, reason, commitAuthor: (dep?.commitAuthor || '').trim() };
+};
+
+const renderDeploySourceBadge = (kind: 'ai' | 'gitops' | 'rollback' | 'manual') => {
+  if (kind === 'ai') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF4ED] text-[#C25700] border border-[#F6821F]/25 whitespace-nowrap">
+        <Sparkles size={11} />
+        AI Deploy
+      </span>
+    );
+  }
+  if (kind === 'gitops') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFF6FF] text-[#0051C3] border border-[#BFDBFE] whitespace-nowrap">
+        <Github size={11} />
+        GitOps
+      </span>
+    );
+  }
+  if (kind === 'rollback') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A] whitespace-nowrap">
+        <RotateCcw size={11} />
+        Rollback
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3F4F6] text-[#374151] border border-[#E5E7EB] whitespace-nowrap">
+      <User size={11} />
+      Manual
+    </span>
+  );
+};
 
 const parseEnvText = (text: string) => {
   const lines = text.split('\n');
@@ -141,7 +214,7 @@ export default function ProjectsTab() {
   
   // Active details tab
   const [detailsTab, setDetailsTab] = useState<'deployments' | 'env' | 'networking' | 'metrics' | 'network' | 'console' | 'terminal' | 'settings'>('deployments');
-  const [deployFilter, setDeployFilter] = useState<'all' | 'gitops' | 'manual'>('all');
+  const [deployFilter, setDeployFilter] = useState<'all' | 'gitops' | 'ai' | 'manual'>('all');
   const [deploySearch, setDeploySearch] = useState('');
   const [runtimeLogs, setRuntimeLogs] = useState<string[]>(['Fetching runtime logs...']);
   const [logFilter, setLogFilter] = useState<'all' | 'errors'>('all');
@@ -256,6 +329,7 @@ export default function ProjectsTab() {
   
   // Build logs state
   const [activeDeploymentId, setActiveDeploymentId] = useState<string | null>(null);
+  const [selectedLogDeployment, setSelectedLogDeployment] = useState<any | null>(null);
   const [buildLogs, setBuildLogs] = useState('');
   const [logStatus, setLogStatus] = useState('');
   const [logsOpen, setLogsOpen] = useState(false);
@@ -1086,6 +1160,12 @@ export default function ProjectsTab() {
       setPagedDeployments(null);
       setDetailsTab('deployments');
       setActiveDeploymentId(data.id);
+      setSelectedLogDeployment({
+        ...data,
+        triggeredBy: data.triggeredBy || 'MANUAL',
+        triggeredByName: data.triggeredByName || user?.name || 'Dashboard User',
+      });
+      setLogStatus(data.status || 'QUEUED');
       setBuildLogs('Triggering build...');
       setLogsOpen(true);
       fetchProjectDetails(activeProjectId, true);
@@ -1115,6 +1195,12 @@ export default function ProjectsTab() {
       setPagedDeployments(null);
       setDetailsTab('deployments');
       setActiveDeploymentId(rollback.id);
+      setSelectedLogDeployment({
+        ...rollback,
+        triggeredBy: 'MANUAL',
+        triggeredByName: rollback.triggeredByName || 'Rollback',
+      });
+      setLogStatus(rollback.status || 'QUEUED');
       setBuildLogs('Initiating rollback build...');
       setLogsOpen(true);
       fetchProjectDetails(activeProjectId, true);
@@ -1679,12 +1765,16 @@ export default function ProjectsTab() {
               : '—';
             const primaryHost = projectDetails?.domains?.[0]?.hostname || '';
 
+            const latestProdMeta = latestProd ? getDeployTriggerMeta(latestProd) : null;
+
             const filteredDeployments = currentDeploymentsList.filter((dep: any) => {
-              if (deployFilter === 'gitops' && dep.triggeredBy !== 'GITOPS') return false;
-              if (deployFilter === 'manual' && dep.triggeredBy === 'GITOPS') return false;
+              const meta = getDeployTriggerMeta(dep);
+              if (deployFilter === 'gitops' && meta.kind !== 'gitops') return false;
+              if (deployFilter === 'ai' && meta.kind !== 'ai') return false;
+              if (deployFilter === 'manual' && meta.kind !== 'manual' && meta.kind !== 'rollback') return false;
               const q = deploySearch.trim().toLowerCase();
               if (!q) return true;
-              return `${dep.commitHash || ''} ${dep.commitMessage || ''} ${dep.branch || ''} ${dep.triggeredByName || ''} ${dep.status || ''}`
+              return `${dep.commitHash || ''} ${dep.commitMessage || ''} ${dep.commitAuthor || ''} ${dep.branch || ''} ${dep.triggeredByName || ''} ${meta.actor} ${meta.reason} ${dep.status || ''}`
                 .toLowerCase()
                 .includes(q);
             });
@@ -1740,9 +1830,12 @@ export default function ProjectsTab() {
 
                         {/* Deployment Info */}
                         <div className="flex-1 min-w-0 space-y-2.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-medium text-[#16A34A]">
-                            Active Production
-                          </span>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-medium text-[#16A34A]">
+                              Active Production
+                            </span>
+                            {latestProdMeta && renderDeploySourceBadge(latestProdMeta.kind)}
+                          </div>
 
                           {primaryHost ? (
                             <a
@@ -1772,20 +1865,56 @@ export default function ProjectsTab() {
                             </span>
                           </div>
 
-                          <div className="text-xs text-[#6B7280] tabular-nums">
-                            Deployed {new Date(latestProd.createdAt).toLocaleString()}
+                          <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap text-xs text-[#4B5563]">
+                            {latestProdMeta && (
+                              <span className="inline-flex items-center gap-1.5">
+                                {latestProdMeta.kind === 'ai' ? (
+                                  <Sparkles size={12} className="text-[#F6821F] shrink-0" />
+                                ) : latestProdMeta.kind === 'gitops' ? (
+                                  <Github size={12} className="text-[#0051C3] shrink-0" />
+                                ) : latestProdMeta.kind === 'rollback' ? (
+                                  <RotateCcw size={12} className="text-[#D97706] shrink-0" />
+                                ) : (
+                                  <User size={12} className="text-[#6B7280] shrink-0" />
+                                )}
+                                <span>
+                                  Triggered by <strong className="font-semibold text-[#1D1F20]">{latestProdMeta.actor}</strong>
+                                </span>
+                              </span>
+                            )}
+                            {latestProdMeta?.commitAuthor &&
+                              latestProdMeta.commitAuthor.toLowerCase() !== latestProdMeta.actor.toLowerCase() && (
+                                <>
+                                  <span className="text-[#D1D5DB]">·</span>
+                                  <span>
+                                    Author: <strong className="font-medium text-[#1D1F20]">{latestProdMeta.commitAuthor}</strong>
+                                  </span>
+                                </>
+                              )}
+                            <span className="text-[#D1D5DB]">·</span>
+                            <span className="text-[#6B7280] tabular-nums">
+                              Deployed {new Date(latestProd.createdAt).toLocaleString()}
+                            </span>
+                            {typeof latestProd.buildDuration === 'number' && (
+                              <>
+                                <span className="text-[#D1D5DB]">·</span>
+                                <span className="text-[#6B7280] tabular-nums">{latestProd.buildDuration}s build</span>
+                              </>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-2 flex-wrap pt-1">
                             <button
                               type="button"
                               onClick={async () => {
+                                setSelectedLogDeployment(latestProd);
+                                setLogStatus(latestProd.status);
+                                setBuildLogs('Loading build logs...');
+                                setLogsOpen(true);
                                 const logs = await apiRequest(`/deployments/${latestProd.id}/logs`);
                                 const logsString = logs.logs || '';
                                 const lines = logsString.split('\n');
                                 setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
-                                setLogStatus(latestProd.status);
-                                setLogsOpen(true);
                               }}
                               className="cf-btn-secondary cf-btn-sm"
                             >
@@ -1815,7 +1944,11 @@ export default function ProjectsTab() {
                         {activeDeploymentId && (
                           <button
                             type="button"
-                            onClick={() => setLogsOpen(true)}
+                            onClick={() => {
+                              const liveDep = currentDeploymentsList.find((d: any) => d.id === activeDeploymentId);
+                              if (liveDep) setSelectedLogDeployment(liveDep);
+                              setLogsOpen(true);
+                            }}
                             className="cf-btn-secondary cf-btn-sm"
                           >
                             <Terminal size={12} className="text-[#F6821F]" />
@@ -1825,10 +1958,11 @@ export default function ProjectsTab() {
                       </div>
 
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="inline-flex items-center p-0.5 rounded-md bg-[#F3F4F6] border border-[#E5E7EB] self-start">
+                        <div className="inline-flex items-center p-0.5 rounded-md bg-[#F3F4F6] border border-[#E5E7EB] self-start flex-wrap">
                           {([
                             { id: 'all', label: 'All' },
                             { id: 'gitops', label: 'GitOps' },
+                            { id: 'ai', label: 'AI Deploy' },
                             { id: 'manual', label: 'Manual' },
                           ] as const).map((f) => (
                             <button
@@ -1875,6 +2009,7 @@ export default function ProjectsTab() {
                               <th>Status</th>
                               <th>Deployment</th>
                               <th>Source</th>
+                              <th>Triggered By</th>
                               <th>Branch</th>
                               <th>Timestamp</th>
                               <th className="text-right">Actions</th>
@@ -1886,9 +2021,10 @@ export default function ProjectsTab() {
                               const isBuilding = dep.status === 'BUILDING' || dep.status === 'DEPLOYING';
                               const isReady = dep.status === 'READY';
                               const isFailed = dep.status === 'FAILED';
+                              const meta = getDeployTriggerMeta(dep);
 
                               return (
-                                <tr key={dep.id}>
+                                <tr key={dep.id} className="hover:bg-[#FAFBFB] transition-colors">
                                   <td className="whitespace-nowrap">
                                     {isReady ? (
                                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#16A34A]">
@@ -1915,18 +2051,34 @@ export default function ProjectsTab() {
                                         {dep.commitHash || dep.id.slice(0, 7)}
                                       </div>
                                       <div className="text-xs text-[#6B7280] truncate">
-                                        {dep.commitMessage || (dep.triggeredBy === 'GITOPS' ? 'Git Push' : dep.triggeredByName === 'Rollback' ? 'Rollback Deploy' : 'Manual Deploy')}
+                                        {dep.commitMessage || meta.reason}
                                       </div>
                                     </div>
                                   </td>
                                   <td className="whitespace-nowrap">
-                                    {dep.triggeredBy === 'GITOPS' ? (
-                                      <StatusBadge tone="blue" dot={false}>Production</StatusBadge>
-                                    ) : dep.triggeredByName === 'Rollback' ? (
-                                      <StatusBadge tone="yellow" dot={false}>Rollback</StatusBadge>
-                                    ) : (
-                                      <StatusBadge tone="neutral" dot={false}>Manual</StatusBadge>
-                                    )}
+                                    {renderDeploySourceBadge(meta.kind)}
+                                  </td>
+                                  <td className="whitespace-nowrap">
+                                    <div className="flex flex-col">
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D1F20]">
+                                        {meta.kind === 'ai' ? (
+                                          <Sparkles size={12} className="text-[#F6821F] shrink-0" />
+                                        ) : meta.kind === 'gitops' ? (
+                                          <Github size={12} className="text-[#0051C3] shrink-0" />
+                                        ) : meta.kind === 'rollback' ? (
+                                          <RotateCcw size={12} className="text-[#D97706] shrink-0" />
+                                        ) : (
+                                          <User size={12} className="text-[#6B7280] shrink-0" />
+                                        )}
+                                        <span className="max-w-[160px] truncate">{meta.actor}</span>
+                                      </span>
+                                      {meta.commitAuthor &&
+                                        meta.commitAuthor.toLowerCase() !== meta.actor.toLowerCase() && (
+                                          <span className="text-[11px] text-[#6B7280] truncate max-w-[160px]">
+                                            Author: {meta.commitAuthor}
+                                          </span>
+                                        )}
+                                    </div>
                                   </td>
                                   <td className="whitespace-nowrap">
                                     <span className="inline-flex items-center gap-1 text-xs font-mono text-[#4A5568]">
@@ -1935,7 +2087,11 @@ export default function ProjectsTab() {
                                     </span>
                                   </td>
                                   <td className="text-xs text-[#6B7280] tabular-nums whitespace-nowrap">
-                                    {new Date(dep.createdAt).toLocaleDateString()}
+                                    <div>{new Date(dep.createdAt).toLocaleDateString()}</div>
+                                    <div className="text-[11px] text-[#9CA3AF]">
+                                      {new Date(dep.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      {typeof dep.buildDuration === 'number' ? ` · ${dep.buildDuration}s` : ''}
+                                    </div>
                                   </td>
                                   <td className="text-right whitespace-nowrap">
                                     <div className="inline-flex items-center gap-1.5">
@@ -1951,12 +2107,14 @@ export default function ProjectsTab() {
                                       <button
                                         type="button"
                                         onClick={async () => {
+                                          setSelectedLogDeployment(dep);
+                                          setLogStatus(dep.status);
+                                          setBuildLogs('Loading build logs...');
+                                          setLogsOpen(true);
                                           const logs = await apiRequest(`/deployments/${dep.id}/logs`);
                                           const logsString = logs.logs || '';
                                           const lines = logsString.split('\n');
                                           setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
-                                          setLogStatus(dep.status);
-                                          setLogsOpen(true);
                                         }}
                                         className="cf-btn-secondary cf-btn-sm"
                                       >
@@ -3820,32 +3978,83 @@ export default function ProjectsTab() {
       )}
 
       {/* Deployment Logs Console Modal */}
-      {logsOpen && (
-        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-6">
-          <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e5e9", borderRadius: "14px" }} className="rounded-2xl max-w-3xl w-full h-[500px] border border-[#E2E5E9] shadow-2xl flex flex-col overflow-hidden">
-            <div className="h-14 border-b border-[#E2E5E9] px-6 flex items-center justify-between shrink-0 bg-[#F7F8FA]">
-              <div className="flex items-center gap-2">
-                <Terminal size={16} className="text-[#F6821F]" />
-                <h3 className="text-xs font-bold font-mono">Deployment Console Logs</h3>
-                <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase ${
-                  logStatus === 'READY' ? 'bg-emerald-500/10 text-[#16A34A]' : 'bg-[#FFF4ED] text-[#F6821F]'
-                }`}>
-                  {logStatus || 'BUILDING'}
-                </span>
+      {logsOpen && (() => {
+        const logDepMeta = selectedLogDeployment ? getDeployTriggerMeta(selectedLogDeployment) : null;
+        return (
+          <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 sm:p-6">
+            <div className="bg-white rounded-xl max-w-3xl w-full h-[560px] border border-[#E5E7EB] shadow-2xl flex flex-col overflow-hidden">
+              <div className="h-14 border-b border-[#E5E7EB] px-5 flex items-center justify-between shrink-0 bg-white">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Terminal size={16} className="text-[#F6821F] shrink-0" />
+                  <h3 className="text-[14px] font-semibold text-[#1D1F20] truncate">Deployment Build Logs</h3>
+                  <StatusBadge tone={logStatus === 'READY' ? 'green' : logStatus === 'FAILED' ? 'red' : 'accent'}>
+                    {logStatus || 'BUILDING'}
+                  </StatusBadge>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLogsOpen(false)}
+                  className="text-[#6B7280] hover:text-[#1D1F20] p-1 rounded-md transition-colors"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                onClick={() => setLogsOpen(false)}
-                className="text-[#6B7280] hover:text-[#1D1F20] transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex-1 bg-[#fafbfc] p-6 font-mono text-[10px] text-[#4A5568] overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
-              {buildLogs || 'Awaiting log feed...'}
+
+              {/* Deployment Attribution Header Strip */}
+              {selectedLogDeployment && logDepMeta && (
+                <div className="px-5 py-3 border-b border-[#E5E7EB] bg-[#F9FAFB] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[12px] shrink-0">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">Source</div>
+                    <div>{renderDeploySourceBadge(logDepMeta.kind)}</div>
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">Triggered By</div>
+                    <div className="font-semibold text-[#1D1F20] truncate">{logDepMeta.actor}</div>
+                    {logDepMeta.commitAuthor && logDepMeta.commitAuthor.toLowerCase() !== logDepMeta.actor.toLowerCase() && (
+                      <div className="text-[11px] text-[#6B7280] truncate">Author: {logDepMeta.commitAuthor}</div>
+                    )}
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">Commit &amp; Branch</div>
+                    <div className="flex items-center gap-1.5 font-mono text-[11.5px] text-[#1D1F20] truncate">
+                      <span>{selectedLogDeployment.commitHash || selectedLogDeployment.id?.slice(0, 7) || '—'}</span>
+                      <span className="text-[#9CA3AF]">·</span>
+                      <span className="text-[#4B5563]">{selectedLogDeployment.branch || projectDetails?.branch || 'main'}</span>
+                    </div>
+                  </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">Deployed At</div>
+                    <div className="text-[#1D1F20] tabular-nums inline-flex items-center gap-1 truncate">
+                      <Clock size={11} className="text-[#9CA3AF] shrink-0" />
+                      <span>
+                        {selectedLogDeployment.createdAt
+                          ? new Date(selectedLogDeployment.createdAt).toLocaleString()
+                          : 'Just now'}
+                      </span>
+                    </div>
+                    {typeof selectedLogDeployment.buildDuration === 'number' && (
+                      <div className="text-[11px] text-[#6B7280] tabular-nums">
+                        Duration: {selectedLogDeployment.buildDuration}s
+                      </div>
+                    )}
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-[#E5E7EB] text-[12px] text-[#374151] truncate">
+                    <span className="text-[#6B7280] font-medium">Reason: </span>
+                    <span>{selectedLogDeployment.commitMessage || logDepMeta.reason}</span>
+                    {selectedLogDeployment.commitMessage && (
+                      <span className="text-[#6B7280]"> ({logDepMeta.reason})</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex-1 bg-[#FAFBFB] p-5 font-mono text-[12px] text-[#1D1F20] overflow-y-auto leading-relaxed select-text whitespace-pre-wrap">
+                {buildLogs || 'Awaiting log feed...'}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Delete Project Confirmation Modal */}
       {deleteConfirmOpen && (
