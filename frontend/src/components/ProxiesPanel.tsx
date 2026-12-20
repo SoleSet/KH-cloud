@@ -1,22 +1,21 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import { useDialog } from './CustomDialogProvider';
-import { 
-  Loader2, ShieldCheck, Activity, Copy, Eye, EyeOff, 
-  RefreshCw, Trash2, CheckCircle2, AlertCircle, Server, Terminal, Wrench 
+import {
+  Loader2, ShieldCheck, Activity, Copy, Check, Eye, EyeOff,
+  RefreshCw, Trash2, AlertCircle, Server, Terminal, Wrench
 } from 'lucide-react';
+import { StatusBadge } from './ui';
 
 export default function ProxiesPanel({ projectId }: { projectId: string }) {
-  const { user } = useAppStore();
   const { confirm, alert } = useDialog();
 
   const [loading, setLoading] = useState(true);
   const [resources, setResources] = useState<any[]>([]);
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
-  
+
   // Connection info state
   const [connectionInfo, setConnectionInfo] = useState<any | null>(null);
   const [showUri, setShowUri] = useState(false);
@@ -43,9 +42,8 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     fetchResources();
   }, [projectId]);
 
-  // Clean polling when a resource is in transition
   useEffect(() => {
-    const isBusy = resources.some(r => r.status === 'PROVISIONING' || r.status === 'REMOVING');
+    const isBusy = resources.some((r) => r.status === 'PROVISIONING' || r.status === 'REMOVING');
     if (!isBusy) return;
 
     const interval = setInterval(() => {
@@ -59,14 +57,14 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     try {
       await apiRequest(`/projects/${projectId}/networking/resources`, {
         method: 'POST',
-        body: JSON.stringify({ type: 'WEBSOCKET_PROXY', provider: 'XRAY' })
+        body: JSON.stringify({ type: 'WEBSOCKET_PROXY', provider: 'XRAY' }),
       });
       await fetchResources();
     } catch (err: any) {
       alert({
         title: 'Provisioning Failed',
         message: err.message || 'Failed to enable proxy.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setActionInProgress(null);
@@ -77,19 +75,19 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     setActionInProgress(`reconcile-${resourceId}`);
     try {
       await apiRequest(`/projects/${projectId}/networking/resources/${resourceId}/reconcile`, {
-        method: 'POST'
+        method: 'POST',
       });
       await fetchResources();
       alert({
         title: 'Reconciliation Started',
         message: 'Proxy configuration has been synchronized with Traefik edge routing.',
-        type: 'info'
+        type: 'info',
       });
     } catch (err: any) {
       alert({
         title: 'Reconciliation Failed',
         message: err.message || 'Failed to re-sync proxy.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setActionInProgress(null);
@@ -108,7 +106,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     setActionInProgress(`disable-${resourceId}`);
     try {
       await apiRequest(`/projects/${projectId}/networking/resources/${resourceId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
       });
       await fetchResources();
       if (connectionInfo?.id === resourceId) setConnectionInfo(null);
@@ -117,7 +115,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
       alert({
         title: 'Action Failed',
         message: err.message || 'Failed to disable proxy.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setActionInProgress(null);
@@ -136,7 +134,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     setActionInProgress(`regenerate-${resourceId}`);
     try {
       await apiRequest(`/projects/${projectId}/networking/resources/${resourceId}/regenerate`, {
-        method: 'POST'
+        method: 'POST',
       });
       await fetchResources();
       setConnectionInfo(null);
@@ -146,7 +144,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
       alert({
         title: 'Regeneration Failed',
         message: err.message || 'Failed to rotate credential.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setActionInProgress(null);
@@ -158,7 +156,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
       setConnectionInfo(null);
       return;
     }
-    
+
     setActionInProgress(`fetch-conn-${resourceId}`);
     try {
       const data = await apiRequest(`/projects/${projectId}/networking/resources/${resourceId}`);
@@ -168,7 +166,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
       alert({
         title: 'Access Denied',
         message: err.message || 'Failed to retrieve connection information.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setActionInProgress(null);
@@ -184,7 +182,7 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
       alert({
         title: 'Diagnostics Failed',
         message: err.message || 'Unable to query proxy container status.',
-        type: 'error'
+        type: 'error',
       });
     } finally {
       setDiagnosing(false);
@@ -201,292 +199,314 @@ export default function ProxiesPanel({ projectId }: { projectId: string }) {
     }
   };
 
-  const wsProxy = resources.find(r => r.type === 'WEBSOCKET_PROXY');
+  const wsProxy = resources.find((r) => r.type === 'WEBSOCKET_PROXY');
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '20px', color: '#6b7280' }}>
-        <Loader2 size={16} className="animate-spin" /> Loading proxy configuration...
+      <div className="bg-white border border-[#E5E7EB] rounded-lg px-5 py-6 flex items-center gap-2.5 text-[13px] text-[#6B7280]">
+        <Loader2 size={15} className="animate-spin text-[#F6821F]" />
+        <span>Loading proxy configuration...</span>
       </div>
     );
   }
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginTop: '40px' }}>
-      <div>
-        <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '3px' }}>Proxies</div>
-        <div style={{ fontSize: '12px', color: '#6b7280' }}>Deploy protocol-specific networking proxies directly to this project container.</div>
-      </div>
+  const proxyBadgeTone =
+    wsProxy?.status === 'READY' ? 'green' : wsProxy?.status === 'ERROR' ? 'red' : 'yellow';
 
-      {/* WebSocket Proxy Card */}
-      <div className="rw-card" style={{ padding: '20px', maxWidth: '640px' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '20px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>WebSocket Proxy</h3>
-              {wsProxy && (
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 600,
-                  backgroundColor: wsProxy.status === 'READY' ? 'rgba(16,185,129,0.1)' : wsProxy.status === 'ERROR' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
-                  color: wsProxy.status === 'READY' ? '#34d399' : wsProxy.status === 'ERROR' ? '#f87171' : '#fbbf24'
-                }}>
-                  {wsProxy.status === 'READY' && <CheckCircle2 size={10} />}
-                  {wsProxy.status === 'ERROR' && <AlertCircle size={10} />}
-                  {wsProxy.status === 'PROVISIONING' && <Loader2 size={10} className="animate-spin" />}
-                  {wsProxy.status === 'REMOVING' && <Loader2 size={10} className="animate-spin" />}
-                  {wsProxy.status}
-                </div>
-              )}
-            </div>
-            <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6b7280' }}>Secure VLESS WebSocket proxy routed via Traefik edge (TLS port 443)</p>
+  return (
+    <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+      {/* Card Header */}
+      <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-[15px] font-semibold text-[#1D1F20]">WebSocket Proxy</h2>
+            {wsProxy && (
+              <StatusBadge tone={proxyBadgeTone}>
+                {wsProxy.status}
+              </StatusBadge>
+            )}
           </div>
-          
-          {!wsProxy && (
-            <button 
-              className="rw-btn rw-btn-primary" 
-              onClick={handleEnableProxy}
-              disabled={actionInProgress === 'enable'}
-            >
-              {actionInProgress === 'enable' ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-              Enable Proxy
-            </button>
-          )}
+          <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+            Deploy a VLESS WebSocket proxy routed directly via Traefik edge (TLS port 443).
+          </p>
         </div>
 
-        {wsProxy && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', padding: '14px', backgroundColor: '#fafbfc', borderRadius: '8px', border: '1px solid #e2e5e9' }}>
-              <div>
-                <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Provider</div>
-                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>{wsProxy.provider}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Protocol</div>
-                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>VLESS</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Transport</div>
-                <div style={{ fontSize: '12px', color: '#1d1f20', fontWeight: 600 }}>WS (TLS 443)</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '2px', textTransform: 'uppercase' }}>Path</div>
-                <div style={{ fontSize: '12px', color: '#f6821f', fontWeight: 600, fontFamily: 'monospace' }}>/v2ray-ws</div>
-              </div>
-            </div>
-
-            {wsProxy.status === 'ERROR' && (
-              <div style={{ padding: '14px', borderRadius: '8px', backgroundColor: 'rgba(239,68,68,0.08)', color: '#fca5a5', fontSize: '12px', border: '1px solid rgba(239,68,68,0.2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                  <AlertCircle size={16} />
-                  Proxy provisioning encountered an error
-                </div>
-                {wsProxy.errorDetails && (
-                  <div style={{ fontSize: '11px', fontFamily: 'monospace', backgroundColor: 'rgba(0,0,0,0.4)', padding: '8px 10px', borderRadius: '6px', color: '#f87171', wordBreak: 'break-all' }}>
-                    {wsProxy.errorDetails}
-                  </div>
-                )}
-                <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                  <button 
-                    className="rw-btn rw-btn-primary" 
-                    style={{ fontSize: '11px', padding: '4px 10px', height: 'auto' }}
-                    onClick={() => handleReconcile(wsProxy.id)}
-                    disabled={actionInProgress !== null}
-                  >
-                    <RefreshCw size={12} className={actionInProgress?.startsWith('reconcile') ? 'animate-spin' : ''} />
-                    Retry Provisioning
-                  </button>
-                  <button 
-                    className="rw-btn" 
-                    style={{ fontSize: '11px', padding: '4px 10px', height: 'auto', backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1' }}
-                    onClick={() => handleDiagnose(wsProxy.id)}
-                    disabled={diagnosing}
-                  >
-                    <Wrench size={12} />
-                    Run Diagnostics
-                  </button>
-                </div>
-              </div>
+        {!wsProxy && (
+          <button
+            type="button"
+            className="cf-btn-primary shrink-0"
+            onClick={handleEnableProxy}
+            disabled={actionInProgress === 'enable'}
+          >
+            {actionInProgress === 'enable' ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <ShieldCheck size={14} />
             )}
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button 
-                className="rw-btn" 
-                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#1d1f20' }}
-                onClick={() => handleShowConnection(wsProxy.id)}
-                disabled={wsProxy.status !== 'READY' || actionInProgress?.startsWith('fetch-conn')}
-              >
-                {actionInProgress === `fetch-conn-${wsProxy.id}` ? <Loader2 size={14} className="animate-spin" /> : <Activity size={14} />}
-                {connectionInfo?.id === wsProxy.id ? 'Hide Connection' : 'Show Connection'}
-              </button>
-
-              <button 
-                className="rw-btn" 
-                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#9ca3af' }}
-                onClick={() => handleDiagnose(wsProxy.id)}
-                disabled={diagnosing || actionInProgress !== null}
-                title="Inspect Docker runtime container and health"
-              >
-                {diagnosing ? <Loader2 size={14} className="animate-spin" /> : <Server size={14} />}
-                Diagnose
-              </button>
-              
-              <button 
-                className="rw-btn" 
-                style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#1d1f20' }}
-                onClick={() => handleRegenerate(wsProxy.id)}
-                disabled={wsProxy.status === 'PROVISIONING' || wsProxy.status === 'REMOVING' || actionInProgress !== null}
-              >
-                {actionInProgress === `regenerate-${wsProxy.id}` ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                Regenerate Credential
-              </button>
-
-              <button 
-                className="rw-btn" 
-                style={{ backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171' }}
-                onClick={() => handleDisableProxy(wsProxy.id)}
-                disabled={wsProxy.status === 'PROVISIONING' || wsProxy.status === 'REMOVING' || actionInProgress !== null}
-              >
-                {actionInProgress === `disable-${wsProxy.id}` ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                Disable
-              </button>
-            </div>
-
-            {/* Diagnostics Drawer */}
-            {diagnostics && (
-              <div style={{ padding: '14px', backgroundColor: '#fafbfc', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Server size={14} style={{ color: diagnostics.running ? '#34d399' : '#f87171' }} />
-                    Proxy Runtime Health
-                  </div>
-                  <div style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{
-                      padding: '2px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 600,
-                      backgroundColor: diagnostics.running ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
-                      color: diagnostics.running ? '#34d399' : '#f87171'
-                    }}>
-                      Container: {diagnostics.containerStatus || (diagnostics.running ? 'running' : 'stopped')}
-                    </span>
-                    <button 
-                      onClick={() => setDiagnostics(null)} 
-                      style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', fontSize: '11px', marginLeft: '6px' }}
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '11px', backgroundColor: '#fafbfc', padding: '10px', borderRadius: '6px' }}>
-                  <div>
-                    <span style={{ color: '#6b7280' }}>Edge Domain: </span>
-                    <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{diagnostics.canonicalDomain}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: '#6b7280' }}>Internal Port: </span>
-                    <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>10000 (ws)</span>
-                  </div>
-                  <div>
-                    <span style={{ color: '#6b7280' }}>Exit Code: </span>
-                    <span style={{ color: diagnostics.exitCode === 0 || diagnostics.running ? '#34d399' : '#f87171', fontFamily: 'monospace' }}>
-                      {diagnostics.exitCode ?? (diagnostics.running ? 0 : 'N/A')}
-                    </span>
-                  </div>
-                </div>
-
-                {diagnostics.logs && (
-                  <div style={{ marginTop: '4px' }}>
-                    <div style={{ fontSize: '10px', color: '#6b7280', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Terminal size={10} /> Container Logs
-                    </div>
-                    <pre style={{ margin: 0, padding: '8px 10px', backgroundColor: '#000', borderRadius: '6px', fontSize: '10px', color: '#9ca3af', fontFamily: 'monospace', maxHeight: '120px', overflowY: 'auto' }}>
-                      {diagnostics.logs}
-                    </pre>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Connection Information Drawer */}
-            {connectionInfo?.id === wsProxy.id && connectionInfo.connectionInfo && (
-              <div style={{ marginTop: '8px', padding: '16px', backgroundColor: '#f7f8fa', borderRadius: '8px', border: '1px solid rgba(246,130,31,0.3)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#c25700' }}>VLESS Connection String (URI)</div>
-                    <button 
-                      onClick={() => copyToClipboard(connectionInfo.connectionInfo.uri)}
-                      className="rw-btn" 
-                      style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', backgroundColor: copied ? 'rgba(16,185,129,0.2)' : '#cbd5e1' }}
-                    >
-                      {copied ? <CheckCircle2 size={12} style={{ color: '#34d399' }}/> : <Copy size={12} />}
-                      {copied ? 'Copied' : 'Copy URI'}
-                    </button>
-                  </div>
-                  
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <input 
-                      type={showUri ? "text" : "password"} 
-                      readOnly 
-                      value={connectionInfo.connectionInfo.uri}
-                      style={{ 
-                        width: '100%', padding: '10px 40px 10px 12px', backgroundColor: '#000', 
-                        border: '1px solid #cbd5e1', borderRadius: '6px', 
-                        color: '#f6821f', fontFamily: 'monospace', fontSize: '11px', outline: 'none'
-                      }}
-                    />
-                    <button 
-                      onClick={() => setShowUri(!showUri)}
-                      style={{ position: 'absolute', right: '12px', background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', padding: 0, display: 'flex' }}
-                    >
-                      {showUri ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Manual Configuration Breakdown Table */}
-                <div>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#9ca3af', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Manual Client Parameters
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '11px', backgroundColor: '#000', padding: '10px', borderRadius: '6px', border: '1px solid #e2e5e9' }}>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>Address: </span>
-                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.address}</span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>Port: </span>
-                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.port}</span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>UUID: </span>
-                      <span style={{ color: '#f6821f', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.uuid}</span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>Transport: </span>
-                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.transport} (WebSocket)</span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>Path: </span>
-                      <span style={{ color: '#f6821f', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.path}</span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#6b7280' }}>TLS / SNI: </span>
-                      <span style={{ color: '#1d1f20', fontFamily: 'monospace' }}>{connectionInfo.connectionInfo.sni}</span>
-                    </div>
-                  </div>
-                </div>
-                
-                <div style={{ fontSize: '11px', color: '#6b7280' }}>
-                  Import this URI or parameters into <strong>v2rayN</strong>, <strong>Shadowrocket</strong>, <strong>Nekobox</strong>, or <strong>Sing-box</strong>. Ensure your project domain DNS is resolving to this server and SSL certificate has verified.
-                </div>
-              </div>
-            )}
-
-          </div>
+            <span>Enable Proxy</span>
+          </button>
         )}
       </div>
 
+      {wsProxy ? (
+        <div className="p-5 space-y-5">
+          {/* 4-Column Metadata Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: 'Provider', value: wsProxy.provider || 'XRAY', mono: false },
+              { label: 'Protocol', value: 'VLESS', mono: false },
+              { label: 'Transport', value: 'WS (TLS 443)', mono: false },
+              { label: 'Path', value: '/v2ray-ws', mono: true },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] px-4 py-3"
+              >
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  {item.label}
+                </div>
+                <div
+                  className={`text-[13.5px] font-semibold mt-1 ${
+                    item.mono ? 'font-mono text-[#C25700]' : 'text-[#1D1F20]'
+                  }`}
+                >
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Error Banner */}
+          {wsProxy.status === 'ERROR' && (
+            <div className="p-4 rounded-lg bg-[#FEF2F2] border border-[#FECACA] space-y-3">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[#B91C1C]">
+                <AlertCircle size={15} />
+                <span>Proxy provisioning encountered an error</span>
+              </div>
+              {wsProxy.errorDetails && (
+                <pre className="m-0 p-3 rounded-md bg-white border border-[#FECACA] text-[12px] font-mono text-[#991B1B] whitespace-pre-wrap break-all">
+                  {wsProxy.errorDetails}
+                </pre>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="cf-btn-primary cf-btn-sm"
+                  onClick={() => handleReconcile(wsProxy.id)}
+                  disabled={actionInProgress !== null}
+                >
+                  <RefreshCw size={12} className={actionInProgress?.startsWith('reconcile') ? 'animate-spin' : ''} />
+                  <span>Retry Provisioning</span>
+                </button>
+                <button
+                  type="button"
+                  className="cf-btn-secondary cf-btn-sm"
+                  onClick={() => handleDiagnose(wsProxy.id)}
+                  disabled={diagnosing}
+                >
+                  <Wrench size={12} />
+                  <span>Run Diagnostics</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="cf-btn-secondary cf-btn-sm"
+              onClick={() => handleShowConnection(wsProxy.id)}
+              disabled={wsProxy.status !== 'READY' || actionInProgress?.startsWith('fetch-conn')}
+            >
+              {actionInProgress === `fetch-conn-${wsProxy.id}` ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Activity size={13} />
+              )}
+              <span>{connectionInfo?.id === wsProxy.id ? 'Hide Connection' : 'Show Connection'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="cf-btn-secondary cf-btn-sm"
+              onClick={() => handleDiagnose(wsProxy.id)}
+              disabled={diagnosing || actionInProgress !== null}
+              title="Inspect Docker runtime container and health"
+            >
+              {diagnosing ? <Loader2 size={13} className="animate-spin" /> : <Server size={13} />}
+              <span>Diagnose</span>
+            </button>
+
+            <button
+              type="button"
+              className="cf-btn-secondary cf-btn-sm"
+              onClick={() => handleRegenerate(wsProxy.id)}
+              disabled={wsProxy.status === 'PROVISIONING' || wsProxy.status === 'REMOVING' || actionInProgress !== null}
+            >
+              {actionInProgress === `regenerate-${wsProxy.id}` ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <RefreshCw size={13} />
+              )}
+              <span>Regenerate Credential</span>
+            </button>
+
+            <button
+              type="button"
+              className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+              onClick={() => handleDisableProxy(wsProxy.id)}
+              disabled={wsProxy.status === 'PROVISIONING' || wsProxy.status === 'REMOVING' || actionInProgress !== null}
+            >
+              {actionInProgress === `disable-${wsProxy.id}` ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Trash2 size={13} />
+              )}
+              <span>Disable</span>
+            </button>
+          </div>
+
+          {/* Diagnostics Panel */}
+          {diagnostics && (
+            <div className="rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#1D1F20]">
+                  <Server size={14} className={diagnostics.running ? 'text-[#16A34A]' : 'text-[#DC2626]'} />
+                  <span>Proxy Runtime Health</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusBadge tone={diagnostics.running ? 'green' : 'red'}>
+                    Container: {diagnostics.containerStatus || (diagnostics.running ? 'running' : 'stopped')}
+                  </StatusBadge>
+                  <button
+                    type="button"
+                    onClick={() => setDiagnostics(null)}
+                    className="text-[12px] font-medium text-[#6B7280] hover:text-[#1D1F20]"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12.5px] bg-white border border-[#E5E7EB] rounded-md p-3">
+                <div>
+                  <span className="text-[#6B7280]">Edge Domain: </span>
+                  <span className="font-mono text-[#1D1F20] break-all">{diagnostics.canonicalDomain}</span>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Internal Port: </span>
+                  <span className="font-mono text-[#1D1F20]">10000 (ws)</span>
+                </div>
+                <div>
+                  <span className="text-[#6B7280]">Exit Code: </span>
+                  <span
+                    className={`font-mono font-semibold ${
+                      diagnostics.exitCode === 0 || diagnostics.running ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                    }`}
+                  >
+                    {diagnostics.exitCode ?? (diagnostics.running ? 0 : 'N/A')}
+                  </span>
+                </div>
+              </div>
+
+              {diagnostics.logs && (
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    <Terminal size={12} />
+                    <span>Container Logs</span>
+                  </div>
+                  <pre className="m-0 p-3 bg-white border border-[#E5E7EB] rounded-md text-[12px] text-[#1D1F20] font-mono max-h-[180px] overflow-y-auto overflow-x-auto leading-relaxed">
+                    {diagnostics.logs}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Connection Information Panel */}
+          {connectionInfo?.id === wsProxy.id && connectionInfo.connectionInfo && (
+            <div className="rounded-lg bg-[#FFF9F4] border border-[#F6821F]/30 p-4 space-y-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[13.5px] font-semibold text-[#C25700]">
+                    VLESS Connection String (URI)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(connectionInfo.connectionInfo.uri)}
+                    className="cf-btn-secondary cf-btn-sm"
+                  >
+                    {copied ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                    <span>{copied ? 'Copied' : 'Copy URI'}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-md bg-white border border-[#E5E7EB] px-3 h-10">
+                  <input
+                    type={showUri ? 'text' : 'password'}
+                    readOnly
+                    value={connectionInfo.connectionInfo.uri}
+                    className="flex-1 bg-transparent border-0 outline-none font-mono text-[12.5px] text-[#1D1F20] min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUri((prev) => !prev)}
+                    className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                    title={showUri ? 'Hide URI' : 'Reveal URI'}
+                  >
+                    {showUri ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Manual Client Parameters
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-white border border-[#E5E7EB] rounded-md p-3.5 text-[12.5px]">
+                  <div>
+                    <div className="text-[10.5px] uppercase tracking-wider text-[#6B7280] font-semibold">Address</div>
+                    <div className="font-mono text-[#1D1F20] mt-0.5 break-all">{connectionInfo.connectionInfo.address}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] uppercase tracking-wider text-[#6B7280] font-semibold">Port</div>
+                    <div className="font-mono text-[#1D1F20] mt-0.5">{connectionInfo.connectionInfo.port}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] uppercase tracking-wider text-[#6B7280] font-semibold">Transport</div>
+                    <div className="font-mono text-[#1D1F20] mt-0.5">{connectionInfo.connectionInfo.transport} (WebSocket)</div>
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-2">
+                    <div className="text-[10.5px] uppercase tracking-wider text-[#6B7280] font-semibold">UUID</div>
+                    <div className="font-mono text-[#C25700] mt-0.5 break-all">{connectionInfo.connectionInfo.uuid}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] uppercase tracking-wider text-[#6B7280] font-semibold">Path</div>
+                    <div className="font-mono text-[#C25700] mt-0.5">{connectionInfo.connectionInfo.path}</div>
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3 pt-1 border-t border-[#F3F4F6]">
+                    <span className="text-[#6B7280]">TLS / SNI: </span>
+                    <span className="font-mono text-[#1D1F20]">{connectionInfo.connectionInfo.sni}</span>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[12px] text-[#4B5563] leading-relaxed m-0">
+                Import this URI or parameters into <strong className="text-[#1D1F20]">v2rayN</strong>,{' '}
+                <strong className="text-[#1D1F20]">Shadowrocket</strong>,{' '}
+                <strong className="text-[#1D1F20]">Nekobox</strong>, or{' '}
+                <strong className="text-[#1D1F20]">Sing-box</strong>. Ensure your project domain DNS resolves to this server and SSL is active.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="px-5 py-8 text-[13px] text-[#6B7280] flex items-center gap-3">
+          <ShieldCheck size={18} className="text-[#9CA3AF] shrink-0" />
+          <span>No WebSocket proxy is enabled for this project yet. Click <strong className="text-[#1D1F20]">Enable Proxy</strong> to provision an Xray VLESS endpoint over TLS 443.</span>
+        </div>
+      )}
     </div>
   );
 }
-

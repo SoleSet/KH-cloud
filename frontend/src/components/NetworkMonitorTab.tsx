@@ -4,22 +4,16 @@ import React, { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import {
-  Activity,
   Wifi,
   Globe,
   ShieldAlert,
-  ShieldCheck,
   RefreshCw,
   Trash2,
   Search,
   Lock,
   Unlock,
   Clock,
-  ArrowUpRight,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
-  Layers,
   BarChart2,
   PieChart as PieIcon,
   Radio,
@@ -37,6 +31,7 @@ import {
   Cell,
 } from 'recharts';
 import { useDialog } from './CustomDialogProvider';
+import { StatCard, StatusBadge } from './ui';
 
 export default function NetworkMonitorTab({ projectId }: { projectId: string }) {
   const { user } = useAppStore();
@@ -149,9 +144,9 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
 
   if (loading && !stats) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '100px', gap: '12px', color: '#6b7280' }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: '#f6821f' }} />
-        <span style={{ fontSize: '14px', fontWeight: 500 }}>Loading Network Monitor stats...</span>
+      <div className="bg-white border border-[#E5E7EB] rounded-lg py-20 flex items-center justify-center gap-3 text-[#6B7280]">
+        <Loader2 size={18} className="animate-spin text-[#F6821F]" />
+        <span className="text-[13px] font-medium">Loading network monitor metrics...</span>
       </div>
     );
   }
@@ -168,499 +163,420 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
     item.path.toLowerCase().includes(logSearch.toLowerCase())
   );
 
-  // Chart data formatting
   const statusChartData = [
-    { name: '2xx Success', count: statusDist['2xx'] || 0, color: '#10b981' },
-    { name: '3xx Redirect', count: statusDist['3xx'] || 0, color: '#3b82f6' },
-    { name: '4xx Client Err', count: statusDist['4xx'] || 0, color: '#f59e0b' },
-    { name: '429 Rate Limit', count: statusDist['429'] || 0, color: '#ec4899' },
-    { name: '5xx Server Err', count: statusDist['5xx'] || 0, color: '#ef4444' },
+    { name: '2xx Success', count: statusDist['2xx'] || 0, color: '#16A34A' },
+    { name: '3xx Redirect', count: statusDist['3xx'] || 0, color: '#0051C3' },
+    { name: '4xx Client Err', count: statusDist['4xx'] || 0, color: '#D97706' },
+    { name: '429 Rate Limit', count: statusDist['429'] || 0, color: '#F6821F' },
+    { name: '5xx Server Err', count: statusDist['5xx'] || 0, color: '#DC2626' },
   ];
 
+  const getMethodBadgeClasses = (method: string) => {
+    switch ((method || '').toUpperCase()) {
+      case 'GET':
+        return 'bg-[#EFF6FF] text-[#0051C3] border-[#BFDBFE]';
+      case 'POST':
+        return 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]';
+      case 'DELETE':
+        return 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]';
+      default:
+        return 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]';
+    }
+  };
+
+  const getStatusBadgeClasses = (code: number) => {
+    if (code === 429) return 'bg-[#FFF4ED] text-[#C25700] border-[#F6821F]/30';
+    if (code >= 500) return 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]';
+    if (code >= 400) return 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]';
+    if (code >= 300) return 'bg-[#EFF6FF] text-[#0051C3] border-[#BFDBFE]';
+    return 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]';
+  };
+
   return (
-    <div className="rw-page-container" style={{ paddingBottom: '60px' }}>
-      {/* Header */}
-      <div className="rw-page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(246,130,31,0.15)',
-              border: '1px solid rgba(246,130,31,0.3)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#f6821f',
-            }}
-          >
-            <Activity size={20} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h1 className="rw-page-title" style={{ fontSize: '20px' }}>Network Monitor</h1>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '2px 8px',
-                  borderRadius: '9999px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  backgroundColor: 'rgba(16,185,129,0.12)',
-                  color: '#10b981',
-                  border: '1px solid rgba(16,185,129,0.25)',
-                }}
-              >
-                <Radio size={11} className="animate-pulse" /> Live Tracking
-              </span>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '2px 8px',
-                  borderRadius: '9999px',
-                  fontSize: '11px',
-                  fontWeight: 500,
-                  backgroundColor: '#f1f3f5',
-                  color: '#4a5568',
-                  border: '1px solid #e2e5e9',
-                }}
-              >
-                <Clock size={11} /> 7-Day Auto Retention
-              </span>
-            </div>
-            <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-              Observe IP traffic trends, 7-day request history, rate-limiting violations, and security bans.
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Compact Live Toolbar (no duplicate PageHeader inside ProjectsTab) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <StatusBadge tone={autoRefresh ? 'green' : 'neutral'}>
+            <span className="inline-flex items-center gap-1">
+              {autoRefresh ? 'Live Tracking' : 'Live Paused'}
+            </span>
+          </StatusBadge>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium bg-white border border-[#E5E7EB] text-[#4B5563]">
+            <Clock size={12} className="text-[#9CA3AF]" />
+            <span>7-Day Auto Retention</span>
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={() => setAutoRefresh(!autoRefresh)}
-            className="rw-btn"
-            style={{
-              backgroundColor: autoRefresh ? 'rgba(246,130,31,0.15)' : '#f1f3f5',
-              color: autoRefresh ? '#c25700' : '#4a5568',
-              border: autoRefresh ? '1px solid rgba(246,130,31,0.3)' : '1px solid #cbd5e1',
-            }}
+            type="button"
+            onClick={() => setAutoRefresh((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-[12.5px] font-medium transition-colors ${
+              autoRefresh
+                ? 'bg-[#FFF4ED] border-[#F6821F]/30 text-[#C25700]'
+                : 'bg-white border-[#E5E7EB] text-[#4B5563] hover:bg-[#F9FAFB]'
+            }`}
           >
-            <Radio size={13} style={{ color: autoRefresh ? '#f6821f' : '#6b7280' }} />
-            {autoRefresh ? 'Auto Live (5s)' : 'Live Polling Off'}
+            <Radio size={13} className={autoRefresh ? 'text-[#F6821F]' : 'text-[#9CA3AF]'} />
+            <span>{autoRefresh ? 'Auto Live (5s)' : 'Live Polling Off'}</span>
           </button>
+
           <button
+            type="button"
             onClick={() => fetchStats(true)}
             disabled={refreshing}
-            className="rw-btn"
-            style={{ backgroundColor: '#f1f3f5', border: '1px solid #cbd5e1', color: '#4a5568' }}
+            className="cf-btn-secondary cf-btn-sm"
           >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+            <span>Refresh</span>
           </button>
+
           {user?.role === 'ADMIN' && (
             <button
+              type="button"
               onClick={handleCleanLogs}
               disabled={cleaning}
-              className="rw-btn"
-              style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}
+              className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
             >
-              {cleaning ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Prune Logs (&gt;7d)
+              {cleaning ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+              <span>Prune Logs (&gt;7d)</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="rw-page-content" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {/* Metric Cards Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-          {/* Card 1: Total Requests */}
-          <div className="rw-card" style={{ padding: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 500, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Total Requests (7D)
-              </span>
-              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: 'rgba(59,130,246,0.1)', color: '#60a5fa' }}>
-                <Globe size={15} />
-              </div>
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20', letterSpacing: '-0.02em' }}>
-              {overview.totalRequests7d?.toLocaleString() || 0}
-            </div>
-            <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
-              <span style={{ color: '#60a5fa', fontWeight: 600 }}>{overview.totalRequests24h?.toLocaleString() || 0}</span> in last 24 hours
-            </div>
-          </div>
+      {/* 4-Column KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Total Requests (7D)"
+          value={(overview.totalRequests7d || 0).toLocaleString()}
+          icon={<Globe size={15} className="text-[#0051C3]" />}
+          hint={
+            <>
+              <strong className="text-[#0051C3] tabular-nums">
+                {(overview.totalRequests24h || 0).toLocaleString()}
+              </strong>{' '}
+              in last 24 hours
+            </>
+          }
+        />
+        <StatCard
+          label="Unique IPs (7D)"
+          value={(overview.uniqueIps7d || 0).toLocaleString()}
+          icon={<Wifi size={15} className="text-[#F6821F]" />}
+          hint={
+            <>
+              <strong className="text-[#C25700] tabular-nums">
+                {(overview.uniqueIps24h || 0).toLocaleString()}
+              </strong>{' '}
+              active in 24 hours
+            </>
+          }
+        />
+        <StatCard
+          label="Rate Limited (429)"
+          value={(overview.rateLimitedCount7d || 0).toLocaleString()}
+          accent={overview.rateLimitedCount7d > 0 ? 'orange' : 'default'}
+          icon={<ShieldAlert size={15} className="text-[#D97706]" />}
+          hint="Blocked by rate limits"
+        />
+        <StatCard
+          label="Active IP Bans"
+          value={overview.activeBansCount || 0}
+          accent={overview.activeBansCount > 0 ? 'red' : 'green'}
+          icon={<Lock size={15} />}
+          hint={overview.activeBansCount > 0 ? 'Enforced in edge firewall' : 'All IPs clear'}
+        />
+      </div>
 
-          {/* Card 2: Unique IPs */}
-          <div className="rw-card" style={{ padding: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 500, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Unique IPs (7D)
-              </span>
-              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: 'rgba(246,130,31,0.1)', color: '#f6821f' }}>
-                <Wifi size={15} />
-              </div>
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20', letterSpacing: '-0.02em' }}>
-              {overview.uniqueIps7d?.toLocaleString() || 0}
-            </div>
-            <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
-              <span style={{ color: '#f6821f', fontWeight: 600 }}>{overview.uniqueIps24h?.toLocaleString() || 0}</span> active in 24 hours
-            </div>
-          </div>
-
-          {/* Card 3: Rate Limited Hits (429) */}
-          <div className="rw-card" style={{ padding: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 500, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Rate Limited (429)
-              </span>
-              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: 'rgba(236,72,153,0.1)', color: '#f472b6' }}>
-                <ShieldAlert size={15} />
-              </div>
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: overview.rateLimitedCount7d > 0 ? '#f472b6' : '#1d1f20', letterSpacing: '-0.02em' }}>
-              {overview.rateLimitedCount7d?.toLocaleString() || 0}
-            </div>
-            <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
-              Blocked by rate limits
-            </div>
-          </div>
-
-          {/* Card 4: Active Bans */}
-          <div className="rw-card" style={{ padding: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 500, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Active IP Bans
-              </span>
-              <div style={{ padding: '6px', borderRadius: '8px', backgroundColor: overview.activeBansCount > 0 ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)', color: overview.activeBansCount > 0 ? '#f87171' : '#34d399' }}>
-                <Lock size={15} />
-              </div>
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: overview.activeBansCount > 0 ? '#f87171' : '#34d399', letterSpacing: '-0.02em' }}>
-              {overview.activeBansCount || 0}
-            </div>
-            <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '4px' }}>
-              {overview.activeBansCount > 0 ? 'Enforced in DDoS Firewall' : 'All IPs clear'}
-            </div>
-          </div>
-        </div>
-
-        {/* Charts Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px' }}>
-          {/* 7-Day Traffic Trend */}
-          <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>7-Day Request Volume</h3>
-                <p style={{ fontSize: '12px', color: '#6b7280' }}>Daily breakdown of requests and unique IPs over the past week</p>
-              </div>
-              <BarChart2 size={16} style={{ color: '#f6821f' }} />
-            </div>
-
-            <div style={{ width: '100%', height: '200px' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dailyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorRequests" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f6821f" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#f6821f" stopOpacity={0.0} />
-                    </linearGradient>
-                    <linearGradient id="colorIps" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e5e9" />
-                  <XAxis dataKey="date" stroke="#4b5563" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e5e9', borderRadius: '8px', fontSize: '12px', color: '#1d1f20' }}
-                  />
-                  <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#f6821f" fillOpacity={1} fill="url(#colorRequests)" />
-                  <Area type="monotone" dataKey="uniqueIps" name="Unique IPs" stroke="#3b82f6" fillOpacity={1} fill="url(#colorIps)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* HTTP Status Code Distribution */}
-          <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>HTTP Status Code Distribution</h3>
-                <p style={{ fontSize: '12px', color: '#6b7280' }}>Breakdown of response status codes across 7 days</p>
-              </div>
-              <PieIcon size={16} style={{ color: '#10b981' }} />
-            </div>
-
-            <div style={{ width: '100%', height: '200px' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={statusChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e5e9" />
-                  <XAxis dataKey="name" stroke="#4b5563" fontSize={10} tickLine={false} />
-                  <YAxis stroke="#4b5563" fontSize={11} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e5e9', borderRadius: '8px', fontSize: '12px', color: '#1d1f20' }}
-                  />
-                  <Bar dataKey="count" name="Count" radius={[4, 4, 0, 0]}>
-                    {statusChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        {/* Top Hitting IPs Table Section */}
-        <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+          <div className="flex items-start justify-between gap-2 mb-4">
             <div>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>Top Hitting IP Addresses</h3>
-              <p style={{ fontSize: '12px', color: '#6b7280' }}>
-                Ranked list of client IPs hitting your endpoints over the 7-day retention window
+              <h3 className="text-[14.5px] font-semibold text-[#1D1F20]">7-Day Request Volume</h3>
+              <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+                Daily breakdown of total requests and unique IPs.
               </p>
             </div>
-
-            <div className="rw-search-input" style={{ width: '220px' }}>
-              <Search size={13} style={{ color: '#6b7280' }} />
-              <input
-                type="text"
-                placeholder="Search IP or path..."
-                value={ipSearch}
-                onChange={(e) => setIpSearch(e.target.value)}
-                style={{ fontSize: '12px' }}
-              />
-            </div>
+            <BarChart2 size={16} className="text-[#F6821F] shrink-0" />
           </div>
+          <div className="w-full h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={dailyTrends} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="cfRequestsFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#F6821F" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#F6821F" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="cfIpsFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0051C3" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#0051C3" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
+                <XAxis dataKey="date" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#FFFFFF',
+                    borderColor: '#E5E7EB',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: '#1D1F20',
+                    boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
+                  }}
+                />
+                <Area type="monotone" dataKey="requests" name="Total Requests" stroke="#F6821F" strokeWidth={2} fillOpacity={1} fill="url(#cfRequestsFill)" />
+                <Area type="monotone" dataKey="uniqueIps" name="Unique IPs" stroke="#0051C3" strokeWidth={2} fillOpacity={1} fill="url(#cfIpsFill)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
 
-          {topIps.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px', color: '#6b7280', fontSize: '13px' }}>
-              No IP traffic recorded yet.
+        <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+          <div className="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-[14.5px] font-semibold text-[#1D1F20]">HTTP Status Code Distribution</h3>
+              <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+                Response status breakdown over the 7-day retention window.
+              </p>
             </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '800px' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid #e2e5e9', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
-                    <th style={{ padding: '10px 12px' }}>IP Address</th>
-                    <th style={{ padding: '10px 12px' }}>Total Hits (7d)</th>
-                    <th style={{ padding: '10px 12px' }}>24h Hits</th>
-                    <th style={{ padding: '10px 12px' }}>Status Breakdown</th>
-                    <th style={{ padding: '10px 12px' }}>Last Endpoint</th>
-                    <th style={{ padding: '10px 12px' }}>Last Seen</th>
-                    <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topIps.map((item: any, idx: number) => {
-                    const isBanned = item.isBanned;
-                    return (
-                      <tr
-                        key={item.ip}
-                        style={{
-                          borderBottom: '1px solid #f1f3f5',
-                          backgroundColor: isBanned ? 'rgba(239,68,68,0.04)' : 'transparent',
-                        }}
-                      >
-                        <td style={{ padding: '12px', fontWeight: 600, color: '#1d1f20' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ color: '#6b7280', fontSize: '11px', width: '20px' }}>#{idx + 1}</span>
-                            <span style={{ fontFamily: 'monospace', color: '#c25700' }}>{item.ip}</span>
-                            {isBanned && (
-                              <span style={{ padding: '1px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, backgroundColor: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>
-                                BANNED ({Math.ceil(item.banExpiresInSeconds / 60)}m)
-                              </span>
-                            )}
-                          </div>
-                        </td>
+            <PieIcon size={16} className="text-[#16A34A] shrink-0" />
+          </div>
+          <div className="w-full h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={statusChartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
+                <XAxis dataKey="name" stroke="#9CA3AF" fontSize={10.5} tickLine={false} axisLine={false} />
+                <YAxis stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#FFFFFF',
+                    borderColor: '#E5E7EB',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: '#1D1F20',
+                    boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
+                  }}
+                />
+                <Bar dataKey="count" name="Count" radius={[4, 4, 0, 0]}>
+                  {statusChartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
 
-                        <td style={{ padding: '12px', color: '#1d1f20', fontWeight: 600 }}>
-                          {item.totalHits.toLocaleString()}
-                        </td>
+      {/* Top Hitting IPs Table Card */}
+      <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+        <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-semibold text-[#1D1F20]">
+              Top Hitting IP Addresses <span className="text-[#6B7280] font-normal">({topIps.length})</span>
+            </h3>
+            <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+              Client IPs ranked by request volume across the 7-day window.
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+            <input
+              type="text"
+              placeholder="Search IP or path..."
+              value={ipSearch}
+              onChange={(e) => setIpSearch(e.target.value)}
+              className="cf-input h-8 pl-9 pr-3 text-[13px]"
+            />
+          </div>
+        </div>
 
-                        <td style={{ padding: '12px', color: '#4a5568' }}>
-                          {item.hits24h.toLocaleString()}
-                        </td>
-
-                        <td style={{ padding: '12px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            {item.status2xx > 0 && (
-                              <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '10px', backgroundColor: 'rgba(16,185,129,0.1)', color: '#34d399' }}>
-                                2xx: {item.status2xx}
-                              </span>
-                            )}
-                            {item.status4xx > 0 && (
-                              <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '10px', backgroundColor: 'rgba(245,158,11,0.1)', color: '#fbbf24' }}>
-                                4xx: {item.status4xx}
-                              </span>
-                            )}
-                            {item.status429 > 0 && (
-                              <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '10px', backgroundColor: 'rgba(236,72,153,0.1)', color: '#f472b6' }}>
-                                429: {item.status429}
-                              </span>
-                            )}
-                            {item.status5xx > 0 && (
-                              <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '10px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171' }}>
-                                5xx: {item.status5xx}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: '12px', color: '#4a5568', fontFamily: 'monospace', fontSize: '11px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {item.lastPath}
-                        </td>
-
-                        <td style={{ padding: '12px', color: '#6b7280', fontSize: '11px' }}>
-                          {new Date(item.lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                        </td>
-
-                        <td style={{ padding: '12px', textAlign: 'right' }}>
-                          {user?.role === 'ADMIN' && (
-                            <button
-                              onClick={() => handleToggleBan(item.ip, isBanned)}
-                              disabled={actionIp === item.ip}
-                              className="rw-btn"
-                              style={{
-                                fontSize: '11px',
-                                padding: '4px 8px',
-                                backgroundColor: isBanned ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                                color: isBanned ? '#34d399' : '#f87171',
-                                border: isBanned ? '1px solid rgba(16,185,129,0.2)' : '1px solid rgba(239,68,68,0.2)',
-                              }}
-                            >
-                              {actionIp === item.ip ? <Loader2 size={11} className="animate-spin" /> : isBanned ? <Unlock size={11} /> : <Lock size={11} />}
-                              {isBanned ? 'Unban' : 'Ban'}
-                            </button>
+        {topIps.length === 0 ? (
+          <div className="py-12 px-5 text-center text-[13px] text-[#6B7280]">
+            No IP traffic recorded yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="cf-table">
+              <thead>
+                <tr>
+                  <th>IP Address</th>
+                  <th>Total Hits (7d)</th>
+                  <th>24h Hits</th>
+                  <th>Status Breakdown</th>
+                  <th>Last Endpoint</th>
+                  <th>Last Seen</th>
+                  {user?.role === 'ADMIN' && <th className="text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {topIps.map((item: any, idx: number) => {
+                  const isBanned = item.isBanned;
+                  return (
+                    <tr
+                      key={item.ip}
+                      className={isBanned ? 'bg-[#FEF2F2]/60' : 'hover:bg-[#FAFBFB] transition-colors'}
+                    >
+                      <td className="whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="text-[11.5px] text-[#9CA3AF] w-5 tabular-nums">#{idx + 1}</span>
+                          <code className="font-mono text-[12.5px] font-semibold text-[#C25700]">
+                            {item.ip}
+                          </code>
+                          {isBanned && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEE2E2] text-[#B91C1C]">
+                              BANNED ({Math.ceil(item.banExpiresInSeconds / 60)}m)
+                            </span>
                           )}
+                        </div>
+                      </td>
+                      <td className="font-semibold text-[#1D1F20] tabular-nums">
+                        {item.totalHits.toLocaleString()}
+                      </td>
+                      <td className="text-[#374151] tabular-nums">
+                        {item.hits24h.toLocaleString()}
+                      </td>
+                      <td>
+                        <div className="inline-flex items-center gap-1.5 flex-wrap">
+                          {item.status2xx > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D] tabular-nums">
+                              2xx: {item.status2xx}
+                            </span>
+                          )}
+                          {item.status4xx > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF3C7] text-[#B45309] tabular-nums">
+                              4xx: {item.status4xx}
+                            </span>
+                          )}
+                          {item.status429 > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFF4ED] text-[#C25700] tabular-nums">
+                              429: {item.status429}
+                            </span>
+                          )}
+                          {item.status5xx > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEE2E2] text-[#B91C1C] tabular-nums">
+                              5xx: {item.status5xx}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="font-mono text-[12px] text-[#374151] max-w-[220px] truncate">
+                        {item.lastPath}
+                      </td>
+                      <td className="text-[#6B7280] text-[12px] whitespace-nowrap tabular-nums">
+                        {new Date(item.lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      </td>
+                      {user?.role === 'ADMIN' && (
+                        <td className="text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBan(item.ip, isBanned)}
+                            disabled={actionIp === item.ip}
+                            className={`cf-btn-secondary cf-btn-sm ${
+                              isBanned
+                                ? 'border-[#BBF7D0] text-[#15803D] hover:bg-[#F0FDF4]'
+                                : 'border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]'
+                            }`}
+                          >
+                            {actionIp === item.ip ? (
+                              <Loader2 size={12} className="animate-spin" />
+                            ) : isBanned ? (
+                              <Unlock size={12} />
+                            ) : (
+                              <Lock size={12} />
+                            )}
+                            <span>{isBanned ? 'Unban' : 'Ban'}</span>
+                          </button>
                         </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Live Request Stream Section */}
-        <div className="rw-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#1d1f20' }}>Recent Request Feed</h3>
-              <p style={{ fontSize: '12px', color: '#6b7280' }}>
-                Latest 50 requests recorded by the network monitoring interceptor
-              </p>
-            </div>
-
-            <div className="rw-search-input" style={{ width: '220px' }}>
-              <Search size={13} style={{ color: '#6b7280' }} />
-              <input
-                type="text"
-                placeholder="Filter path or IP..."
-                value={logSearch}
-                onChange={(e) => setLogSearch(e.target.value)}
-                style={{ fontSize: '12px' }}
-              />
-            </div>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
+      </div>
 
-          {recentLogs.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px', color: '#6b7280', fontSize: '13px' }}>
-              No recent requests matching filter.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '800px' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid #e2e5e9', color: '#4b5563', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em' }}>
-                    <th style={{ padding: '8px 10px' }}>Time</th>
-                    <th style={{ padding: '8px 10px' }}>Method</th>
-                    <th style={{ padding: '8px 10px' }}>Path</th>
-                    <th style={{ padding: '8px 10px' }}>Status</th>
-                    <th style={{ padding: '8px 10px' }}>Client IP</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Latency</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentLogs.map((log: any) => {
-                    const methodColor =
-                      log.method === 'GET' ? '#3b82f6' :
-                      log.method === 'POST' ? '#10b981' :
-                      log.method === 'DELETE' ? '#ef4444' : '#f59e0b';
-
-                    const statusBg =
-                      log.statusCode === 429 ? 'rgba(236,72,153,0.15)' :
-                      log.statusCode >= 500 ? 'rgba(239,68,68,0.15)' :
-                      log.statusCode >= 400 ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)';
-                    const statusFg =
-                      log.statusCode === 429 ? '#f472b6' :
-                      log.statusCode >= 500 ? '#f87171' :
-                      log.statusCode >= 400 ? '#fbbf24' : '#34d399';
-
-                    return (
-                      <tr key={log.id} style={{ borderBottom: '1px solid #f7f8fa' }}>
-                        <td style={{ padding: '8px 10px', color: '#6b7280', fontSize: '11px' }}>
-                          {new Date(log.createdAt).toLocaleTimeString()}
-                        </td>
-
-                        <td style={{ padding: '8px 10px' }}>
-                          <span
-                            style={{
-                              padding: '1px 6px',
-                              borderRadius: '4px',
-                              fontSize: '10px',
-                              fontWeight: 700,
-                              backgroundColor: `${methodColor}1a`,
-                              color: methodColor,
-                              border: `1px solid ${methodColor}33`,
-                            }}
-                          >
-                            {log.method}
-                          </span>
-                        </td>
-
-                        <td style={{ padding: '8px 10px', color: '#1d1f20', fontFamily: 'monospace', fontSize: '11px' }}>
-                          {log.path}
-                        </td>
-
-                        <td style={{ padding: '8px 10px' }}>
-                          <span
-                            style={{
-                              padding: '1px 6px',
-                              borderRadius: '4px',
-                              fontSize: '10px',
-                              fontWeight: 600,
-                              backgroundColor: statusBg,
-                              color: statusFg,
-                            }}
-                          >
-                            {log.statusCode}
-                          </span>
-                        </td>
-
-                        <td style={{ padding: '8px 10px', color: '#c25700', fontFamily: 'monospace', fontSize: '11px' }}>
-                          {log.ip}
-                        </td>
-
-                        <td style={{ padding: '8px 10px', textAlign: 'right', color: '#6b7280', fontSize: '11px' }}>
-                          {log.responseTimeMs}ms
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+      {/* Recent Request Feed Table Card */}
+      <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+        <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-semibold text-[#1D1F20]">
+              Recent Request Feed <span className="text-[#6B7280] font-normal">({recentLogs.length})</span>
+            </h3>
+            <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+              Latest 50 requests captured by the edge monitoring interceptor.
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+            <input
+              type="text"
+              placeholder="Filter path or IP..."
+              value={logSearch}
+              onChange={(e) => setLogSearch(e.target.value)}
+              className="cf-input h-8 pl-9 pr-3 text-[13px]"
+            />
+          </div>
         </div>
+
+        {recentLogs.length === 0 ? (
+          <div className="py-12 px-5 text-center text-[13px] text-[#6B7280]">
+            No recent requests matching filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="cf-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th>Status</th>
+                  <th>Client IP</th>
+                  <th className="text-right">Latency</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentLogs.map((log: any) => (
+                  <tr key={log.id} className="hover:bg-[#FAFBFB] transition-colors">
+                    <td className="text-[#6B7280] text-[12px] whitespace-nowrap tabular-nums">
+                      {new Date(log.createdAt).toLocaleTimeString()}
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold font-mono border ${getMethodBadgeClasses(log.method)}`}
+                      >
+                        {log.method}
+                      </span>
+                    </td>
+                    <td className="font-mono text-[12.5px] text-[#1D1F20] max-w-sm truncate">
+                      {log.path}
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono border tabular-nums ${getStatusBadgeClasses(log.statusCode)}`}
+                      >
+                        {log.statusCode}
+                      </span>
+                    </td>
+                    <td className="font-mono text-[12.5px] text-[#C25700] whitespace-nowrap">
+                      {log.ip}
+                    </td>
+                    <td className="text-right text-[#4B5563] text-[12.5px] font-mono tabular-nums whitespace-nowrap">
+                      {log.responseTimeMs}ms
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

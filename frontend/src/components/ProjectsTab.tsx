@@ -2283,141 +2283,249 @@ export default function ProjectsTab() {
                 </div>
               )}
 
-              {/* ── Networking ── */}
+              {/* ── Networking (Domains & Proxies) ── */}
               {detailsTab === 'networking' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1200px' }}>
-                  <div>
-                    <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '3px' }}>Custom Domains</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Point your own domain name to this project container. SSL certificate is automatically provisioned.</div>
-                  </div>
-
-                  <form onSubmit={handleAddDomain} style={{ display: 'flex', gap: '8px' }}>
-                    <div style={{ flex: 1, position: 'relative' }}>
-                      <input type="text" required placeholder="yourdomain.com or subdomain.yourdomain.com" value={customDomain}
-                        onChange={e => { setCustomDomain(e.target.value); setDomainError(''); }}
-                        style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
-                      {customDomain && getDomainType(customDomain) && (
-                        <span style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', fontSize: '8px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
-                          backgroundColor: getDomainType(customDomain) === 'apex' ? 'rgba(245,158,11,0.15)' : 'rgba(246,130,31,0.15)',
-                          color: getDomainType(customDomain) === 'apex' ? '#f59e0b' : '#c25700',
-                          textTransform: 'uppercase', letterSpacing: '0.04em'
-                        }}>{getDomainType(customDomain) === 'apex' ? 'root' : getDomainType(customDomain) === 'www' ? 'www' : 'sub'}</span>
-                      )}
+                <div className="space-y-5">
+                  {/* Custom Domains Card */}
+                  <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                    <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                      <h2 className="text-[15px] font-semibold text-[#1D1F20]">Custom Domains</h2>
+                      <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+                        Point your own domain name to this project container. SSL certificates are automatically provisioned via Let&apos;s Encrypt.
+                      </p>
                     </div>
-                    <button type="submit" disabled={domainAdding || !customDomain.trim()}
-                      style={{ height: '36px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (domainAdding || !customDomain.trim()) ? 0.5 : 1 }}>
-                      {domainAdding ? 'Adding...' : 'Add Domain'}
-                    </button>
-                  </form>
-                  {domainError && <div style={{ fontSize: '12px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '6px' }}>⚠ {domainError}</div>}
 
-                  {/* DNS Instructions */}
-                  {(() => {
-                    const dtype = getDomainType(customDomain);
-                    const cleanHost = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
-                    const showApex = !customDomain || dtype === 'apex';
-                    const showCname = !customDomain || dtype === 'www' || dtype === 'subdomain';
-                    const nameLabel = dtype === 'www' ? 'www' : dtype === 'subdomain' ? cleanHost.split('.')[0] : '@';
-                    return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em' }}>DNS Configuration Instructions</div>
-                        
-                        {showApex && (
-                          <div style={{ borderRadius: '8px', border: '1px solid rgba(245,158,11,0.15)', backgroundColor: '#ffffff', overflow: 'hidden' }}>
-                            <div style={{ padding: '8px 12px', backgroundColor: 'rgba(245,158,11,0.04)', borderBottom: '1px solid rgba(245,158,11,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(245,158,11,0.1)', color: '#f59e0b', textTransform: 'uppercase' }}>A Record (Recommended)</span>
-                              <span style={{ fontSize: '11px', color: '#8a929e' }}>Apex / Root &amp; Subdomains (@ or www)</span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
-                              {[{ l: 'Type', v: 'A', c: '#f59e0b' }, { l: 'Name / Host', v: dtype === 'www' ? 'www' : '@', c: '#1d1f20' }, { l: 'Value / IPv4', v: '204.168.147.13', c: '#22c55e' }].map((f, i) => (
-                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid #f1f3f5' : 'none' }}>
-                                  <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
-                                  <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
-                                </div>
-                              ))}
-                            </div>
+                    <div className="p-5 space-y-5">
+                      {/* Add Domain Form */}
+                      <div className="space-y-2">
+                        <form onSubmit={handleAddDomain} className="flex flex-col sm:flex-row gap-2.5">
+                          <div className="relative flex-1">
+                            <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              placeholder="yourdomain.com or subdomain.yourdomain.com"
+                              value={customDomain}
+                              onChange={(e) => { setCustomDomain(e.target.value); setDomainError(''); }}
+                              className="cf-input h-9 pl-9 pr-16 text-[13px]"
+                            />
+                            {customDomain && getDomainType(customDomain) && (
+                              <span
+                                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide ${
+                                  getDomainType(customDomain) === 'apex'
+                                    ? 'bg-[#FEF3C7] text-[#B45309]'
+                                    : 'bg-[#FFF4ED] text-[#C25700]'
+                                }`}
+                              >
+                                {getDomainType(customDomain) === 'apex' ? 'root' : getDomainType(customDomain) === 'www' ? 'www' : 'sub'}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={domainAdding || !customDomain.trim()}
+                            className="cf-btn-primary h-9 whitespace-nowrap shrink-0"
+                          >
+                            {domainAdding ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                            <span>{domainAdding ? 'Adding...' : 'Add Domain'}</span>
+                          </button>
+                        </form>
+                        {domainError && (
+                          <div className="text-[12.5px] text-[#DC2626] flex items-center gap-1.5">
+                            <XCircle size={14} className="shrink-0" />
+                            <span>{domainError}</span>
                           </div>
                         )}
-                        
-                        {showCname && (
-                          <div style={{ borderRadius: '8px', border: '1px solid rgba(246,130,31,0.15)', backgroundColor: '#ffffff', overflow: 'hidden' }}>
-                            <div style={{ padding: '8px 12px', backgroundColor: 'rgba(246,130,31,0.04)', borderBottom: '1px solid rgba(246,130,31,0.1)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', backgroundColor: 'rgba(246,130,31,0.15)', color: '#c25700', textTransform: 'uppercase' }}>Alternative: CNAME Record</span>
-                              <span style={{ fontSize: '11px', color: '#8a929e' }}>Subdomain mapping (Non-Cloudflare DNS only)</span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', fontFamily: 'monospace', fontSize: '11px' }}>
-                              {[{ l: 'Type', v: 'CNAME', c: '#c25700' }, { l: 'Name / Host', v: nameLabel, c: '#1d1f20' }, { l: 'Value / Target', v: `cloud.${getBaseDomain()}`, c: '#22c55e' }].map((f, i) => (
-                                <div key={f.l} style={{ padding: '10px 12px', borderRight: i < 2 ? '1px solid #f1f3f5' : 'none' }}>
-                                  <div style={{ fontSize: '9px', color: '#4b5563', marginBottom: '4px', textTransform: 'uppercase' }}>{f.l}</div>
-                                  <span style={{ color: f.c, fontWeight: 700 }}>{f.v}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px', lineHeight: '1.5' }}>
-                          ☁ <strong style={{ color: '#1d1f20' }}>Cloudflare Users Notice:</strong><br />
-                          1. <strong>Do NOT use CNAME on Cloudflare:</strong> It causes <strong style={{ color: '#ef4444' }}>Error 1014 (CNAME Cross-User Banned)</strong>. Use an <strong>A Record</strong> pointing to <code style={{ color: '#22c55e', backgroundColor: '#ffffff', padding: '1px 4px', borderRadius: '3px' }}>204.168.147.13</code> for both <code style={{ color: '#f59e0b' }}>@</code> and <code style={{ color: '#c25700' }}>www</code>.<br />
-                          2. <strong>SSL/TLS Settings:</strong> Set mode to <strong style={{ color: '#f59e0b' }}>Full</strong> (not Full Strict) or set Proxy status to <strong style={{ color: '#c25700' }}>DNS only</strong> (gray cloud) so Traefik can complete Let&apos;s Encrypt validation.
-                        </div>
                       </div>
-                    );
-                  })()}
 
-                  {/* Domain list */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {projectDetails?.domains?.length === 0 ? (
-                      <div style={{ padding: '24px', textAlign: 'center', color: '#4b5563', fontSize: '12px', border: '1px dashed #e2e5e9', borderRadius: '8px' }}>
-                        No domains connected yet.
-                      </div>
-                    ) : (
-                      projectDetails?.domains?.map((dom: any) => {
-                        const isSystem = dom.hostname.endsWith(`.${getBaseDomain()}`);
-                        const isActive = dom.status === 'ACTIVE' || (!dom.status && !dom.isCustom);
-                        const isPending = dom.status === 'PENDING';
-                        const verifyRes = domainVerifyResult[dom.id];
-
+                      {/* DNS Instructions */}
+                      {(() => {
+                        const dtype = getDomainType(customDomain);
+                        const cleanHost = customDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+                        const showApex = !customDomain || dtype === 'apex';
+                        const showCname = !customDomain || dtype === 'www' || dtype === 'subdomain';
+                        const nameLabel = dtype === 'www' ? 'www' : dtype === 'subdomain' ? cleanHost.split('.')[0] : '@';
                         return (
-                          <div key={dom.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 16px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                              <div style={{ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, backgroundColor: isPending ? '#f59e0b' : isActive ? '#22c55e' : '#ef4444' }} />
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <a href={`https://${dom.hostname}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20', textDecoration: 'none', transition: 'all 0.12s' }} className="hover:text-[#F6821F]">{dom.hostname}</a>
-                                  {isSystem && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(246,130,31,0.1)', color: '#c25700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>free subdomain</span>}
-                                  {dom.isCustom && <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#f1f3f5', color: '#8a929e', textTransform: 'uppercase', letterSpacing: '0.04em' }}>custom domain</span>}
+                          <div className="space-y-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                              DNS Configuration Instructions
+                            </div>
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                              {showApex && (
+                                <div className="rounded-lg border border-[#E5E7EB] bg-[#FAFBFB] overflow-hidden">
+                                  <div className="px-3.5 py-2.5 border-b border-[#E5E7EB] bg-white flex items-center justify-between gap-2 flex-wrap">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-semibold bg-[#FEF3C7] text-[#B45309] uppercase">
+                                      A Record (Recommended)
+                                    </span>
+                                    <span className="text-[11.5px] text-[#6B7280]">Apex / Root &amp; Subdomains</span>
+                                  </div>
+                                  <div className="grid grid-cols-3 divide-x divide-[#E5E7EB] text-[12px]">
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Type</div>
+                                      <div className="font-mono font-semibold text-[#B45309] mt-0.5">A</div>
+                                    </div>
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Name / Host</div>
+                                      <div className="font-mono font-semibold text-[#1D1F20] mt-0.5">{dtype === 'www' ? 'www' : '@'}</div>
+                                    </div>
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Value / IPv4</div>
+                                      <div className="font-mono font-semibold text-[#15803D] mt-0.5 truncate">204.168.147.13</div>
+                                    </div>
+                                  </div>
                                 </div>
-                                <div style={{ fontSize: '11px', color: isPending ? '#f59e0b' : isActive ? '#22c55e' : '#ef4444', marginTop: '3px' }}>
-                                  {isPending ? '⟳ Provisioning SSL certificate & routing...' : isActive ? '✓ HTTPS Active' : '⚠ Verification / SSL pending'}
-                                </div>
-                              </div>
-                              {!isSystem && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  <button onClick={() => handleVerifyDomain(dom.id)} disabled={verifyingDomainId === dom.id}
-                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid rgba(246,130,31,0.3)', backgroundColor: 'rgba(246,130,31,0.08)', color: '#c25700', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: verifyingDomainId === dom.id ? 0.5 : 1 }}
-                                    className="hover:bg-[#FFF4ED]"
-                                  >
-                                    {verifyingDomainId === dom.id ? 'Checking...' : 'Check SSL'}
-                                  </button>
-                                  <button onClick={() => handleRemoveDomain(dom.id)} disabled={removingDomainId === dom.id}
-                                    style={{ height: '26px', padding: '0 10px', borderRadius: '5px', border: '1px solid #e2e5e9', backgroundColor: 'transparent', color: '#8a929e', fontSize: '11px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.12s', opacity: removingDomainId === dom.id ? 0.5 : 1 }}
-                                    className="hover:text-[#DC2626] hover:border-red-500/30 hover:bg-red-500/10"
-                                  >
-                                    {removingDomainId === dom.id ? '...' : 'Remove'}
-                                  </button>
+                              )}
+
+                              {showCname && (
+                                <div className="rounded-lg border border-[#E5E7EB] bg-[#FAFBFB] overflow-hidden">
+                                  <div className="px-3.5 py-2.5 border-b border-[#E5E7EB] bg-white flex items-center justify-between gap-2 flex-wrap">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-semibold bg-[#FFF4ED] text-[#C25700] uppercase">
+                                      Alternative: CNAME
+                                    </span>
+                                    <span className="text-[11.5px] text-[#6B7280]">Non-Cloudflare DNS only</span>
+                                  </div>
+                                  <div className="grid grid-cols-3 divide-x divide-[#E5E7EB] text-[12px]">
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Type</div>
+                                      <div className="font-mono font-semibold text-[#C25700] mt-0.5">CNAME</div>
+                                    </div>
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Name / Host</div>
+                                      <div className="font-mono font-semibold text-[#1D1F20] mt-0.5 truncate">{nameLabel}</div>
+                                    </div>
+                                    <div className="p-3">
+                                      <div className="text-[10px] uppercase tracking-wider text-[#6B7280] font-semibold">Target</div>
+                                      <div className="font-mono font-semibold text-[#15803D] mt-0.5 truncate">cloud.{getBaseDomain()}</div>
+                                    </div>
+                                  </div>
                                 </div>
                               )}
                             </div>
-                            {verifyRes && (
-                              <div style={{ fontSize: '11px', padding: '6px 10px', borderRadius: '6px', backgroundColor: verifyRes.success ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', color: verifyRes.success ? '#4ade80' : '#fca5a5', border: `1px solid ${verifyRes.success ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}` }}>
-                                {verifyRes.details}
+
+                            <div className="rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-3 text-[12.5px] text-[#1E3A8A] leading-relaxed space-y-1">
+                              <div className="font-semibold text-[#1E40AF]">Cloudflare DNS Notice</div>
+                              <div>
+                                1. <strong>Do not use CNAME on Cloudflare:</strong> It triggers <strong className="text-[#B91C1C]">Error 1014 (CNAME Cross-User Banned)</strong>. Use an <strong>A Record</strong> pointing to <code className="px-1.5 py-0.5 rounded bg-white border border-[#BFDBFE] font-mono text-[11.5px] text-[#15803D]">204.168.147.13</code> for both <code className="font-mono">@</code> and <code className="font-mono">www</code>.
                               </div>
-                            )}
+                              <div>
+                                2. <strong>SSL/TLS Mode:</strong> Set mode to <strong>Full</strong> (not Full Strict) or switch Proxy status to <strong>DNS only</strong> (gray cloud) so Traefik can complete Let&apos;s Encrypt validation.
+                              </div>
+                            </div>
                           </div>
                         );
-                      })
-                    )}
+                      })()}
+                    </div>
+
+                    {/* Connected Domains Table */}
+                    <div className="border-t border-[#E5E7EB]">
+                      <div className="px-5 py-3 bg-[#FAFBFB] border-b border-[#E5E7EB] flex items-center justify-between">
+                        <span className="text-[12.5px] font-semibold text-[#1D1F20]">
+                          Connected Domains <span className="text-[#6B7280] font-normal">({projectDetails?.domains?.length || 0})</span>
+                        </span>
+                      </div>
+                      {!projectDetails?.domains || projectDetails.domains.length === 0 ? (
+                        <div className="py-10 px-5 text-center text-[13px] text-[#6B7280]">
+                          No domains connected yet.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="cf-table">
+                            <thead>
+                              <tr>
+                                <th>Hostname</th>
+                                <th>Type</th>
+                                <th>SSL / Routing Status</th>
+                                <th className="text-right">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {projectDetails.domains.map((dom: any) => {
+                                const isSystem = dom.hostname.endsWith(`.${getBaseDomain()}`);
+                                const isActive = dom.status === 'ACTIVE' || (!dom.status && !dom.isCustom);
+                                const isPending = dom.status === 'PENDING';
+                                const verifyRes = domainVerifyResult[dom.id];
+
+                                return (
+                                  <React.Fragment key={dom.id}>
+                                    <tr className="hover:bg-[#FAFBFB] transition-colors">
+                                      <td>
+                                        <a
+                                          href={`https://${dom.hostname}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1.5 font-semibold text-[#0051C3] hover:underline"
+                                        >
+                                          <span>{dom.hostname}</span>
+                                          <ExternalLink size={12} />
+                                        </a>
+                                      </td>
+                                      <td>
+                                        {isSystem ? (
+                                          <StatusBadge tone="accent" dot={false}>Free Subdomain</StatusBadge>
+                                        ) : (
+                                          <StatusBadge tone="neutral" dot={false}>Custom Domain</StatusBadge>
+                                        )}
+                                      </td>
+                                      <td>
+                                        {isPending ? (
+                                          <StatusBadge tone="yellow">Provisioning SSL...</StatusBadge>
+                                        ) : isActive ? (
+                                          <StatusBadge tone="green">HTTPS Active</StatusBadge>
+                                        ) : (
+                                          <StatusBadge tone="red">Verification Pending</StatusBadge>
+                                        )}
+                                      </td>
+                                      <td className="text-right whitespace-nowrap">
+                                        {!isSystem ? (
+                                          <div className="inline-flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleVerifyDomain(dom.id)}
+                                              disabled={verifyingDomainId === dom.id}
+                                              className="cf-btn-secondary cf-btn-sm"
+                                            >
+                                              {verifyingDomainId === dom.id ? 'Checking...' : 'Check SSL'}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveDomain(dom.id)}
+                                              disabled={removingDomainId === dom.id}
+                                              className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+                                            >
+                                              {removingDomainId === dom.id ? '...' : 'Remove'}
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <span className="text-[12px] text-[#9CA3AF]">Managed</span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                    {verifyRes && (
+                                      <tr className="bg-[#FAFBFB]">
+                                        <td colSpan={4} className="py-2.5">
+                                          <div
+                                            className={`px-3.5 py-2 rounded-md border text-[12px] font-medium ${
+                                              verifyRes.success
+                                                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]'
+                                                : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                                            }`}
+                                          >
+                                            {verifyRes.details}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   </div>
+
+                  {/* WebSocket Proxy Card */}
                   <ProxiesPanel projectId={activeProjectId!} />
                 </div>
               )}
@@ -2519,9 +2627,7 @@ export default function ProjectsTab() {
 
               {/* ── Network Monitor ── */}
               {detailsTab === 'network' && (
-                <div style={{ marginTop: '-24px', marginLeft: '-24px', marginRight: '-24px' }}>
-                  <NetworkMonitorTab projectId={activeProjectId!} />
-                </div>
+                <NetworkMonitorTab projectId={activeProjectId!} />
               )}
 
               {/* ── Runtime Console (Pterodactyl Simulation) ── */}
