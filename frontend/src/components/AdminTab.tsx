@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/lib/store';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, getBaseDomain } from '@/lib/api';
 import {
   Box, HardDrive, Trash2, RefreshCw, Check, Loader2, Search,
   Sliders, ExternalLink, Pencil, Database, ArrowLeft, Building2,
@@ -614,54 +614,89 @@ export default function AdminTab() {
                         <tr>
                           <th>Container</th>
                           <th>Workspace</th>
-                          <th>Domain URL</th>
+                          <th>Domains</th>
                           <th>Status</th>
                           <th className="text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {userProjects.map((p: any) => (
-                          <tr key={p.id} className="hover:bg-[#FAFBFB] transition-colors">
-                            <td className="font-semibold text-[#1D1F20]">{p.name}</td>
-                            <td className="text-[#4B5563]">{p.team?.name || '—'}</td>
-                            <td>
-                              <a
-                                href={`https://${p.slug}.khcloud.app`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-[#0051C3] hover:underline"
-                              >
-                                <span>{p.slug}.khcloud.app</span>
-                                <ExternalLink size={12} />
-                              </a>
-                            </td>
-                            <td>
-                              <StatusBadge tone={p.status === 'READY' ? 'green' : p.status === 'SUSPENDED' ? 'red' : 'yellow'}>
-                                {p.status}
-                              </StatusBadge>
-                            </td>
-                            <td className="text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleProjectStatus(p.id, p.status)}
-                                  disabled={actingId !== null}
-                                  className="cf-btn-secondary cf-btn-sm"
-                                >
-                                  {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteProject(p.id)}
-                                  disabled={actingId !== null}
-                                  className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
-                                >
-                                  Force Stop
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
+                        {userProjects.map((p: any) => {
+                          const baseDomain = getBaseDomain();
+                          const rawDomains: any[] = Array.isArray(p.domains) ? p.domains : [];
+                          const sortedDomains = [...rawDomains].sort((a, b) => {
+                            const aCustom = Boolean(a.isCustom || (a.hostname && !a.hostname.endsWith(`.${baseDomain}`)));
+                            const bCustom = Boolean(b.isCustom || (b.hostname && !b.hostname.endsWith(`.${baseDomain}`)));
+                            return Number(bCustom) - Number(aCustom);
+                          });
+                          return (
+                            <tr key={p.id} className="hover:bg-[#FAFBFB] transition-colors">
+                              <td className="font-semibold text-[#1D1F20]">{p.name}</td>
+                              <td className="text-[#4B5563]">{p.team?.name || '—'}</td>
+                              <td>
+                                {sortedDomains.length > 0 ? (
+                                  <div className="flex flex-col gap-1">
+                                    {sortedDomains.map((d: any) => {
+                                      const isCustomDom = Boolean(d.isCustom || (d.hostname && !d.hostname.endsWith(`.${baseDomain}`)));
+                                      return (
+                                        <div key={d.id || d.hostname} className="inline-flex items-center gap-1.5 flex-wrap">
+                                          <a
+                                            href={`https://${d.hostname}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 font-mono text-[12.5px] text-[#0051C3] hover:underline"
+                                          >
+                                            <span>{d.hostname}</span>
+                                            <ExternalLink size={11} className="shrink-0" />
+                                          </a>
+                                          {isCustomDom && (
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB]">
+                                              Custom
+                                            </span>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <a
+                                    href={`https://${p.slug}.${baseDomain}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-[#0051C3] hover:underline"
+                                  >
+                                    <span>{p.slug}.{baseDomain}</span>
+                                    <ExternalLink size={12} />
+                                  </a>
+                                )}
+                              </td>
+                              <td>
+                                <StatusBadge tone={p.status === 'READY' ? 'green' : p.status === 'SUSPENDED' ? 'red' : 'yellow'}>
+                                  {p.status}
+                                </StatusBadge>
+                              </td>
+                              <td className="text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleProjectStatus(p.id, p.status)}
+                                    disabled={actingId !== null}
+                                    className="cf-btn-secondary cf-btn-sm"
+                                  >
+                                    {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteProject(p.id)}
+                                    disabled={actingId !== null}
+                                    className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+                                  >
+                                    Force Stop
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
