@@ -27,6 +27,7 @@ export default function DatabasesTab() {
 
   // Active database manager state
   const [activeDb, setActiveDb] = useState<any | null>(null);
+  const [dbSearch, setDbSearch] = useState('');
   const [dbView, setDbView] = useState<DbView>('table-editor');
   const [tables, setTables] = useState<string[]>([]);
   const [tablesLoading, setTablesLoading] = useState(false);
@@ -454,13 +455,9 @@ export default function DatabasesTab() {
     return (
       <div className="cf-page" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
         <PageHeader
-          breadcrumbs={[
-            { label: 'Databases', onClick: () => { setActiveDb(null); setActiveTable(null); setShowDbPassword(false); } },
-            { label: activeDb.name },
-          ]}
           title={activeDb.name}
-          subtitle={`Managed ${activeDb.type} Instance`}
-          badge={<StatusBadge tone="accent">{activeDb.type}</StatusBadge>}
+          subtitle={`Managed ${activeDb.type} Instance${activeDb.port ? ` · Port ${activeDb.port}` : ''}`}
+          badge={<StatusBadge tone={activeDb.status === 'RUNNING' ? 'green' : 'accent'}>{activeDb.status === 'RUNNING' ? 'Active' : activeDb.status}</StatusBadge>}
           actions={
             <button
               type="button"
@@ -492,9 +489,9 @@ export default function DatabasesTab() {
           ]}
         />
 
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-[240px_1fr] min-h-0 overflow-hidden bg-[#F7F8FA]">
+        <div className="flex-1 grid grid-cols-1 md:grid-cols-[240px_1fr] min-h-0 overflow-hidden bg-[#F9FAFB] border-t border-[#E5E7EB]">
           
-          <div style={{ borderRight: '1px solid #e2e5e9', backgroundColor: '#f7f8fa', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto', minHeight: 0, flexShrink: 0 }}>
+          <div className="border-r border-[#E5E7EB] bg-white p-4 flex flex-col gap-4 overflow-y-auto min-h-0 shrink-0">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>
                 {activeDb.type === 'MONGODB' ? 'Collections' : activeDb.type === 'REDIS' ? 'Keys' : 'Tables'}
@@ -1254,6 +1251,11 @@ func main() {
 
   const allDbs = databases || [];
   const runningDbs = allDbs.filter((d: any) => d.status === 'RUNNING').length;
+  const filteredDbs = allDbs.filter((d: any) => {
+    const q = dbSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${d.name} ${d.type} ${d.id}`.toLowerCase().includes(q);
+  });
 
   // ---- Render: Database List ----
   return (
@@ -1270,7 +1272,7 @@ func main() {
             <button
               type="button"
               onClick={() => setProvisionOpen(true)}
-              disabled={isViewer}
+              disabled={!canWrite}
               className="cf-btn-primary"
             >
               <Plus size={14} />
@@ -1320,10 +1322,19 @@ func main() {
             }
           />
         ) : (
-          <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E2E5E9] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#1D1F20]">Database Instances</h2>
-              <span className="text-xs text-[#6B7280] tabular-nums">{allDbs.length} total</span>
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-[14px] font-semibold text-[#1D1F20]">Database Instances</h2>
+              <div className="relative w-full sm:w-64">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
+                <input
+                  type="text"
+                  value={dbSearch}
+                  onChange={(e) => setDbSearch(e.target.value)}
+                  placeholder="Search databases..."
+                  className="cf-input pl-8 h-8 text-xs"
+                />
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="cf-table">
@@ -1337,7 +1348,7 @@ func main() {
                   </tr>
                 </thead>
                 <tbody>
-                  {allDbs.map((db: any) => {
+                  {filteredDbs.map((db: any) => {
                     const connStr = getConnectionString(db);
                     const isRunning = db.status === 'RUNNING';
                     const openDb = () => {

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest, getBaseDomain, getApiBase } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
-import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound } from 'lucide-react';
+import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound, GitBranch, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDialog } from './CustomDialogProvider';
 import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
@@ -141,6 +141,8 @@ export default function ProjectsTab() {
   
   // Active details tab
   const [detailsTab, setDetailsTab] = useState<'deployments' | 'env' | 'networking' | 'metrics' | 'network' | 'console' | 'terminal' | 'settings'>('deployments');
+  const [deployFilter, setDeployFilter] = useState<'all' | 'gitops' | 'manual'>('all');
+  const [deploySearch, setDeploySearch] = useState('');
   const [runtimeLogs, setRuntimeLogs] = useState<string[]>(['Fetching runtime logs...']);
   const [logFilter, setLogFilter] = useState<'all' | 'errors'>('all');
   const [logSearch, setLogSearch] = useState('');
@@ -1542,31 +1544,33 @@ export default function ProjectsTab() {
         </>
       ) : (
         <div className="flex-1 flex min-h-0 min-w-0 bg-[#F7F8FA]">
-      {/* Scoped Project Context Rail (Desktop) */}
-      <aside className="hidden md:flex flex-col w-60 shrink-0 bg-white border-r border-[#E2E5E9]">
-        <div className="p-3 border-b border-[#E2E5E9] space-y-2.5">
+      {/* Scoped Project Context Rail (Desktop — matches mockup_project_context_v2) */}
+      <aside className="hidden md:flex flex-col w-[232px] shrink-0 bg-white border-r border-[#E5E7EB]">
+        <div className="px-4 py-3.5 border-b border-[#E5E7EB] space-y-3">
           <button
             type="button"
             onClick={() => handleSelectProject(null)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A5568] hover:text-[#1D1F20] transition-colors"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#6B7280] hover:text-[#1D1F20] transition-colors"
           >
             <ArrowLeft size={13} />
             <span>Back to Projects</span>
           </button>
 
-          <div className="p-2.5 rounded-md bg-[#F7F8FA] border border-[#E2E5E9]">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[13px] font-semibold text-[#1D1F20] truncate">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[14px] font-semibold text-[#1D1F20] truncate">
                 {projectDetails?.name || 'Loading...'}
               </span>
-              <StatusBadge tone={projectTone}>{projectDetails?.status || '...'}</StatusBadge>
+              <StatusBadge tone={projectTone} dot={false}>
+                {projectDetails?.status === 'READY' ? 'Production' : projectDetails?.status || '...'}
+              </StatusBadge>
             </div>
             {projectDetails?.domains?.[0]?.hostname && (
               <a
                 href={`https://${projectDetails.domains[0].hostname}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block text-[11px] font-mono text-[#0051C3] hover:underline truncate"
+                className="block text-[11.5px] text-[#6B7280] hover:text-[#0051C3] truncate"
               >
                 {projectDetails.domains[0].hostname}
               </a>
@@ -1574,10 +1578,10 @@ export default function ProjectsTab() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
           {PROJECT_NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <div className="px-2.5 mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
                 {group.label}
               </div>
               <nav className="space-y-0.5">
@@ -1606,16 +1610,10 @@ export default function ProjectsTab() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#F9FAFB]">
         <PageHeader
-          breadcrumbs={[
-            { label: 'Projects', onClick: () => handleSelectProject(null) },
-            { label: projectDetails?.name || 'Project' },
-            { label: currentTabMeta.title },
-          ]}
           title={currentTabMeta.title}
           subtitle={currentTabMeta.subtitle}
-          badge={<StatusBadge tone={projectTone}>{projectDetails?.status || 'Loading'}</StatusBadge>}
           actions={
             <>
               <button
@@ -1639,196 +1637,343 @@ export default function ProjectsTab() {
               )}
               <button type="button" onClick={handleRestart} className="cf-btn-secondary">
                 <RefreshCw size={13} />
-                <span>Restart</span>
+                <span className="hidden sm:inline">Restart</span>
               </button>
               <button type="button" onClick={handleDeploy} className="cf-btn-primary">
-                <Play size={13} />
-                <span>Redeploy</span>
+                <span>Create Deployment</span>
               </button>
             </>
           }
         />
 
         {/* Mobile Horizontal Sub-Tab Strip */}
-        <div className="md:hidden cf-tab-bar">
-          {PROJECT_NAV_GROUPS.flatMap((g) => g.items).map((item) => {
-            const isActive = detailsTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setDetailsTab(item.id)}
-                className={`cf-tab ${isActive ? 'active' : ''}`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        <div className="md:hidden px-4 border-b border-[#E5E7EB]">
+          <div className="cf-tab-bar">
+            {PROJECT_NAV_GROUPS.flatMap((g) => g.items).map((item) => {
+              const isActive = detailsTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setDetailsTab(item.id)}
+                  className={`cf-tab ${isActive ? 'active' : ''}`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Tab Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {/* ── Deployments (2-Column Cloudflare Pages Layout) ── */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+          {/* ── Deployments (Exact 2-Column Cloudflare Pages Mockup Layout) ── */}
           {detailsTab === 'deployments' && (() => {
             const totalDeployments = pagedDeploymentsTotal ?? (projectDetails?.totalDeployments ?? (projectDetails?.deployments?.length || 0));
             const totalPages = Math.ceil(totalDeployments / 20) || 1;
             const currentDeploymentsList = deploymentsPage === 1 ? (projectDetails?.deployments || []) : (pagedDeployments || []);
             const latestProd = currentDeploymentsList.find((d: any) => d.status === 'READY') || currentDeploymentsList[0];
+            const readyCount = currentDeploymentsList.filter((d: any) => d.status === 'READY').length;
+            const successRate = currentDeploymentsList.length > 0
+              ? `${Math.round((readyCount / currentDeploymentsList.length) * 100)}%`
+              : '—';
+            const primaryHost = projectDetails?.domains?.[0]?.hostname || '';
+
+            const filteredDeployments = currentDeploymentsList.filter((dep: any) => {
+              if (deployFilter === 'gitops' && dep.triggeredBy !== 'GITOPS') return false;
+              if (deployFilter === 'manual' && dep.triggeredBy === 'GITOPS') return false;
+              const q = deploySearch.trim().toLowerCase();
+              if (!q) return true;
+              return `${dep.commitHash || ''} ${dep.commitMessage || ''} ${dep.branch || ''} ${dep.triggeredByName || ''} ${dep.status || ''}`
+                .toLowerCase()
+                .includes(q);
+            });
 
             return (
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                {/* Left Column (~68%) */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                {/* Left Main Column (~68%) */}
                 <div className="xl:col-span-8 space-y-5 min-w-0">
                   {/* Featured Current Production Deployment Card */}
                   {latestProd && (
-                    <div className="bg-white border border-[#E2E5E9] rounded-md p-5">
-                      <div className="flex items-center justify-between gap-2 mb-4">
-                        <h2 className="text-sm font-semibold text-[#1D1F20]">Current Production Deployment</h2>
+                    <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                      <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-[#F1F3F5]">
+                        <h2 className="text-[14px] font-semibold text-[#1D1F20]">Current Production Deployment</h2>
                         <StatusBadge tone={latestProd.status === 'READY' ? 'green' : latestProd.status === 'FAILED' ? 'red' : 'accent'}>
-                          {latestProd.status}
+                          {latestProd.status === 'READY' ? 'Active' : latestProd.status}
                         </StatusBadge>
                       </div>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1.5 min-w-0">
-                          {projectDetails?.domains?.[0]?.hostname && (
+
+                      <div className="flex flex-col sm:flex-row gap-5 items-start">
+                        {/* Crisp Miniature Browser Preview Thumbnail */}
+                        <div className="w-full sm:w-[210px] shrink-0 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] overflow-hidden">
+                          <div className="h-5 px-2 bg-[#F3F4F6] border-b border-[#E5E7EB] flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#FCA5A5]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#FCD34D]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]" />
+                            <span className="ml-1.5 text-[8px] font-mono text-[#6B7280] truncate">
+                              {primaryHost || projectDetails?.name || 'app'}
+                            </span>
+                          </div>
+                          <div className="p-3 bg-white space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1">
+                                <span className="w-2.5 h-2.5 rounded-sm bg-[#F6821F]" />
+                                <span className="h-1.5 w-10 rounded-full bg-[#1D1F20]/80" />
+                              </div>
+                              <div className="flex gap-1">
+                                <span className="h-1 w-4 rounded-full bg-[#E5E7EB]" />
+                                <span className="h-1 w-4 rounded-full bg-[#E5E7EB]" />
+                              </div>
+                            </div>
+                            <div className="pt-1 space-y-1.5">
+                              <div className="h-2.5 w-3/4 rounded bg-[#1D1F20]/85" />
+                              <div className="h-1.5 w-full rounded bg-[#E5E7EB]" />
+                              <div className="h-1.5 w-2/3 rounded bg-[#E5E7EB]" />
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5 pt-1">
+                              <div className="h-8 rounded border border-[#E5E7EB] bg-[#F9FAFB]" />
+                              <div className="h-8 rounded border border-[#E5E7EB] bg-[#F9FAFB]" />
+                              <div className="h-8 rounded border border-[#E5E7EB] bg-[#F9FAFB]" />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Deployment Info */}
+                        <div className="flex-1 min-w-0 space-y-2.5">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-medium text-[#16A34A]">
+                            Active Production
+                          </span>
+
+                          {primaryHost ? (
                             <a
-                              href={`https://${projectDetails.domains[0].hostname}`}
+                              href={`https://${primaryHost}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0051C3] hover:underline break-all"
+                              className="block text-[15px] font-semibold text-[#0051C3] hover:underline break-all leading-snug"
                             >
-                              https://{projectDetails.domains[0].hostname}
-                              <ExternalLink size={13} className="shrink-0" />
+                              https://{primaryHost}
                             </a>
+                          ) : (
+                            <div className="text-[14px] font-semibold text-[#1D1F20]">
+                              {projectDetails?.name}
+                            </div>
                           )}
+
                           <div className="flex items-center gap-2 flex-wrap text-xs text-[#4A5568]">
                             {latestProd.commitHash && (
-                              <code className="cf-code">{latestProd.commitHash}</code>
+                              <code className="cf-code text-[11px]">{latestProd.commitHash}</code>
                             )}
-                            <span className="font-medium text-[#1D1F20] truncate">
+                            <span className="text-[#1D1F20] font-medium truncate max-w-[280px]">
                               {latestProd.commitMessage || 'Production Deployment'}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-[#F1F3F5] border border-[#E2E5E9] text-[11px] font-mono text-[#4A5568]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-mono text-[#4A5568]">
+                              <GitBranch size={11} className="text-[#6B7280]" />
                               {latestProd.branch || projectDetails?.branch || 'main'}
                             </span>
                           </div>
-                          <div className="text-xs text-[#6B7280]">
+
+                          <div className="text-xs text-[#6B7280] tabular-nums">
                             Deployed {new Date(latestProd.createdAt).toLocaleString()}
                           </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const logs = await apiRequest(`/deployments/${latestProd.id}/logs`);
-                              const logsString = logs.logs || '';
-                              const lines = logsString.split('\n');
-                              setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
-                              setLogStatus(latestProd.status);
-                              setLogsOpen(true);
-                            }}
-                            className="cf-btn-secondary cf-btn-sm"
-                          >
-                            <Terminal size={12} />
-                            <span>View Build Logs</span>
-                          </button>
+
+                          <div className="flex items-center gap-2 flex-wrap pt-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const logs = await apiRequest(`/deployments/${latestProd.id}/logs`);
+                                const logsString = logs.logs || '';
+                                const lines = logsString.split('\n');
+                                setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
+                                setLogStatus(latestProd.status);
+                                setLogsOpen(true);
+                              }}
+                              className="cf-btn-secondary cf-btn-sm"
+                            >
+                              View Build Logs
+                            </button>
+                            {canDeploy && currentDeploymentsList[1]?.status === 'READY' && (
+                              <button
+                                type="button"
+                                onClick={() => handleRollback(currentDeploymentsList[1].id)}
+                                className="cf-btn-secondary cf-btn-sm"
+                              >
+                                <RotateCcw size={12} />
+                                <span>Rollback</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
                   )}
 
-                  {/* Deployment History Table */}
-                  <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
-                    <div className="px-4 py-3 border-b border-[#E2E5E9] flex items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-sm font-semibold text-[#1D1F20]">Deployment History</h2>
-                        <p className="text-xs text-[#6B7280]">Immutable container snapshots (20 per page)</p>
+                  {/* All Deployments Data Table Card */}
+                  <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                    <div className="px-5 py-3.5 border-b border-[#E5E7EB] space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-[14px] font-semibold text-[#1D1F20]">All Deployments</h2>
+                        {activeDeploymentId && (
+                          <button
+                            type="button"
+                            onClick={() => setLogsOpen(true)}
+                            className="cf-btn-secondary cf-btn-sm"
+                          >
+                            <Terminal size={12} className="text-[#F6821F]" />
+                            <span>Live Logs</span>
+                          </button>
+                        )}
                       </div>
-                      {activeDeploymentId && (
-                        <button
-                          type="button"
-                          onClick={() => setLogsOpen(true)}
-                          className="cf-btn-secondary cf-btn-sm"
-                        >
-                          <Terminal size={12} className="text-[#F6821F]" />
-                          <span>Live Logs</span>
-                        </button>
-                      )}
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="inline-flex items-center p-0.5 rounded-md bg-[#F3F4F6] border border-[#E5E7EB] self-start">
+                          {([
+                            { id: 'all', label: 'All' },
+                            { id: 'gitops', label: 'GitOps' },
+                            { id: 'manual', label: 'Manual' },
+                          ] as const).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setDeployFilter(f.id)}
+                              className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+                                deployFilter === f.id
+                                  ? 'bg-white text-[#1D1F20] shadow-sm'
+                                  : 'text-[#6B7280] hover:text-[#1D1F20]'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="relative w-full sm:w-56">
+                          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] pointer-events-none" />
+                          <input
+                            type="text"
+                            value={deploySearch}
+                            onChange={(e) => setDeploySearch(e.target.value)}
+                            placeholder="Filter deployments..."
+                            className="cf-input pl-8 h-8 text-xs"
+                          />
+                        </div>
+                      </div>
                     </div>
 
-                    {currentDeploymentsList.length === 0 ? (
-                      <div className="p-12 text-center text-[13px] text-[#6B7280]">
-                        {loadingDeploymentsPage ? 'Loading deployments...' : 'No deployments yet. Click Redeploy to trigger the first build.'}
+                    {filteredDeployments.length === 0 ? (
+                      <div className="p-10 text-center text-[13px] text-[#6B7280]">
+                        {loadingDeploymentsPage
+                          ? 'Loading deployments...'
+                          : deploySearch || deployFilter !== 'all'
+                          ? 'No deployments match your filter.'
+                          : 'No deployments yet. Click Create Deployment to trigger the first build.'}
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#E5E7EB]">
-                        {currentDeploymentsList.map((dep: any, i: number) => {
-                          const isQueued = dep.status === 'QUEUED';
-                          const isBuilding = dep.status === 'BUILDING' || dep.status === 'DEPLOYING';
-                          const isReady = dep.status === 'READY';
-                          const isFailed = dep.status === 'FAILED';
-                          const tone = isReady ? 'green' : isFailed ? 'red' : isQueued ? 'yellow' : isBuilding ? 'accent' : 'neutral';
+                      <div className="overflow-x-auto">
+                        <table className="cf-table">
+                          <thead>
+                            <tr>
+                              <th>Status</th>
+                              <th>Deployment</th>
+                              <th>Source</th>
+                              <th>Branch</th>
+                              <th>Timestamp</th>
+                              <th className="text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredDeployments.map((dep: any, i: number) => {
+                              const isQueued = dep.status === 'QUEUED';
+                              const isBuilding = dep.status === 'BUILDING' || dep.status === 'DEPLOYING';
+                              const isReady = dep.status === 'READY';
+                              const isFailed = dep.status === 'FAILED';
 
-                          return (
-                            <div key={dep.id} className="px-4 py-3.5 hover:bg-[#FAFBFB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
-                              <div className="min-w-0 space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  {dep.triggeredBy === 'GITOPS' ? (
-                                    <span className="cf-badge-accent">⚡ Auto Deploy</span>
-                                  ) : dep.triggeredByName === 'Rollback' ? (
-                                    <span className="cf-badge-yellow">↩ Rollback</span>
-                                  ) : (
-                                    <span className="cf-badge-neutral">▶ Manual</span>
-                                  )}
-                                  {dep.commitHash && <code className="cf-code">{dep.commitHash}</code>}
-                                  <span className="text-[13px] font-medium text-[#1D1F20] truncate">
-                                    {dep.commitMessage || (dep.triggeredBy === 'GITOPS' ? 'Git Push' : dep.triggeredByName === 'Rollback' ? 'Rollback Deploy' : 'Manual Deploy')}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2 text-xs text-[#6B7280] flex-wrap">
-                                  {dep.triggeredByName && <span>{dep.triggeredByName} ·</span>}
-                                  <span>Branch: <strong className="font-medium text-[#4A5568]">{dep.branch}</strong></span>
-                                  <span>·</span>
-                                  <span className="tabular-nums">{new Date(dep.createdAt).toLocaleString()}</span>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <StatusBadge tone={tone}>{dep.status}</StatusBadge>
-                                {canDeploy && isReady && dep.commitHash && (i > 0 || deploymentsPage > 1) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRollback(dep.id)}
-                                    title="Roll back live site to this exact build snapshot"
-                                    className="cf-btn-secondary cf-btn-sm text-[#D97706] border-[#FDE68A] hover:bg-[#FFFBEB]"
-                                  >
-                                    ↩ Rollback
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    const logs = await apiRequest(`/deployments/${dep.id}/logs`);
-                                    const logsString = logs.logs || '';
-                                    const lines = logsString.split('\n');
-                                    setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
-                                    setLogStatus(dep.status);
-                                    setLogsOpen(true);
-                                  }}
-                                  className="cf-btn-secondary cf-btn-sm"
-                                >
-                                  <Terminal size={12} />
-                                  <span>Logs</span>
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              return (
+                                <tr key={dep.id}>
+                                  <td className="whitespace-nowrap">
+                                    {isReady ? (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#16A34A]">
+                                        <CheckCircle2 size={14} />
+                                        Success
+                                      </span>
+                                    ) : isFailed ? (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#DC2626]">
+                                        <XCircle size={14} />
+                                        Failed
+                                      </span>
+                                    ) : isBuilding || isQueued ? (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C25700]">
+                                        <Loader2 size={13} className="animate-spin" />
+                                        {isQueued ? 'Queued' : 'Building'}
+                                      </span>
+                                    ) : (
+                                      <StatusBadge tone="neutral">{dep.status}</StatusBadge>
+                                    )}
+                                  </td>
+                                  <td>
+                                    <div className="min-w-0 max-w-[260px]">
+                                      <div className="font-mono text-xs font-semibold text-[#1D1F20]">
+                                        {dep.commitHash || dep.id.slice(0, 7)}
+                                      </div>
+                                      <div className="text-xs text-[#6B7280] truncate">
+                                        {dep.commitMessage || (dep.triggeredBy === 'GITOPS' ? 'Git Push' : dep.triggeredByName === 'Rollback' ? 'Rollback Deploy' : 'Manual Deploy')}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="whitespace-nowrap">
+                                    {dep.triggeredBy === 'GITOPS' ? (
+                                      <StatusBadge tone="blue" dot={false}>Production</StatusBadge>
+                                    ) : dep.triggeredByName === 'Rollback' ? (
+                                      <StatusBadge tone="yellow" dot={false}>Rollback</StatusBadge>
+                                    ) : (
+                                      <StatusBadge tone="neutral" dot={false}>Manual</StatusBadge>
+                                    )}
+                                  </td>
+                                  <td className="whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 text-xs font-mono text-[#4A5568]">
+                                      <GitBranch size={12} className="text-[#9CA3AF]" />
+                                      {dep.branch || 'main'}
+                                    </span>
+                                  </td>
+                                  <td className="text-xs text-[#6B7280] tabular-nums whitespace-nowrap">
+                                    {new Date(dep.createdAt).toLocaleDateString()}
+                                  </td>
+                                  <td className="text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      {canDeploy && isReady && dep.commitHash && (i > 0 || deploymentsPage > 1) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRollback(dep.id)}
+                                          className="cf-btn-secondary cf-btn-sm text-[#D97706]"
+                                        >
+                                          Rollback
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const logs = await apiRequest(`/deployments/${dep.id}/logs`);
+                                          const logsString = logs.logs || '';
+                                          const lines = logsString.split('\n');
+                                          setBuildLogs(lines.length > 200 ? lines.slice(lines.length - 200).join('\n') : logsString);
+                                          setLogStatus(dep.status);
+                                          setLogsOpen(true);
+                                        }}
+                                        className="cf-btn-secondary cf-btn-sm"
+                                      >
+                                        Logs
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     )}
 
                     {totalPages > 1 && (
-                      <div className="px-4 py-3 bg-[#FAFBFB] border-t border-[#E2E5E9] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B7280]">
+                      <div className="px-4 py-3 bg-[#FAFBFB] border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B7280]">
                         <div>
                           Showing <strong className="text-[#1D1F20]">{(deploymentsPage - 1) * 20 + 1}</strong> to{' '}
                           <strong className="text-[#1D1F20]">{Math.min(deploymentsPage * 20, totalDeployments)}</strong> of{' '}
@@ -1860,45 +2005,76 @@ export default function ProjectsTab() {
                   </div>
                 </div>
 
-                {/* Right Summary Rail (~32%) */}
+                {/* Right Summary Rail (~32% — exact mockup structure) */}
                 <div className="xl:col-span-4 space-y-5">
-                  <div className="bg-white border border-[#E2E5E9] rounded-md p-5 space-y-3.5">
-                    <h3 className="text-sm font-semibold text-[#1D1F20]">Project Summary</h3>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
+                  <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                    <h3 className="text-[14px] font-semibold text-[#1D1F20] pb-3 mb-3 border-b border-[#F1F3F5]">
+                      Project Summary
+                    </h3>
+                    <div className="space-y-3 text-[12.5px]">
+                      <div className="flex items-center justify-between gap-3">
                         <span className="text-[#6B7280]">Repository</span>
-                        <span className="font-mono text-[#1D1F20] truncate max-w-[180px]">
-                          {projectDetails?.githubRepo || 'Manual'}
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1F20] truncate max-w-[180px]">
+                          <Github size={12} className="text-[#4A5568] shrink-0" />
+                          <span className="truncate">{projectDetails?.githubRepo || 'Manual'}</span>
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-3">
                         <span className="text-[#6B7280]">Production Branch</span>
-                        <code className="cf-code">{projectDetails?.branch || 'main'}</code>
+                        <code className="cf-code text-[11px]">{projectDetails?.branch || 'main'}</code>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#6B7280]">Port</span>
-                        <span className="font-mono text-[#1D1F20] tabular-nums">{projectDetails?.port || 3000}</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Runtime Port</span>
+                        <span className="font-semibold text-[#1D1F20] tabular-nums">
+                          {projectDetails?.port || 3000}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#6B7280]">Domains</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Custom Domains</span>
                         <button
                           type="button"
                           onClick={() => setDetailsTab('networking')}
                           className="font-medium text-[#0051C3] hover:underline tabular-nums"
                         >
-                          {projectDetails?.domains?.length || 0} configured
+                          {projectDetails?.domains?.length || 0} active
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Env Variables</span>
+                        <button
+                          type="button"
+                          onClick={() => setDetailsTab('env')}
+                          className="font-medium text-[#0051C3] hover:underline tabular-nums"
+                        >
+                          {envVars.length} configured
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  <div className="bg-white border border-[#E2E5E9] rounded-md p-5 space-y-3">
-                    <h3 className="text-sm font-semibold text-[#1D1F20]">Quick Actions</h3>
-                    <div className="space-y-2">
+                  <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                    <h3 className="text-[14px] font-semibold text-[#1D1F20] pb-3 mb-3 border-b border-[#F1F3F5]">
+                      Quick Diagnostics
+                    </h3>
+                    <div className="space-y-3 text-[12.5px] mb-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Total Deployments</span>
+                        <span className="font-semibold text-[#1D1F20] tabular-nums">{totalDeployments}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Success Rate</span>
+                        <span className="font-semibold text-[#16A34A] tabular-nums">{successRate}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Current Status</span>
+                        <span className="font-semibold text-[#1D1F20]">{projectDetails?.status || '—'}</span>
+                      </div>
+                    </div>
+                    <div className="pt-3 border-t border-[#F1F3F5] space-y-2">
                       <button
                         type="button"
                         onClick={() => setDetailsTab('console')}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
+                        className="flex items-center gap-1 text-[12.5px] font-medium text-[#0051C3] hover:underline"
                       >
                         <span>Open Runtime Logs</span>
                         <ArrowRight size={13} />
@@ -1906,17 +2082,9 @@ export default function ProjectsTab() {
                       <button
                         type="button"
                         onClick={() => setDetailsTab('terminal')}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
+                        className="flex items-center gap-1 text-[12.5px] font-medium text-[#0051C3] hover:underline"
                       >
-                        <span>Open Container Terminal</span>
-                        <ArrowRight size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDetailsTab('env')}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#E2E5E9] hover:bg-[#F7F8FA] text-xs font-medium text-[#0051C3] transition-colors"
-                      >
-                        <span>Manage Environment Variables</span>
+                        <span>Open Terminal</span>
                         <ArrowRight size={13} />
                       </button>
                     </div>
@@ -3253,7 +3421,7 @@ export default function ProjectsTab() {
                                               setDetectingProject(false);
                                             });
                                         }}
-                                        className="h-8 px-4 rounded-lg bg-white text-black hover:bg-zinc-200 font-bold text-[10px] transition-all flex items-center justify-center shrink-0 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                                        className="cf-btn-primary cf-btn-sm shrink-0"
                                       >
                                         {detectingProject && selectedRepo === repo.fullName ? (
                                           <Loader2 size={10} className="animate-spin text-black" />
@@ -3608,7 +3776,7 @@ export default function ProjectsTab() {
                 type="button"
                 disabled={deleteConfirmInput !== projectDetails?.name}
                 onClick={confirmDeleteProject}
-                className="h-9 px-4 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-zinc-700 disabled:text-[#6B7280] text-[#1D1F20] font-bold text-xs transition-all active:scale-95 duration-100 shadow-md shadow-red-500/10"
+                className="h-9 px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] disabled:bg-[#F1F3F5] disabled:text-[#9CA3AF] text-white font-semibold text-xs transition-colors"
               >
                 Permanently Delete
               </button>
