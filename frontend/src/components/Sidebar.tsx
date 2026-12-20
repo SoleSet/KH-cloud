@@ -51,7 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Manage Account',
     items: [
       { id: 'teams', label: 'Team & Members', icon: Users },
-      { id: 'billing', label: 'Billing & Usage', icon: CreditCard },
+      { id: 'billing', label: 'Usage & Tiers', icon: CreditCard },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
