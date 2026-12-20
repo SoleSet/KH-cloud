@@ -2008,7 +2008,6 @@ export default function ProjectsTab() {
                             <tr>
                               <th>Status</th>
                               <th>Deployment</th>
-                              <th>Source</th>
                               <th>Triggered By</th>
                               <th>Branch</th>
                               <th>Timestamp</th>
@@ -2054,9 +2053,6 @@ export default function ProjectsTab() {
                                         {dep.commitMessage || meta.reason}
                                       </div>
                                     </div>
-                                  </td>
-                                  <td className="whitespace-nowrap">
-                                    {renderDeploySourceBadge(meta.kind)}
                                   </td>
                                   <td className="whitespace-nowrap">
                                     <div className="flex flex-col">

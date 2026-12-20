@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import {
   Box, HardDrive, Trash2, RefreshCw, Check, Loader2, Search,
-  Sliders, ExternalLink, Pencil, Database
+  Sliders, ExternalLink, Pencil, Database, ArrowLeft, Building2,
+  ShieldCheck, ShieldOff
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
 import { PageHeader, StatCard, StatusBadge, SubNavTabs } from './ui';
 
-type AdminSubTab = 'users' | 'projects' | 'buckets' | 'vps-storage' | 'billing';
+type AdminSubTab = 'users' | 'vps-storage' | 'billing';
 
 function getInitials(name?: string, email?: string): string {
   const src = (name || email || 'U').trim();
@@ -48,6 +49,10 @@ export default function AdminTab() {
   const [subTab, setSubTab] = useState<AdminSubTab>('users');
   const [loading, setLoading] = useState(true);
 
+  // Selected user for unified Manage User view
+  const [managedUserId, setManagedUserId] = useState<string | null>(null);
+  const [resourcesLoading, setResourcesLoading] = useState(false);
+
   // Data lists
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
@@ -66,6 +71,9 @@ export default function AdminTab() {
   const [overridePlanId, setOverridePlanId] = useState('hobby');
   const [overrideStatus, setOverrideStatus] = useState('active');
 
+  // Inline workspace plan override inside Manage User view
+  const [inlineTeamPlans, setInlineTeamPlans] = useState<Record<string, { planId: string; status: string }>>({});
+
   // Custom limits editor state
   const [editingLimitId, setEditingLimitId] = useState<string | null>(null);
   const [newLimitGB, setNewLimitGB] = useState('');
@@ -73,6 +81,74 @@ export default function AdminTab() {
   // Storage Analyzer states
   const [analyzerLoading, setAnalyzerLoading] = useState(false);
   const [analyzerResult, setAnalyzerResult] = useState<any>(null);
+
+  // Pruning states
+  const [pruning, setPruning] = useState(false);
+  const [pruningMode, setPruningMode] = useState<'standard' | 'deep' | null>(null);
+  const [pruningResults, setPruningResults] = useState<{ label: string; reclaimed: string; success: boolean }[]>([]);
+
+  const formatBytes = (bytesStr: string | number) => {
+    const num = typeof bytesStr === 'number' ? bytesStr : parseInt(bytesStr, 10);
+    if (isNaN(num) || num <= 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.min(sizes.length - 1, Math.floor(Math.log(num) / Math.log(k)));
+    return `${parseFloat((num / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+  };
+
+  const fetchAllResources = useCallback(async () => {
+    if (!user) return;
+    setResourcesLoading(true);
+    try {
+      const [projData, bucketData, storageInfo] = await Promise.all([
+        apiRequest(`/admin/projects?adminUserId=${user.id}`).catch(() => []),
+        apiRequest(`/admin/buckets?adminUserId=${user.id}`).catch(() => []),
+        apiRequest(`/admin/system/storage?adminUserId=${user.id}`).catch(() => null),
+      ]);
+      setProjects(Array.isArray(projData) ? projData : []);
+      setBuckets(Array.isArray(bucketData) ? bucketData : []);
+      if (storageInfo) setStorageData(storageInfo);
+    } catch (err) {
+      console.error('Failed to load admin resources:', err);
+    } finally {
+      setResourcesLoading(false);
+    }
+  }, [user]);
+
+  const fetchAdminData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const usersData = await apiRequest(`/admin/users?adminUserId=${user.id}`);
+      setUsers(Array.isArray(usersData) ? usersData : []);
+
+      if (subTab === 'vps-storage') {
+        const data = await apiRequest(`/admin/system/storage?adminUserId=${user.id}`);
+        setStorageData(data);
+      } else if (managedUserId) {
+        await fetchAllResources();
+      }
+    } catch (err) {
+      console.error('Failed to load admin data:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [subTab, user, managedUserId, fetchAllResources]);
+
+  useEffect(() => {
+    fetchAdminData();
+  }, [fetchAdminData]);
+
+  const handleOpenManageUser = async (targetUser: any) => {
+    setManagedUserId(targetUser.id);
+    const initialPlans: Record<string, { planId: string; status: string }> = {};
+    (targetUser.teams || []).forEach((t: any) => {
+      initialPlans[t.id] = { planId: t.planId || 'hobby', status: t.status || 'active' };
+    });
+    setInlineTeamPlans(initialPlans);
+    setEditingLimitId(null);
+    await fetchAllResources();
+  };
 
   const handleRunAnalyzer = async () => {
     if (!user) return;
@@ -87,12 +163,6 @@ export default function AdminTab() {
       setAnalyzerLoading(false);
     }
   };
-
-  // Pruning states
-  const [pruning, setPruning] = useState(false);
-  const [pruningMode, setPruningMode] = useState<'standard' | 'deep' | null>(null);
-  const [, setPruningResult] = useState<string | null>(null);
-  const [pruningResults, setPruningResults] = useState<{ label: string; reclaimed: string; success: boolean }[]>([]);
 
   const handlePruneStorage = async (mode: 'standard' | 'deep') => {
     if (!user) return;
@@ -109,13 +179,11 @@ export default function AdminTab() {
 
     setPruning(true);
     setPruningMode(mode);
-    setPruningResult(null);
     setPruningResults([]);
     try {
       const data = await apiRequest(`/admin/system/prune?adminUserId=${user.id}&mode=${mode}`, {
         method: 'POST',
       });
-      setPruningResult(data.output);
       setPruningResults(data.results || []);
       fetchAdminData();
     } catch (err: any) {
@@ -125,34 +193,6 @@ export default function AdminTab() {
       setPruningMode(null);
     }
   };
-
-  const fetchAdminData = async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const usersData = await apiRequest(`/admin/users?adminUserId=${user.id}`);
-      setUsers(usersData);
-
-      if (subTab === 'projects') {
-        const data = await apiRequest(`/admin/projects?adminUserId=${user.id}`);
-        setProjects(data);
-      } else if (subTab === 'buckets') {
-        const data = await apiRequest(`/admin/buckets?adminUserId=${user.id}`);
-        setBuckets(data);
-      } else if (subTab === 'vps-storage') {
-        const data = await apiRequest(`/admin/system/storage?adminUserId=${user.id}`);
-        setStorageData(data);
-      }
-    } catch (err) {
-      console.error('Failed to load admin data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchAdminData();
-  }, [subTab, user]);
 
   const allSystemTeams = React.useMemo(() => {
     const teamsMap = new Map<string, any>();
@@ -175,7 +215,7 @@ export default function AdminTab() {
         method: 'POST',
         body: JSON.stringify({ role: newRole }),
       });
-      fetchAdminData();
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to update role.', type: 'error' });
     } finally {
@@ -191,7 +231,7 @@ export default function AdminTab() {
         method: 'POST',
         body: JSON.stringify({ isApproved: !currentApproved }),
       });
-      fetchAdminData();
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to update user approval.', type: 'error' });
     } finally {
@@ -213,7 +253,10 @@ export default function AdminTab() {
       await apiRequest(`/admin/users/${targetUserId}?adminUserId=${user.id}`, {
         method: 'DELETE',
       });
-      fetchAdminData();
+      if (managedUserId === targetUserId) {
+        setManagedUserId(null);
+      }
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to delete user.', type: 'error' });
     } finally {
@@ -230,7 +273,7 @@ export default function AdminTab() {
         method: 'POST',
         body: JSON.stringify({ status: newStatus }),
       });
-      fetchAdminData();
+      await fetchAllResources();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to update container state.', type: 'error' });
     } finally {
@@ -252,7 +295,7 @@ export default function AdminTab() {
       await apiRequest(`/admin/projects/${projectId}?adminUserId=${user.id}`, {
         method: 'DELETE',
       });
-      fetchAdminData();
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to delete project.', type: 'error' });
     } finally {
@@ -275,7 +318,7 @@ export default function AdminTab() {
       });
       setEditingLimitId(null);
       setNewLimitGB('');
-      fetchAdminData();
+      await fetchAllResources();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to update bucket limit.', type: 'error' });
     } finally {
@@ -297,9 +340,32 @@ export default function AdminTab() {
       await apiRequest(`/admin/buckets/${bucketId}?adminUserId=${user.id}`, {
         method: 'DELETE',
       });
-      fetchAdminData();
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to force delete bucket.', type: 'error' });
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const handleInlinePlanOverride = async (teamId: string) => {
+    if (!user) return;
+    const draft = inlineTeamPlans[teamId];
+    if (!draft) return;
+    setActingId(teamId);
+    try {
+      await apiRequest(`/admin/subscriptions/override?adminUserId=${user.id}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          teamId,
+          planId: draft.planId,
+          status: draft.status,
+        }),
+      });
+      alert({ title: 'Subscription Updated', message: 'Workspace plan updated successfully!', type: 'success' });
+      await fetchAdminData();
+    } catch (err: any) {
+      alert({ title: 'Error', message: err.message || 'Failed to override subscription.', type: 'error' });
     } finally {
       setActingId(null);
     }
@@ -320,7 +386,7 @@ export default function AdminTab() {
       });
       alert({ title: 'Subscription Updated', message: 'Subscription manually updated successfully!', type: 'success' });
       setOverrideTeamId('');
-      fetchAdminData();
+      await fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to override subscription.', type: 'error' });
     } finally {
@@ -328,21 +394,426 @@ export default function AdminTab() {
     }
   };
 
-  const formatBytes = (bytesStr: string) => {
-    const num = parseInt(bytesStr, 10);
-    if (isNaN(num) || num === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(num) / Math.log(k));
-    return `${parseFloat((num / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-  };
+  const managedUser = managedUserId ? users.find((u) => u.id === managedUserId) || null : null;
 
-  const totalContainers = subTab === 'projects'
-    ? projects.length
-    : users.reduce((acc: number, u: any) => acc + (u.projectsCount || 0), 0);
-  const totalBuckets = subTab === 'buckets'
-    ? buckets.length
-    : users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0);
+  // Render Unified Manage User View
+  if (subTab === 'users' && managedUser) {
+    const userTeamIds = new Set<string>((managedUser.teams || []).map((t: any) => t.id));
+    const userTeamNames = new Set<string>((managedUser.teams || []).map((t: any) => t.name));
+
+    const userProjects = projects.filter((p: any) => userTeamIds.has(p.teamId || p.team?.id));
+    const userBuckets = buckets.filter((b: any) => userTeamIds.has(b.teamId || b.team?.id));
+    const userDatabases = (storageData?.breakdown || []).filter(
+      (item: any) =>
+        typeof item.type === 'string' &&
+        item.type.endsWith(' Database') &&
+        (item.ownerEmail === managedUser.email || (item.ownerEmail === 'N/A' && userTeamNames.has(item.teamName)))
+    );
+
+    const isAdminRole = managedUser.role === 'ADMIN';
+    const isApproved = managedUser.isApproved !== false;
+
+    return (
+      <div className="cf-page">
+        <PageHeader
+          title={managedUser.name || 'User Account'}
+          subtitle={`${managedUser.email} · Joined ${managedUser.createdAt ? new Date(managedUser.createdAt).toLocaleDateString() : '—'}`}
+          badge={
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleToggleRole(managedUser.id, managedUser.role)}
+                disabled={actingId !== null}
+                title="Click to toggle Admin / User role"
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border transition-colors ${
+                  isAdminRole
+                    ? 'bg-[#FFF4ED] text-[#C25700] border-[#F6821F]/25 hover:bg-[#FFE8D6]'
+                    : 'bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB] hover:bg-[#E5E7EB]'
+                }`}
+              >
+                {managedUser.role}
+              </button>
+              <StatusBadge tone={isApproved ? 'green' : 'yellow'}>
+                {isApproved ? 'Active' : 'Suspended'}
+              </StatusBadge>
+            </div>
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => setManagedUserId(null)}
+                className="cf-btn-secondary"
+              >
+                <ArrowLeft size={14} />
+                <span>All Users</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fetchAllResources()}
+                disabled={resourcesLoading}
+                className="cf-btn-secondary"
+              >
+                <RefreshCw size={14} className={resourcesLoading ? 'animate-spin' : ''} />
+                <span>Refresh</span>
+              </button>
+              {!isAdminRole && (
+                <button
+                  type="button"
+                  onClick={() => handleToggleApproval(managedUser.id, isApproved)}
+                  disabled={actingId !== null}
+                  className="cf-btn-secondary"
+                >
+                  {isApproved ? <ShieldOff size={14} className="text-[#D97706]" /> : <ShieldCheck size={14} className="text-[#16A34A]" />}
+                  <span>{isApproved ? 'Revoke Access' : 'Approve Access'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleDeleteUser(managedUser.id)}
+                disabled={actingId !== null}
+                className="cf-btn-secondary border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+              >
+                <Trash2 size={14} />
+                <span>Delete User</span>
+              </button>
+            </>
+          }
+        />
+
+        <div className="cf-page-content space-y-5">
+          {/* User Resource KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              label="Workspaces"
+              value={(managedUser.teams || []).length}
+              icon={<Building2 size={15} className="text-[#6B7280]" />}
+            />
+            <StatCard
+              label="Containers"
+              value={resourcesLoading ? '—' : userProjects.length}
+              icon={<Box size={15} className="text-[#F6821F]" />}
+            />
+            <StatCard
+              label="Databases"
+              value={resourcesLoading ? '—' : (userDatabases.length || managedUser.databasesCount || 0)}
+              icon={<Database size={15} className="text-[#0051C3]" />}
+            />
+            <StatCard
+              label="Storage Buckets"
+              value={resourcesLoading ? '—' : userBuckets.length}
+              icon={<HardDrive size={15} className="text-[#16A34A]" />}
+            />
+          </div>
+
+          {resourcesLoading && projects.length === 0 && buckets.length === 0 ? (
+            <div className="bg-white border border-[#E5E7EB] rounded-lg py-16 flex items-center justify-center gap-3 text-[#6B7280]">
+              <Loader2 className="animate-spin text-[#F6821F]" size={20} />
+              <span className="text-[13px]">Loading user resources...</span>
+            </div>
+          ) : (
+            <>
+              {/* Workspaces & Subscription Plans */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-3.5 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                    Workspaces &amp; Plans <span className="text-[#6B7280] font-normal">({(managedUser.teams || []).length})</span>
+                  </h2>
+                </div>
+                {!managedUser.teams || managedUser.teams.length === 0 ? (
+                  <div className="py-8 px-5 text-center text-[13px] text-[#6B7280]">
+                    This user does not belong to any workspace.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="cf-table">
+                      <thead>
+                        <tr>
+                          <th>Workspace</th>
+                          <th>Team ID</th>
+                          <th>Plan</th>
+                          <th>Billing Status</th>
+                          <th className="text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {managedUser.teams.map((t: any) => {
+                          const draft = inlineTeamPlans[t.id] || { planId: t.planId || 'hobby', status: t.status || 'active' };
+                          return (
+                            <tr key={t.id}>
+                              <td className="font-semibold text-[#1D1F20]">{t.name}</td>
+                              <td className="font-mono text-[12px] text-[#6B7280]">{t.id}</td>
+                              <td>
+                                <select
+                                  value={draft.planId}
+                                  onChange={(e) =>
+                                    setInlineTeamPlans((prev) => ({
+                                      ...prev,
+                                      [t.id]: { ...draft, planId: e.target.value },
+                                    }))
+                                  }
+                                  className="cf-select h-8 w-auto min-w-[125px] text-[12.5px]"
+                                >
+                                  <option value="hobby">Hobby (Free)</option>
+                                  <option value="pro">Pro ($29/mo)</option>
+                                  <option value="enterprise">Enterprise ($250/mo)</option>
+                                </select>
+                              </td>
+                              <td>
+                                <select
+                                  value={draft.status}
+                                  onChange={(e) =>
+                                    setInlineTeamPlans((prev) => ({
+                                      ...prev,
+                                      [t.id]: { ...draft, status: e.target.value },
+                                    }))
+                                  }
+                                  className="cf-select h-8 w-auto min-w-[115px] text-[12.5px]"
+                                >
+                                  <option value="active">Active</option>
+                                  <option value="past_due">Past Due</option>
+                                  <option value="canceled">Canceled</option>
+                                  <option value="unpaid">Unpaid</option>
+                                </select>
+                              </td>
+                              <td className="text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => handleInlinePlanOverride(t.id)}
+                                  disabled={actingId === t.id}
+                                  className="cf-btn-secondary cf-btn-sm"
+                                >
+                                  {actingId === t.id ? <Loader2 size={12} className="animate-spin" /> : null}
+                                  <span>Save Plan</span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Containers */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-3.5 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                    Web Containers <span className="text-[#6B7280] font-normal">({userProjects.length})</span>
+                  </h2>
+                </div>
+                {userProjects.length === 0 ? (
+                  <div className="py-8 px-5 text-center text-[13px] text-[#6B7280]">
+                    No web containers deployed by this user.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="cf-table">
+                      <thead>
+                        <tr>
+                          <th>Container</th>
+                          <th>Workspace</th>
+                          <th>Domain URL</th>
+                          <th>Status</th>
+                          <th className="text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {userProjects.map((p: any) => (
+                          <tr key={p.id} className="hover:bg-[#FAFBFB] transition-colors">
+                            <td className="font-semibold text-[#1D1F20]">{p.name}</td>
+                            <td className="text-[#4B5563]">{p.team?.name || '—'}</td>
+                            <td>
+                              <a
+                                href={`https://${p.slug}.khcloud.app`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-[#0051C3] hover:underline"
+                              >
+                                <span>{p.slug}.khcloud.app</span>
+                                <ExternalLink size={12} />
+                              </a>
+                            </td>
+                            <td>
+                              <StatusBadge tone={p.status === 'READY' ? 'green' : p.status === 'SUSPENDED' ? 'red' : 'yellow'}>
+                                {p.status}
+                              </StatusBadge>
+                            </td>
+                            <td className="text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleProjectStatus(p.id, p.status)}
+                                  disabled={actingId !== null}
+                                  className="cf-btn-secondary cf-btn-sm"
+                                >
+                                  {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteProject(p.id)}
+                                  disabled={actingId !== null}
+                                  className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+                                >
+                                  Force Stop
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Databases */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-3.5 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                    Databases <span className="text-[#6B7280] font-normal">({userDatabases.length})</span>
+                  </h2>
+                </div>
+                {userDatabases.length === 0 ? (
+                  <div className="py-8 px-5 text-center text-[13px] text-[#6B7280]">
+                    No managed databases found for this user.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="cf-table">
+                      <thead>
+                        <tr>
+                          <th>Database Name</th>
+                          <th>Engine</th>
+                          <th>Workspace</th>
+                          <th className="text-right">Disk Usage</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {userDatabases.map((db: any) => (
+                          <tr key={db.id} className="hover:bg-[#FAFBFB] transition-colors">
+                            <td>
+                              <div className="inline-flex items-center gap-2 font-semibold text-[#1D1F20]">
+                                <Database size={14} className="text-[#0051C3] shrink-0" />
+                                <span className="font-mono text-[13px]">{db.name}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <StatusBadge tone="neutral" dot={false}>
+                                {String(db.type || '').replace(' Database', '')}
+                              </StatusBadge>
+                            </td>
+                            <td className="text-[#4B5563]">{db.teamName || '—'}</td>
+                            <td className="text-right font-mono font-semibold text-[#1D1F20]">
+                              {formatBytes(db.sizeUsed)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Storage Buckets (S3) */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-3.5 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                    Object Storage Buckets (S3) <span className="text-[#6B7280] font-normal">({userBuckets.length})</span>
+                  </h2>
+                </div>
+                {userBuckets.length === 0 ? (
+                  <div className="py-8 px-5 text-center text-[13px] text-[#6B7280]">
+                    No object storage buckets created by this user.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="cf-table">
+                      <thead>
+                        <tr>
+                          <th>Bucket Name</th>
+                          <th>Workspace</th>
+                          <th>Usage</th>
+                          <th>Size Limit</th>
+                          <th className="text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {userBuckets.map((b: any) => (
+                          <tr key={b.id} className="hover:bg-[#FAFBFB] transition-colors">
+                            <td>
+                              <div className="inline-flex items-center gap-2 font-semibold text-[#1D1F20]">
+                                <HardDrive size={14} className="text-[#F6821F] shrink-0" />
+                                <span className="font-mono text-[13px]">{b.name}</span>
+                              </div>
+                            </td>
+                            <td className="text-[#4B5563]">{b.team?.name || '—'}</td>
+                            <td className="text-[#374151] tabular-nums">
+                              {b.fileCount} files · {formatBytes(b.sizeUsed)} used
+                            </td>
+                            <td>
+                              {editingLimitId === b.id ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    placeholder="GB"
+                                    value={newLimitGB}
+                                    onChange={(e) => setNewLimitGB(e.target.value)}
+                                    className="cf-input h-7 w-20 px-2 text-[12px]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateBucketLimit(b.id)}
+                                    className="cf-btn-primary cf-btn-sm h-7 px-2.5"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#1D1F20]">
+                                  <span>{formatBytes(b.sizeLimit)}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingLimitId(b.id);
+                                      setNewLimitGB(String(parseInt(b.sizeLimit, 10) / 1024 / 1024 / 1024));
+                                    }}
+                                    className="text-[#6B7280] hover:text-[#1D1F20]"
+                                    title="Edit quota limit"
+                                  >
+                                    <Pencil size={12} />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                            <td className="text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBucket(b.id)}
+                                disabled={actingId !== null}
+                                className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
+                                title="Force delete bucket"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const totalContainers = users.reduce((acc: number, u: any) => acc + (u.projectsCount || 0), 0);
+  const totalBuckets = users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0);
 
   const filteredUsers = users.filter((u) => {
     const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
@@ -351,41 +822,29 @@ export default function AdminTab() {
     return matchesRole && matchesQuery;
   });
 
-  const filteredProjects = projects.filter((p) => {
-    const q = searchQuery.trim().toLowerCase();
-    return !q || (p.name || '').toLowerCase().includes(q) || (p.slug || '').toLowerCase().includes(q);
-  });
-
-  const filteredBuckets = buckets.filter((b) => {
-    const q = searchQuery.trim().toLowerCase();
-    return !q || (b.name || '').toLowerCase().includes(q) || (b.team?.name || '').toLowerCase().includes(q);
-  });
-
   return (
     <div className="cf-page">
       <PageHeader
         title="System Admin"
-        subtitle="Platform-wide infrastructure control, user management, storage limits, and plan overrides."
+        subtitle="Click Manage on any user to inspect and control all of their containers, databases, storage buckets, and plans."
       />
 
       <SubNavTabs
         activeId={subTab}
         onChange={(id) => {
           setSubTab(id as AdminSubTab);
+          setManagedUserId(null);
           setSearchQuery('');
         }}
         items={[
           { id: 'users', label: 'Users' },
-          { id: 'projects', label: 'Containers' },
-          { id: 'buckets', label: 'Storage' },
           { id: 'vps-storage', label: 'VPS Storage' },
           { id: 'billing', label: 'Plans' },
         ]}
       />
 
       <div className="cf-page-content space-y-5">
-        {/* 3-Column KPI Strip (No Purple/Lavender) */}
-        {subTab !== 'billing' && subTab !== 'vps-storage' && (
+        {subTab === 'users' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <StatCard label="Total Users" value={users.length} />
             <StatCard
@@ -403,7 +862,7 @@ export default function AdminTab() {
             <span className="text-[13px]">Loading system records...</span>
           </div>
         ) : subTab === 'users' ? (
-          /* USERS TABLE CARD (Toolbar Integrated Inside Header) */
+          /* USERS TABLE CARD */
           <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
             <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[15px] font-semibold text-[#1D1F20]">
@@ -454,21 +913,24 @@ export default function AdminTab() {
                 <tbody>
                   {filteredUsers.map((u) => {
                     const isAdminRole = u.role === 'ADMIN';
-                    const primaryTeam = u.teams?.[0];
                     return (
                       <tr key={u.id} className="hover:bg-[#FAFBFB] transition-colors">
                         <td>
-                          <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenManageUser(u)}
+                            className="flex items-center gap-3 text-left group"
+                          >
                             <div className="w-9 h-9 rounded-full bg-[#F3F4F6] text-[#374151] text-[12px] font-semibold flex items-center justify-center shrink-0">
                               {getInitials(u.name, u.email)}
                             </div>
                             <div className="min-w-0">
-                              <div className="text-[13.5px] font-semibold text-[#1D1F20] truncate">
+                              <div className="text-[13.5px] font-semibold text-[#1D1F20] group-hover:text-[#0051C3] truncate">
                                 {u.name || 'Unnamed User'}
                               </div>
                               <div className="text-[12px] text-[#6B7280] truncate">{u.email}</div>
                             </div>
-                          </div>
+                          </button>
                         </td>
 
                         <td>
@@ -492,23 +954,12 @@ export default function AdminTab() {
                           {u.teams && u.teams.length > 0 ? (
                             <div className="flex flex-col gap-1.5">
                               {u.teams.map((t: any) => (
-                                <button
-                                  key={t.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setOverrideTeamId(t.id);
-                                    setOverridePlanId(t.planId);
-                                    setOverrideStatus(t.status);
-                                    setSubTab('billing');
-                                  }}
-                                  title="Click to override workspace plan"
-                                  className="inline-flex items-center gap-2 text-left group w-fit"
-                                >
-                                  <span className="text-[13px] font-medium text-[#1D1F20] group-hover:text-[#0051C3] truncate max-w-[170px]">
+                                <div key={t.id} className="inline-flex items-center gap-2 w-fit">
+                                  <span className="text-[13px] font-medium text-[#1D1F20] truncate max-w-[170px]">
                                     {t.name}
                                   </span>
                                   <PlanBadge planId={t.planId} />
-                                </button>
+                                </div>
                               ))}
                             </div>
                           ) : (
@@ -535,32 +986,13 @@ export default function AdminTab() {
 
                         <td className="text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
-                            {!isAdminRole ? (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleApproval(u.id, u.isApproved !== false)}
-                                disabled={actingId !== null}
-                                className="cf-btn-secondary cf-btn-sm"
-                              >
-                                {u.isApproved === false ? 'Approve' : 'Revoke'}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (primaryTeam) {
-                                    setOverrideTeamId(primaryTeam.id);
-                                    setOverridePlanId(primaryTeam.planId);
-                                    setOverrideStatus(primaryTeam.status);
-                                    setSubTab('billing');
-                                  }
-                                }}
-                                disabled={actingId !== null || !primaryTeam}
-                                className="cf-btn-secondary cf-btn-sm"
-                              >
-                                Manage
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenManageUser(u)}
+                              className="cf-btn-secondary cf-btn-sm"
+                            >
+                              Manage
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u.id)}
@@ -582,193 +1014,6 @@ export default function AdminTab() {
                       </td>
                     </tr>
                   )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : subTab === 'projects' ? (
-          /* CONTAINERS TABLE CARD */
-          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[15px] font-semibold text-[#1D1F20]">
-                Containers <span className="text-[#6B7280] font-normal">({filteredProjects.length})</span>
-              </h2>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-64">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
-                  <input
-                    type="text"
-                    placeholder="Search containers..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="cf-input h-9 pl-9 pr-3 text-[13px]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={fetchAdminData}
-                  title="Refresh"
-                  className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0"
-                >
-                  <RefreshCw size={14} />
-                </button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="cf-table">
-                <thead>
-                  <tr>
-                    <th>Container / Workspace</th>
-                    <th>Domain URL</th>
-                    <th>Status</th>
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProjects.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#FAFBFB] transition-colors">
-                      <td>
-                        <div className="font-semibold text-[#1D1F20]">{p.name}</div>
-                        <div className="text-[12px] text-[#6B7280]">Team: {p.team?.name}</div>
-                      </td>
-                      <td>
-                        <a
-                          href={`https://${p.slug}.khcloud.app`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-[#0051C3] hover:underline"
-                        >
-                          <span>{p.slug}.khcloud.app</span>
-                          <ExternalLink size={12} />
-                        </a>
-                      </td>
-                      <td>
-                        <StatusBadge tone={p.status === 'READY' ? 'green' : 'yellow'}>
-                          {p.status}
-                        </StatusBadge>
-                      </td>
-                      <td className="text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleProjectStatus(p.id, p.status)}
-                            disabled={actingId !== null}
-                            className="cf-btn-secondary cf-btn-sm"
-                          >
-                            {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProject(p.id)}
-                            disabled={actingId !== null}
-                            className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
-                          >
-                            Force Stop
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : subTab === 'buckets' ? (
-          /* STORAGE BUCKETS TABLE CARD */
-          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[15px] font-semibold text-[#1D1F20]">
-                Storage Buckets <span className="text-[#6B7280] font-normal">({filteredBuckets.length})</span>
-              </h2>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-64">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
-                  <input
-                    type="text"
-                    placeholder="Search buckets..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="cf-input h-9 pl-9 pr-3 text-[13px]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={fetchAdminData}
-                  title="Refresh"
-                  className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0"
-                >
-                  <RefreshCw size={14} />
-                </button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="cf-table">
-                <thead>
-                  <tr>
-                    <th>Bucket / Workspace</th>
-                    <th>Usage</th>
-                    <th>Size Limit</th>
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBuckets.map((b) => (
-                    <tr key={b.id} className="hover:bg-[#FAFBFB] transition-colors">
-                      <td>
-                        <div className="font-semibold text-[#1D1F20]">{b.name}</div>
-                        <div className="text-[12px] text-[#6B7280]">Team: {b.team?.name}</div>
-                      </td>
-                      <td className="text-[#374151] tabular-nums">
-                        {b.fileCount} files · {formatBytes(b.sizeUsed)} used
-                      </td>
-                      <td>
-                        {editingLimitId === b.id ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              placeholder="GB"
-                              value={newLimitGB}
-                              onChange={(e) => setNewLimitGB(e.target.value)}
-                              className="cf-input h-7 w-20 px-2 text-[12px]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateBucketLimit(b.id)}
-                              className="cf-btn-primary cf-btn-sm h-7 px-2.5"
-                            >
-                              Save
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#1D1F20]">
-                            <span>{formatBytes(b.sizeLimit)}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingLimitId(b.id);
-                                setNewLimitGB(String(parseInt(b.sizeLimit, 10) / 1024 / 1024 / 1024));
-                              }}
-                              className="text-[#6B7280] hover:text-[#1D1F20]"
-                              title="Edit quota limit"
-                            >
-                              <Pencil size={12} />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                      <td className="text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteBucket(b.id)}
-                          disabled={actingId !== null}
-                          className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
-                          title="Force delete bucket"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
                 </tbody>
               </table>
             </div>
