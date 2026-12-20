@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import { Loader2, CreditCard, FileText, Layers, Database, HardDrive, DollarSign, Check, Lock } from 'lucide-react';
+import { PageHeader, StatCard, StatusBadge } from './ui';
 
 export default function BillingTab() {
   const { activeTeam, billingCache: billing, setBillingCache: setBilling } = useAppStore();
@@ -19,9 +20,9 @@ export default function BillingTab() {
       setBilling({
         subscription: { planId: 'hobby', currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() },
         plans: [
-          { id: 'hobby',      name: 'Hobby',      price: 0,    specs: '1 project · 1 database · 1 edge function · no storage' },
-          { id: 'pro',        name: 'Pro',         price: 300,  specs: '10 projects · 5 databases · 10 edge functions · 10 GB storage' },
-          { id: 'enterprise', name: 'Enterprise',  price: 3000, specs: 'Unlimited everything · Dedicated servers · SLA' },
+          { id: 'hobby', name: 'Hobby', price: 0, specs: '1 project · 1 database · 1 edge function · no storage' },
+          { id: 'pro', name: 'Pro', price: 300, specs: '10 projects · 5 databases · 10 edge functions · 10 GB storage' },
+          { id: 'enterprise', name: 'Enterprise', price: 3000, specs: 'Unlimited everything · Dedicated servers · SLA' },
         ],
         invoices: [
           { id: 'INV-2026-07', date: 'Jul 01, 2026', amount: '₹0.00', status: 'PAID' },
@@ -39,142 +40,128 @@ export default function BillingTab() {
   const periodEnd = billing?.subscription?.currentPeriodEnd
     ? new Date(billing.subscription.currentPeriodEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : '—';
+  const currentPlanName =
+    billing?.plans?.find((p: any) => p.id === billing?.subscription?.planId)?.name || 'Hobby';
 
   return (
-    <div className="rw-page">
-      {/* Page header */}
-      <div className="rw-page-header">
-        <div>
-          <h1 className="rw-page-title">Billing & Usage</h1>
-          <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>
-            Manage workspace subscription plan, view resource usage limits, and download invoices.
-          </p>
-        </div>
-      </div>
+    <div className="cf-page">
+      <PageHeader
+        title="Billing & Usage"
+        subtitle="Manage workspace subscription plan, view resource usage limits, and review invoices."
+      />
 
-      {/* Content */}
-      <div className="rw-page-content">
+      <div className="cf-page-content space-y-5">
         {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-            <Loader2 size={18} className="animate-spin" style={{ color: '#f6821f' }} />
-            <span style={{ fontSize: '13px' }}>Loading billing information...</span>
+          <div className="flex items-center justify-center py-24 gap-3 text-[#6B7280]">
+            <Loader2 size={18} className="animate-spin text-[#F6821F]" />
+            <span className="text-[13px]">Loading billing information...</span>
           </div>
         ) : (
-          <div style={{ width: '100%', maxWidth: '1280px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
-            {/* Current plan banner */}
-            <div style={{
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e5e9',
-              borderRadius: '12px',
-              padding: '16px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '16px',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '40px', height: '40px', borderRadius: '10px',
-                  backgroundColor: 'rgba(246,130,31,0.12)', border: '1px solid rgba(246,130,31,0.2)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <CreditCard size={18} style={{ color: '#f6821f' }} />
+          <>
+            {/* Current Plan Banner */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-lg bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center shrink-0">
+                  <CreditCard size={18} className="text-[#F6821F]" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>
-                    {billing?.plans?.find((p: any) => p.id === billing?.subscription?.planId)?.name || 'Hobby'} Plan
+                  <div className="text-[15px] font-semibold text-[#1D1F20]">
+                    {currentPlanName} Plan
                   </div>
-                  <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '3px' }}>
+                  <div className="text-[12.5px] text-[#6B7280] mt-0.5">
                     Subscription billing cycle renews on {periodEnd}
                   </div>
                 </div>
               </div>
-              <span style={{
-                padding: '3px 10px', borderRadius: '9999px',
-                backgroundColor: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)',
-                fontSize: '10px', fontWeight: 600, color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.04em'
-              }}>
-                Active
-              </span>
+              <StatusBadge tone="green">Active</StatusBadge>
             </div>
 
-            {/* Usage stats */}
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '12px' }}>
-                Current Usage Summary
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-                {[
-                  { label: 'Projects',     value: billing?.usage?.activeProjects,   icon: Layers,   color: '#f6821f' },
-                  { label: 'Databases',    value: billing?.usage?.databasesCount,   icon: Database, color: '#3b82f6' },
-                  { label: 'Storage',      value: `${billing?.usage?.storageGB} GB`, icon: HardDrive, color: '#22c55e' },
-                  { label: 'Month Spend',  value: `₹${billing?.usage?.currentSpend}`, icon: DollarSign, color: '#f59e0b' },
-                ].map(({ label, value, icon: Icon, color }) => (
-                  <div key={label} style={{
-                    backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
-                    borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: '10px', color: '#4b5563', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
-                      <div style={{ width: '26px', height: '26px', borderRadius: '7px', backgroundColor: `${color}12`, border: `1px solid ${color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon size={12} style={{ color }} />
-                      </div>
-                    </div>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#1d1f20' }}>{value ?? '—'}</div>
-                  </div>
-                ))}
-              </div>
+            {/* 4-Column Usage KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard
+                label="Projects"
+                value={billing?.usage?.activeProjects ?? '—'}
+                icon={<Layers size={15} className="text-[#F6821F]" />}
+              />
+              <StatCard
+                label="Databases"
+                value={billing?.usage?.databasesCount ?? '—'}
+                icon={<Database size={15} className="text-[#0051C3]" />}
+              />
+              <StatCard
+                label="Storage"
+                value={`${billing?.usage?.storageGB ?? '0.00'} GB`}
+                icon={<HardDrive size={15} className="text-[#16A34A]" />}
+              />
+              <StatCard
+                label="Month Spend"
+                value={`₹${billing?.usage?.currentSpend ?? '0.00'}`}
+                icon={<DollarSign size={15} className="text-[#6B7280]" />}
+              />
             </div>
 
-            {/* Plans */}
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '4px' }}>
-                Subscription Plans
+            {/* Subscription Plans */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-6 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">Subscription Plans</h2>
+                  <p className="text-[12.5px] text-[#6B7280] mt-0.5 inline-flex items-center gap-1.5">
+                    <Lock size={12} className="text-[#9CA3AF]" />
+                    <span>Workspace plan modifications require administrator privileges.</span>
+                  </p>
+                </div>
               </div>
-              <p style={{ fontSize: '12px', color: '#4b5563', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Lock size={11} /> Workspace plan modifications require administrator privileges.
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+              <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
                 {billing?.plans?.map((plan: any) => {
                   const isCurrent = billing?.subscription?.planId === plan.id;
                   return (
-                    <div key={plan.id} style={{
-                      backgroundColor: isCurrent ? 'rgba(246,130,31,0.04)' : '#ffffff',
-                      border: isCurrent ? '1px solid rgba(246,130,31,0.35)' : '1px solid #e2e5e9',
-                      borderRadius: '12px', padding: '20px',
-                      display: 'flex', flexDirection: 'column', gap: '14px',
-                    }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20' }}>{plan.name}</span>
+                    <div
+                      key={plan.id}
+                      className={`rounded-lg border p-5 flex flex-col justify-between gap-5 ${
+                        isCurrent
+                          ? 'bg-[#FFF9F4] border-[#F6821F]/40'
+                          : 'bg-white border-[#E5E7EB]'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[15px] font-semibold text-[#1D1F20]">{plan.name}</span>
                           {isCurrent && (
-                            <span style={{
-                              padding: '2px 8px', borderRadius: '9999px', fontSize: '9px', fontWeight: 600,
-                              backgroundColor: 'rgba(246,130,31,0.15)', color: '#c25700',
-                              border: '1px solid rgba(246,130,31,0.3)', textTransform: 'uppercase', letterSpacing: '0.05em'
-                            }}>ACTIVE</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#FFF4ED] text-[#C25700] border border-[#F6821F]/25 uppercase tracking-wide">
+                              Active
+                            </span>
                           )}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px' }}>
-                          <span style={{ fontSize: '24px', fontWeight: 700, color: '#1d1f20' }}>{plan.price === 0 ? 'Free' : `₹${plan.price}`}</span>
-                          <span style={{ fontSize: '12px', color: '#4b5563' }}>{plan.price === 0 ? '' : '/month'}</span>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-[26px] font-bold tracking-tight text-[#1D1F20]">
+                            {plan.price === 0 ? 'Free' : `₹${plan.price}`}
+                          </span>
+                          {plan.price !== 0 && (
+                            <span className="text-[12.5px] text-[#6B7280]">/month</span>
+                          )}
                         </div>
-                        <p style={{ fontSize: '12px', color: '#6b7280', lineHeight: 1.5, margin: '4px 0 0 0' }}>{plan.specs}</p>
+                        <p className="text-[12.5px] text-[#4B5563] leading-relaxed">{plan.specs}</p>
                       </div>
                       <button
+                        type="button"
                         disabled
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                          height: '32px', borderRadius: '7px', fontSize: '11px', fontWeight: 600,
-                          cursor: 'not-allowed', opacity: 0.8,
-                          backgroundColor: isCurrent ? 'rgba(246,130,31,0.12)' : '#f1f3f5',
-                          border: isCurrent ? '1px solid rgba(246,130,31,0.2)' : '1px solid #e2e5e9',
-                          color: isCurrent ? '#f6821f' : '#6b7280', width: '100%'
-                        }}
+                        className={`h-9 w-full rounded-md border text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-not-allowed ${
+                          isCurrent
+                            ? 'bg-[#FFF4ED] border-[#F6821F]/30 text-[#C25700]'
+                            : 'bg-[#F9FAFB] border-[#E5E7EB] text-[#6B7280]'
+                        }`}
                       >
-                        {isCurrent ? <><Check size={11} /> Current Plan</> : <><Lock size={11} /> Locked</>}
+                        {isCurrent ? (
+                          <>
+                            <Check size={14} />
+                            <span>Current Plan</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={13} />
+                            <span>Locked</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   );
@@ -182,59 +169,55 @@ export default function BillingTab() {
               </div>
             </div>
 
-            {/* Invoices */}
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '12px' }}>
-                Invoice History
+            {/* Full-Width Invoice History Table */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-6 py-4 border-b border-[#E5E7EB]">
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">Invoice History</h2>
               </div>
-              <div style={{
-                backgroundColor: '#ffffff', border: '1px solid #e2e5e9',
-                borderRadius: '12px', overflow: 'hidden',
-              }}>
-                {billing?.invoices?.length === 0 ? (
-                  <div style={{ padding: '32px', textAlign: 'center', color: '#4b5563', fontSize: '13px' }}>
-                    No invoices recorded.
-                  </div>
-                ) : (
-                  billing?.invoices?.map((inv: any, i: number) => (
-                    <div
-                      key={inv.id}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        padding: '14px 16px',
-                        borderBottom: i < billing.invoices.length - 1 ? '1px solid #e2e5e9' : 'none',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{
-                          width: '32px', height: '32px', borderRadius: '8px',
-                          backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          <FileText size={14} style={{ color: '#6b7280' }} />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>{inv.id}</div>
-                          <div style={{ fontSize: '11px', color: '#4b5563', marginTop: '2px' }}>{inv.date}</div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>{inv.amount}</span>
-                        <span style={{
-                          padding: '2px 8px', borderRadius: '9999px', fontSize: '9px', fontWeight: 600,
-                          backgroundColor: 'rgba(34,197,94,0.1)', color: '#22c55e',
-                          border: '1px solid rgba(34,197,94,0.2)', textTransform: 'uppercase', letterSpacing: '0.04em'
-                        }}>
-                          {inv.status}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
 
-          </div>
+              {!billing?.invoices || billing.invoices.length === 0 ? (
+                <div className="py-12 px-6 text-center text-[13px] text-[#6B7280]">
+                  No invoices recorded yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="cf-table">
+                    <thead>
+                      <tr>
+                        <th>Invoice ID</th>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th className="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {billing.invoices.map((inv: any) => (
+                        <tr key={inv.id} className="hover:bg-[#FAFBFB] transition-colors">
+                          <td>
+                            <div className="inline-flex items-center gap-2.5 font-semibold text-[#1D1F20]">
+                              <FileText size={14} className="text-[#6B7280]" />
+                              <span className="font-mono text-[13px]">{inv.id}</span>
+                            </div>
+                          </td>
+                          <td className="text-[#374151]">{inv.date}</td>
+                          <td className="font-semibold text-[#1D1F20] tabular-nums">{inv.amount}</td>
+                          <td>
+                            <StatusBadge tone={inv.status === 'PAID' ? 'green' : 'yellow'}>
+                              {inv.status}
+                            </StatusBadge>
+                          </td>
+                          <td className="text-right">
+                            <span className="text-[12.5px] font-medium text-[#9CA3AF]">Receipt ready</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

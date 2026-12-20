@@ -3,27 +3,60 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
-import { 
-  Users, Layers, HardDrive, CreditCard, Shield, Trash2, 
-  RefreshCw, Power, Check, Loader2, Search, Sliders, Copy, ExternalLink, Pencil, Database
+import {
+  Box, HardDrive, Trash2, RefreshCw, Check, Loader2, Search,
+  Sliders, ExternalLink, Pencil, Database
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, SubNavTabs } from './ui';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs } from './ui';
+
+type AdminSubTab = 'users' | 'projects' | 'buckets' | 'vps-storage' | 'billing';
+
+function getInitials(name?: string, email?: string): string {
+  const src = (name || email || 'U').trim();
+  const parts = src.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return src.slice(0, 2).toUpperCase();
+}
+
+function PlanBadge({ planId }: { planId?: string }) {
+  const p = (planId || 'hobby').toLowerCase();
+  if (p === 'enterprise') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#0051C3] text-white uppercase tracking-wide whitespace-nowrap">
+        ENTERPRISE
+      </span>
+    );
+  }
+  if (p === 'pro') {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#1D1F20] text-white uppercase tracking-wide whitespace-nowrap">
+        PRO
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB] uppercase tracking-wide whitespace-nowrap">
+      {planId || 'HOBBY'}
+    </span>
+  );
+}
 
 export default function AdminTab() {
   const { user } = useAppStore();
   const { confirm, alert } = useDialog();
-  const [subTab, setSubTab] = useState<'users' | 'projects' | 'buckets' | 'billing' | 'vps-storage'>('users');
+  const [subTab, setSubTab] = useState<AdminSubTab>('users');
   const [loading, setLoading] = useState(true);
-  
+
   // Data lists
   const [users, setUsers] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [buckets, setBuckets] = useState<any[]>([]);
   const [storageData, setStorageData] = useState<any>(null);
-  
-  // Search state
+
+  // Filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
 
   // Action pending states
   const [actingId, setActingId] = useState<string | null>(null);
@@ -58,7 +91,7 @@ export default function AdminTab() {
   // Pruning states
   const [pruning, setPruning] = useState(false);
   const [pruningMode, setPruningMode] = useState<'standard' | 'deep' | null>(null);
-  const [pruningResult, setPruningResult] = useState<string | null>(null);
+  const [, setPruningResult] = useState<string | null>(null);
   const [pruningResults, setPruningResults] = useState<{ label: string; reclaimed: string; success: boolean }[]>([]);
 
   const handlePruneStorage = async (mode: 'standard' | 'deep') => {
@@ -84,7 +117,6 @@ export default function AdminTab() {
       });
       setPruningResult(data.output);
       setPruningResults(data.results || []);
-      // Re-fetch storage data
       fetchAdminData();
     } catch (err: any) {
       alert({ title: 'Prune Failed', message: err.message || 'Pruning failed.', type: 'error' });
@@ -98,7 +130,6 @@ export default function AdminTab() {
     if (!user) return;
     setLoading(true);
     try {
-      // Always fetch users to populate system teams list in UI
       const usersData = await apiRequest(`/admin/users?adminUserId=${user.id}`);
       setUsers(usersData);
 
@@ -123,10 +154,9 @@ export default function AdminTab() {
     fetchAdminData();
   }, [subTab, user]);
 
-  // Extract all unique organizations/teams across all registered users
   const allSystemTeams = React.useMemo(() => {
     const teamsMap = new Map<string, any>();
-    users.forEach(u => {
+    users.forEach((u) => {
       if (u.teams) {
         u.teams.forEach((t: any) => {
           teamsMap.set(t.id, { ...t, owner: u.name, email: u.email });
@@ -136,13 +166,6 @@ export default function AdminTab() {
     return Array.from(teamsMap.values());
   }, [users]);
 
-  // Copy to clipboard helper
-  const handleCopyText = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    alert({ title: 'Copied', message: `Copied ${label} to clipboard!`, type: 'success' });
-  };
-
-  // Action Handlers
   const handleToggleRole = async (targetUserId: string, currentRole: string) => {
     if (!user) return;
     const newRole = currentRole === 'ADMIN' ? 'USER' : 'ADMIN';
@@ -305,15 +328,38 @@ export default function AdminTab() {
     }
   };
 
-  // Helper
   const formatBytes = (bytesStr: string) => {
-    const num = parseInt(bytesStr);
-    if (isNaN(num) || num === 0) return '0 Bytes';
+    const num = parseInt(bytesStr, 10);
+    if (isNaN(num) || num === 0) return '0 B';
     const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(num) / Math.log(k));
-    return parseFloat((num / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    return `${parseFloat((num / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
   };
+
+  const totalContainers = subTab === 'projects'
+    ? projects.length
+    : users.reduce((acc: number, u: any) => acc + (u.projectsCount || 0), 0);
+  const totalBuckets = subTab === 'buckets'
+    ? buckets.length
+    : users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0);
+
+  const filteredUsers = users.filter((u) => {
+    const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery = !q || (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+    return matchesRole && matchesQuery;
+  });
+
+  const filteredProjects = projects.filter((p) => {
+    const q = searchQuery.trim().toLowerCase();
+    return !q || (p.name || '').toLowerCase().includes(q) || (p.slug || '').toLowerCase().includes(q);
+  });
+
+  const filteredBuckets = buckets.filter((b) => {
+    const q = searchQuery.trim().toLowerCase();
+    return !q || (b.name || '').toLowerCase().includes(q) || (b.team?.name || '').toLowerCase().includes(q);
+  });
 
   return (
     <div className="cf-page">
@@ -324,560 +370,668 @@ export default function AdminTab() {
 
       <SubNavTabs
         activeId={subTab}
-        onChange={(id) => setSubTab(id as any)}
+        onChange={(id) => {
+          setSubTab(id as AdminSubTab);
+          setSearchQuery('');
+        }}
         items={[
-          { id: 'users', label: 'Users', icon: <Users size={13} /> },
-          { id: 'projects', label: 'Containers', icon: <Layers size={13} /> },
-          { id: 'buckets', label: 'Storage', icon: <HardDrive size={13} /> },
-          { id: 'vps-storage', label: 'VPS Storage', icon: <HardDrive size={13} /> },
-          { id: 'billing', label: 'Plans', icon: <CreditCard size={13} /> },
+          { id: 'users', label: 'Users' },
+          { id: 'projects', label: 'Containers' },
+          { id: 'buckets', label: 'Storage' },
+          { id: 'vps-storage', label: 'VPS Storage' },
+          { id: 'billing', label: 'Plans' },
         ]}
       />
 
-      <div className="cf-page-content">
-        <div className="space-y-6">
+      <div className="cf-page-content space-y-5">
+        {/* 3-Column KPI Strip (No Purple/Lavender) */}
+        {subTab !== 'billing' && subTab !== 'vps-storage' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <StatCard label="Total Users" value={users.length} />
+            <StatCard
+              label="Web Containers"
+              value={totalContainers}
+              icon={<Box size={16} className="text-[#F6821F]" />}
+            />
+            <StatCard label="Storage Buckets" value={totalBuckets} />
+          </div>
+        )}
 
-          {/* Quick Metrics */}
-          {subTab !== 'billing' && subTab !== 'vps-storage' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-              {[
-                { label: 'Total Users', value: users.length, color: '#1d1f20' },
-                { label: 'Web Containers', value: subTab === 'projects' ? projects.length : users.reduce((acc: number, u: any) => acc + (u.projectsCount || 0), 0), color: '#818cf8' },
-                { label: 'Storage Buckets', value: subTab === 'buckets' ? buckets.length : users.reduce((acc: number, u: any) => acc + (u.bucketsCount || 0), 0), color: '#f6821f' },
-              ].map(({ label, value, color }) => (
-                <div key={label} style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '14px 16px' }}>
-                  <div style={{ fontSize: '10px', color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600, marginBottom: '6px' }}>{label}</div>
-                  <div style={{ fontSize: '22px', fontWeight: 700, color }}>{value}</div>
+        {loading ? (
+          <div className="bg-white border border-[#E5E7EB] rounded-lg py-20 flex flex-col items-center justify-center gap-3 text-[#6B7280]">
+            <Loader2 className="animate-spin text-[#F6821F]" size={22} />
+            <span className="text-[13px]">Loading system records...</span>
+          </div>
+        ) : subTab === 'users' ? (
+          /* USERS TABLE CARD (Toolbar Integrated Inside Header) */
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                Users <span className="text-[#6B7280] font-normal">({filteredUsers.length})</span>
+              </h2>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="cf-select h-9 w-auto min-w-[112px] text-[13px]"
+                >
+                  <option value="ALL">All Roles</option>
+                  <option value="ADMIN">Admin</option>
+                  <option value="USER">User</option>
+                </select>
+                <div className="relative flex-1 sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                  <input
+                    type="text"
+                    placeholder="Search users by name or email..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="cf-input h-9 pl-9 pr-3 text-[13px]"
+                  />
                 </div>
-              ))}
-            </div>
-          )}
-
-          {/* Search bar & Refresh */}
-          {subTab !== 'billing' && subTab !== 'vps-storage' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
-                <input
-                  type="text"
-                  placeholder={`Search ${subTab}...`}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  style={{ width: '100%', height: '36px', padding: '0 12px 0 32px', borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
-                />
+                <button
+                  type="button"
+                  onClick={fetchAdminData}
+                  title="Refresh"
+                  className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0 transition-colors"
+                >
+                  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                </button>
               </div>
-              <button
-                onClick={fetchAdminData}
-                style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4a5568', cursor: 'pointer', transition: 'all 0.12s' }}
-                className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
-              >
-                <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-              </button>
             </div>
-          )}
 
-          {/* Tab Views */}
-          {loading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '12px', color: '#6b7280' }}>
-              <Loader2 className="animate-spin text-[#F6821F]" size={24} />
-              <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Loading system logs...</span>
-            </div>
-          ) : (
-            <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', overflowX: 'auto' }}>
-                          {/* SUB TAB: USERS LIST */}
-              {subTab === 'users' && (
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
-                    <span>User / Email</span>
-                    <span>System Role</span>
-                    <span>Resources</span>
-                    <span style={{ textAlign: 'right' }}>Actions</span>
-                  </div>
-                  
-                  {users
-                    .filter(u => (u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()))
-                    .map((u, uIdx) => (
-                      <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'start', fontSize: '12px' }} className="hover:bg-white/[0.01]">
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{u.name}</span>
-                          <span style={{ fontFamily: 'monospace', fontSize: '10px', color: '#6b7280' }}>{u.email}</span>
-                          
-                          {/* User Teams/Orgs */}
-                          {u.teams && u.teams.length > 0 && (
-                            <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                              {u.teams.map((t: any) => (
-                                <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '6px', padding: '4px 8px' }}>
-                                  <span style={{ fontSize: '10px', color: '#8a929e', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100px' }}>{t.name}</span>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <span style={{ fontSize: '8px', fontWeight: 600, color: '#c25700', textTransform: 'uppercase' }}>{t.planId}</span>
-                                    <button onClick={() => { setOverrideTeamId(t.id); setOverridePlanId(t.planId); setOverrideStatus(t.status); setSubTab('billing'); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-[#1D1F20]" title="Override Plan"><Sliders size={9} /></button>
-                                  </div>
-                                </div>
-                              ))}
+            <div className="overflow-x-auto">
+              <table className="cf-table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>System Role</th>
+                    <th>Workspaces &amp; Plan</th>
+                    <th>Resources</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((u) => {
+                    const isAdminRole = u.role === 'ADMIN';
+                    const primaryTeam = u.teams?.[0];
+                    return (
+                      <tr key={u.id} className="hover:bg-[#FAFBFB] transition-colors">
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-[#F3F4F6] text-[#374151] text-[12px] font-semibold flex items-center justify-center shrink-0">
+                              {getInitials(u.name, u.email)}
                             </div>
-                          )}
-                        </div>
-                        
-                        <div>
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-semibold text-[#1D1F20] truncate">
+                                {u.name || 'Unnamed User'}
+                              </div>
+                              <div className="text-[12px] text-[#6B7280] truncate">{u.email}</div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td>
                           <button
+                            type="button"
                             onClick={() => handleToggleRole(u.id, u.role)}
                             disabled={actingId !== null}
-                            style={{
-                              height: '24px', padding: '0 8px', borderRadius: '4px', border: 'none', fontSize: '10px', fontWeight: 600, cursor: 'pointer',
-                              backgroundColor: u.role === 'ADMIN' ? 'rgba(246,130,31,0.15)' : '#e2e5e9',
-                              color: u.role === 'ADMIN' ? '#c25700' : '#8a929e'
-                            }}
+                            title="Click to toggle Admin / User role"
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold uppercase tracking-wide border transition-colors ${
+                              isAdminRole
+                                ? 'bg-[#FFF4ED] text-[#C25700] border-[#F6821F]/25 hover:bg-[#FFE8D6]'
+                                : 'bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB] hover:bg-[#E5E7EB]'
+                            }`}
                           >
-                            {actingId === u.id ? <Loader2 size={10} className="animate-spin" /> : u.role}
+                            {actingId === u.id ? <Loader2 size={10} className="animate-spin mr-1" /> : null}
+                            {u.role}
                           </button>
-                        </div>
-                        
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', justifyContent: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8a929e', fontSize: '11px' }}>
-                            <Layers size={11} style={{ color: '#818cf8', flexShrink: 0 }} />
-                            <span>{u.projectsCount} <span style={{ color: '#4b5563' }}>containers</span></span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8a929e', fontSize: '11px' }}>
-                            <Database size={11} style={{ color: '#3b82f6', flexShrink: 0 }} />
-                            <span>{u.databasesCount} <span style={{ color: '#4b5563' }}>databases</span></span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#8a929e', fontSize: '11px' }}>
-                            <HardDrive size={11} style={{ color: '#22c55e', flexShrink: 0 }} />
-                            <span>{u.bucketsCount} <span style={{ color: '#4b5563' }}>buckets</span></span>
-                          </div>
-                        </div>
-                        
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
-                          {u.role !== 'ADMIN' && (
-                            <button
-                              onClick={() => handleToggleApproval(u.id, u.isApproved !== false)}
-                              disabled={actingId !== null}
-                              style={{
-                                height: '24px', padding: '0 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, cursor: 'pointer',
-                                backgroundColor: u.isApproved === false ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.12)',
-                                border: u.isApproved === false ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(245,158,11,0.35)',
-                                color: u.isApproved === false ? '#4ade80' : '#fbbf24',
-                              }}
-                            >
-                              {u.isApproved === false ? 'Approve' : 'Revoke'}
-                            </button>
+                        </td>
+
+                        <td>
+                          {u.teams && u.teams.length > 0 ? (
+                            <div className="flex flex-col gap-1.5">
+                              {u.teams.map((t: any) => (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setOverrideTeamId(t.id);
+                                    setOverridePlanId(t.planId);
+                                    setOverrideStatus(t.status);
+                                    setSubTab('billing');
+                                  }}
+                                  title="Click to override workspace plan"
+                                  className="inline-flex items-center gap-2 text-left group w-fit"
+                                >
+                                  <span className="text-[13px] font-medium text-[#1D1F20] group-hover:text-[#0051C3] truncate max-w-[170px]">
+                                    {t.name}
+                                  </span>
+                                  <PlanBadge planId={t.planId} />
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[12.5px] text-[#9CA3AF]">No workspace</span>
                           )}
-                          <button
-                            onClick={() => handleDeleteUser(u.id)}
-                            disabled={actingId !== null}
-                            style={{ height: '24px', padding: '0 10px', borderRadius: '4px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
-                          >
-                            Delete User
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                        </td>
+
+                        <td>
+                          <div className="inline-flex items-center gap-4 text-[13px] text-[#374151] tabular-nums whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5" title="Containers">
+                              <Box size={14} className="text-[#6B7280]" />
+                              {u.projectsCount || 0}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5" title="Databases">
+                              <Database size={14} className="text-[#6B7280]" />
+                              {u.databasesCount || 0}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5" title="Buckets">
+                              <HardDrive size={14} className="text-[#6B7280]" />
+                              {u.bucketsCount || 0}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            {!isAdminRole ? (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleApproval(u.id, u.isApproved !== false)}
+                                disabled={actingId !== null}
+                                className="cf-btn-secondary cf-btn-sm"
+                              >
+                                {u.isApproved === false ? 'Approve' : 'Revoke'}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (primaryTeam) {
+                                    setOverrideTeamId(primaryTeam.id);
+                                    setOverridePlanId(primaryTeam.planId);
+                                    setOverrideStatus(primaryTeam.status);
+                                    setSubTab('billing');
+                                  }
+                                }}
+                                disabled={actingId !== null || !primaryTeam}
+                                className="cf-btn-secondary cf-btn-sm"
+                              >
+                                Manage
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUser(u.id)}
+                              disabled={actingId !== null}
+                              title="Delete user"
+                              className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors disabled:opacity-40"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredUsers.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-[13px] text-[#6B7280]">
+                        No users match your search criteria.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : subTab === 'projects' ? (
+          /* CONTAINERS TABLE CARD */
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                Containers <span className="text-[#6B7280] font-normal">({filteredProjects.length})</span>
+              </h2>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                  <input
+                    type="text"
+                    placeholder="Search containers..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="cf-input h-9 pl-9 pr-3 text-[13px]"
+                  />
                 </div>
-              )}
-              
-              {/* SUB TAB: APP CONTAINERS LIST */}
-              {subTab === 'projects' && (
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
-                    <span>Container / Owner</span>
-                    <span>Domain URL</span>
-                    <span>Status</span>
-                    <span style={{ textAlign: 'right' }}>Actions</span>
-                  </div>
-                  
-                  {projects
-                    .filter(p => (p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || (p.slug || '').toLowerCase().includes(searchQuery.toLowerCase()))
-                    .map(p => (
-                      <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{p.name}</span>
-                          <span style={{ fontSize: '10px', color: '#6b7280' }}>Team: {p.team.name}</span>
-                        </div>
-                        
-                        <div style={{ fontFamily: 'monospace', fontSize: '10px' }}>
-                          <a href={`https://${p.slug}.khcloud.app`} target="_blank" rel="noreferrer" style={{ color: '#c25700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }} className="hover:underline">
-                            {p.slug}.khcloud.app <ExternalLink size={9} />
-                          </a>
-                        </div>
-                        
-                        <div>
-                          <span style={{
-                            padding: '2px 7px', borderRadius: '9999px', fontSize: '9px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em',
-                            backgroundColor: p.status === 'READY' ? 'rgba(34,197,94,0.1)' : 'rgba(245,158,11,0.1)',
-                            color: p.status === 'READY' ? '#22c55e' : '#f59e0b',
-                            border: `1px solid ${p.status === 'READY' ? 'rgba(34,197,94,0.2)' : 'rgba(245,158,11,0.2)'}`
-                          }}>{p.status}</span>
-                        </div>
-                        
-                        <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={fetchAdminData}
+                  title="Refresh"
+                  className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0"
+                >
+                  <RefreshCw size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="cf-table">
+                <thead>
+                  <tr>
+                    <th>Container / Workspace</th>
+                    <th>Domain URL</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProjects.map((p) => (
+                    <tr key={p.id} className="hover:bg-[#FAFBFB] transition-colors">
+                      <td>
+                        <div className="font-semibold text-[#1D1F20]">{p.name}</div>
+                        <div className="text-[12px] text-[#6B7280]">Team: {p.team?.name}</div>
+                      </td>
+                      <td>
+                        <a
+                          href={`https://${p.slug}.khcloud.app`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 font-mono text-[12.5px] text-[#0051C3] hover:underline"
+                        >
+                          <span>{p.slug}.khcloud.app</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      </td>
+                      <td>
+                        <StatusBadge tone={p.status === 'READY' ? 'green' : 'yellow'}>
+                          {p.status}
+                        </StatusBadge>
+                      </td>
+                      <td className="text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
                           <button
+                            type="button"
                             onClick={() => handleToggleProjectStatus(p.id, p.status)}
                             disabled={actingId !== null}
-                            style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#8a929e', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
-                            className="hover:text-[#1D1F20]"
+                            className="cf-btn-secondary cf-btn-sm"
                           >
                             {p.status === 'SUSPENDED' ? 'Resume' : 'Suspend'}
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteProject(p.id)}
                             disabled={actingId !== null}
-                            style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
+                            className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
                           >
                             Force Stop
                           </button>
                         </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-              
-              {/* SUB TAB: STORAGE BUCKETS LIST */}
-              {subTab === 'buckets' && (
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: '800px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>
-                    <span>Bucket / Owner</span>
-                    <span>Properties</span>
-                    <span>Size limit</span>
-                    <span style={{ textAlign: 'right' }}>Actions</span>
-                  </div>
-                  
-                  {buckets
-                    .filter(b => (b.name || '').toLowerCase().includes(searchQuery.toLowerCase()))
-                    .map(b => (
-                      <div key={b.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '14px 16px', borderBottom: '1px solid #f1f3f5', alignItems: 'center', fontSize: '12px' }} className="hover:bg-white/[0.01]">
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontWeight: 600, color: '#1d1f20' }}>{b.name}</span>
-                          <span style={{ fontSize: '10px', color: '#6b7280' }}>Team: {b.team.name}</span>
-                        </div>
-                        
-                        <div style={{ display: 'flex', gap: '6px', fontSize: '11px', color: '#8a929e' }}>
-                          <span>{b.fileCount} files</span>
-                          <span>·</span>
-                          <span>{formatBytes(b.sizeUsed)} used</span>
-                        </div>
-                        
-                        <div>
-                          {editingLimitId === b.id ? (
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              <input
-                                type="number"
-                                placeholder="GB"
-                                value={newLimitGB}
-                                onChange={e => setNewLimitGB(e.target.value)}
-                                style={{ width: '50px', height: '24px', padding: '0 4px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', outline: 'none' }}
-                              />
-                              <button onClick={() => handleUpdateBucketLimit(b.id)} style={{ height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Set</button>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontFamily: 'monospace' }}>{formatBytes(b.sizeLimit)}</span>
-                              <button onClick={() => { setEditingLimitId(b.id); setNewLimitGB(String(parseInt(b.sizeLimit) / 1024 / 1024 / 1024)); }} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-[#1D1F20]"><Pencil size={10} /></button>
-                            </div>
-                          )}
-                        </div>
-                        
-                        <div style={{ textAlign: 'right' }}>
-                          <button
-                            onClick={() => handleDeleteBucket(b.id)}
-                            disabled={actingId !== null}
-                            style={{ height: '24px', padding: '0 10px', borderRadius: '4px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '10px', fontWeight: 600, cursor: 'pointer' }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-              
-              {/* SUB TAB: VPS STORAGE METRICS */}
-              {subTab === 'vps-storage' && storageData && (
-                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  
-                  {/* Metrics grid */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
-                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
-                      <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Total VPS Disk</span>
-                      <span style={{ fontSize: '18px', fontWeight: 700, color: '#1d1f20' }}>{formatBytes(storageData.disk.total)}</span>
-                    </div>
-                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
-                      <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Disk space Used</span>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                        <span style={{ fontSize: '18px', fontWeight: 700, color: '#f6821f' }}>{formatBytes(storageData.disk.used)}</span>
-                        <span style={{ fontSize: '10px', color: '#6b7280' }}>({storageData.disk.percentUsed}% used)</span>
-                      </div>
-                    </div>
-                    <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
-                      <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', display: 'block', marginBottom: '4px' }}>Free Space Available</span>
-                      <span style={{ fontSize: '18px', fontWeight: 700, color: '#22c55e' }}>{formatBytes(storageData.disk.free)}</span>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase', marginBottom: '6px' }}>
-                      <span>Used Space ({storageData.disk.percentUsed}%)</span>
-                      <span>Free Space ({(100 - parseFloat(storageData.disk.percentUsed)).toFixed(1)}%)</span>
-                    </div>
-                    <div style={{ width: '100%', height: '8px', backgroundColor: '#f7f8fa', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div 
-                        style={{ height: '100%', width: `${storageData.disk.percentUsed}%`, backgroundColor: '#f6821f', borderRadius: '4px', transition: 'all 0.5s' }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Breakdown table */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Storage Consumers</div>
-                    </div>
-
-                    <div style={{ border: '1px solid #e2e5e9', borderRadius: '10px', overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', minWidth: '600px' }}>
-                        <thead>
-                          <tr style={{ backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9' }}>
-                            <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Resource Name</th>
-                            <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Type</th>
-                            <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Organization</th>
-                            <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563' }}>Owner</th>
-                            <th style={{ padding: '8px 12px', fontSize: '10px', color: '#4b5563', textAlign: 'right' }}>Size Used</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {storageData.breakdown.map((item: any) => (
-                            <tr key={item.id} style={{ borderBottom: '1px solid #f1f3f5' }} className="hover:bg-white/[0.01]">
-                              <td style={{ padding: '8px 12px', fontWeight: 600, fontFamily: 'monospace', color: '#1d1f20' }}>{item.name}</td>
-                              <td style={{ padding: '8px 12px' }}>
-                                <span style={{ padding: '1px 5px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, backgroundColor: 'rgba(246,130,31,0.1)', color: '#c25700', border: '1px solid rgba(246,130,31,0.2)' }}>{item.type}</span>
-                              </td>
-                              <td style={{ padding: '8px 12px', color: '#8a929e' }}>{item.teamName}</td>
-                              <td style={{ padding: '8px 12px' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                  <span style={{ color: '#1d1f20' }}>{item.ownerName}</span>
-                                  <span style={{ fontSize: '10px', color: '#4b5563', fontFamily: 'monospace' }}>{item.ownerEmail}</span>
-                                </div>
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', color: '#1d1f20', fontWeight: 600 }}>
-                                {formatBytes(item.sizeUsed)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Storage Analyzer Section */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '16px', borderTop: '1px solid #e2e5e9' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-                      <div>
-                        <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>VPS System Analyzer &amp; Cleaner</div>
-                      </div>
-                      
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          onClick={handleRunAnalyzer}
-                          disabled={analyzerLoading || pruning}
-                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
-                        >
-                          {analyzerLoading ? <Loader2 size={11} className="animate-spin" /> : <Search size={11} />}
-                          Scan Disk
-                        </button>
-
-                        <button
-                          onClick={() => handlePruneStorage('standard')}
-                          disabled={pruning}
-                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', color: '#f59e0b', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          {pruning && pruningMode === 'standard' ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          Prune Cache
-                        </button>
-
-                        <button
-                          onClick={() => handlePruneStorage('deep')}
-                          disabled={pruning}
-                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          {pruning && pruningMode === 'deep' ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />}
-                          Deep Clean
-                        </button>
-                      </div>
-                    </div>
-
-                    {analyzerLoading && (
-                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid #e2e5e9', borderRadius: '10px' }}>
-                        <Loader2 className="animate-spin text-[#F6821F]" size={16} /> Scanning disk layout on VPS server...
-                      </div>
-                    )}
-
-                    {pruning && (
-                      <div style={{ padding: '36px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid #e2e5e9', borderRadius: '10px' }}>
-                        <Loader2 className="animate-spin text-[#F6821F]" size={16} /> Pruning unused Docker images and build caches...
-                      </div>
-                    )}
-
-                    {pruningResults.length > 0 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <span style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cleanup Summary</span>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px' }}>
-                          {pruningResults.map((r, i) => (
-                            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '8px', backgroundColor: r.success ? 'rgba(34,197,94,0.04)' : 'rgba(239,68,68,0.04)', border: r.success ? '1px solid rgba(34,197,94,0.12)' : '1px solid rgba(239,68,68,0.12)', fontSize: '12px' }}>
-                              <div style={{ width: '22px', height: '22px', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: r.success ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', color: r.success ? '#22c55e' : '#ef4444', flexShrink: 0 }}>
-                                {r.success ? <Check size={11} /> : <Trash2 size={11} />}
-                              </div>
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '11px', color: '#1d1f20', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</div>
-                                <div style={{ fontSize: '10px', color: r.success ? '#22c55e' : '#ef4444', fontFamily: 'monospace', marginTop: '1px' }}>Freed: {r.reclaimed}</div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {analyzerResult && (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <span style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Top directories</span>
-                          <div style={{ border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '11px' }}>
-                              <thead>
-                                <tr style={{ backgroundColor: 'rgba(255,255,255,0.01)', borderBottom: '1px solid #e2e5e9' }}>
-                                  <th style={{ padding: '6px 10px', color: '#4b5563' }}>Path</th>
-                                  <th style={{ padding: '6px 10px', color: '#4b5563', textAlign: 'right' }}>Size</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {analyzerResult.topDirs.map((dir: any, i: number) => (
-                                  <tr key={i} style={{ borderBottom: '1px solid #f7f8fa' }}>
-                                    <td style={{ padding: '6px 10px', fontFamily: 'monospace', color: '#8a929e' }}>{dir.path}</td>
-                                    <td style={{ padding: '6px 10px', fontFamily: 'monospace', color: '#1d1f20', textAlign: 'right', fontWeight: 600 }}>{dir.size}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <span style={{ fontSize: '9px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Docker System DF</span>
-                          <pre style={{ margin: 0, padding: '12px', borderRadius: '8px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#8a929e', fontFamily: 'monospace', fontSize: '10px', lineHeight: 1.5, overflowX: 'auto', maxHeight: '180px' }}>
-                            {analyzerResult.dockerDf}
-                          </pre>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                </div>
-              )}
-
-              {/* SUB TAB: BILLING OVERRIDES */}
-              {subTab === 'billing' && (
-                <div style={{ padding: '20px' }}>
-                  <div className="flex flex-col md:flex-row gap-6">
-                    
-                    {/* Left: Override Form */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
-                      <div>
-                        <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Set Manual Plan Override</div>
-                      </div>
-
-                      <form onSubmit={handleOverrideSubscription} className="space-y-4">
-                        <div>
-                          <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Target Team ID</label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                            value={overrideTeamId}
-                            onChange={(e) => setOverrideTeamId(e.target.value)}
-                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Subscription Plan</label>
-                            <select
-                              value={overridePlanId}
-                              onChange={(e) => setOverridePlanId(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
-                            >
-                              <option value="hobby">Hobby (Free)</option>
-                              <option value="pro">Pro ($29/mo)</option>
-                              <option value="enterprise">Enterprise ($250/mo)</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Billing Status</label>
-                            <select
-                              value={overrideStatus}
-                              onChange={(e) => setOverrideStatus(e.target.value)}
-                              style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '12px', outline: 'none', cursor: 'pointer', boxSizing: 'border-box' }}
-                            >
-                              <option value="active">Active</option>
-                              <option value="past_due">Past Due</option>
-                              <option value="canceled">Canceled</option>
-                              <option value="unpaid">Unpaid</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          style={{ width: '100%', height: '36px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                        >
-                          <Sliders size={12} /> Apply Override
-                        </button>
-                      </form>
-                    </div>
-
-                    {/* Right: Quick Select Organizations Sidebar */}
-                    <div className="w-full md:w-[280px] shrink-0 border-t md:border-t-0 md:border-l border-[#E2E5E9] pt-5 md:pt-0 md:pl-5 flex flex-col gap-3">
-                      <div>
-                        <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>Select Organization</div>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto', maxHeight: '300px' }}>
-                        {allSystemTeams.map((t: any) => {
-                          const isSelected = overrideTeamId === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              onClick={() => {
-                                setOverrideTeamId(t.id);
-                                setOverridePlanId(t.planId);
-                                setOverrideStatus(t.status);
-                              }}
-                              style={{
-                                width: '100%', textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid #e2e5e9', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '4px', transition: 'all 0.12s',
-                                backgroundColor: isSelected ? 'rgba(246,130,31,0.08)' : 'transparent',
-                                borderColor: isSelected ? '#f6821f' : '#e2e5e9'
-                              }}
-                              className={isSelected ? '' : 'hover:bg-[#F7F8FA]'}
-                            >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                                <span style={{ fontWeight: 600, fontSize: '12px', color: '#1d1f20' }}>{t.name}</span>
-                                <span style={{ fontSize: '8px', fontWeight: 700, padding: '1px 4px', borderRadius: '3px', backgroundColor: '#e2e5e9', color: '#8a929e', textTransform: 'uppercase' }}>{t.planId}</span>
-                              </div>
-                              <span style={{ fontSize: '9px', fontFamily: 'monospace', color: '#4b5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>{t.id}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-              )}
-
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+          </div>
+        ) : subTab === 'buckets' ? (
+          /* STORAGE BUCKETS TABLE CARD */
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                Storage Buckets <span className="text-[#6B7280] font-normal">({filteredBuckets.length})</span>
+              </h2>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
+                  <input
+                    type="text"
+                    placeholder="Search buckets..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="cf-input h-9 pl-9 pr-3 text-[13px]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchAdminData}
+                  title="Refresh"
+                  className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0"
+                >
+                  <RefreshCw size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="cf-table">
+                <thead>
+                  <tr>
+                    <th>Bucket / Workspace</th>
+                    <th>Usage</th>
+                    <th>Size Limit</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBuckets.map((b) => (
+                    <tr key={b.id} className="hover:bg-[#FAFBFB] transition-colors">
+                      <td>
+                        <div className="font-semibold text-[#1D1F20]">{b.name}</div>
+                        <div className="text-[12px] text-[#6B7280]">Team: {b.team?.name}</div>
+                      </td>
+                      <td className="text-[#374151] tabular-nums">
+                        {b.fileCount} files · {formatBytes(b.sizeUsed)} used
+                      </td>
+                      <td>
+                        {editingLimitId === b.id ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              placeholder="GB"
+                              value={newLimitGB}
+                              onChange={(e) => setNewLimitGB(e.target.value)}
+                              className="cf-input h-7 w-20 px-2 text-[12px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateBucketLimit(b.id)}
+                              className="cf-btn-primary cf-btn-sm h-7 px-2.5"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-2 font-mono text-[12.5px] text-[#1D1F20]">
+                            <span>{formatBytes(b.sizeLimit)}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLimitId(b.id);
+                                setNewLimitGB(String(parseInt(b.sizeLimit, 10) / 1024 / 1024 / 1024));
+                              }}
+                              className="text-[#6B7280] hover:text-[#1D1F20]"
+                              title="Edit quota limit"
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBucket(b.id)}
+                          disabled={actingId !== null}
+                          className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
+                          title="Force delete bucket"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : subTab === 'vps-storage' && storageData ? (
+          /* VPS STORAGE METRICS */
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <StatCard label="Total VPS Disk" value={formatBytes(storageData.disk.total)} />
+              <StatCard
+                label="Disk Space Used"
+                value={formatBytes(storageData.disk.used)}
+                accent="orange"
+                hint={`${storageData.disk.percentUsed}% allocated`}
+              />
+              <StatCard
+                label="Free Space Available"
+                value={formatBytes(storageData.disk.free)}
+                accent="green"
+              />
+            </div>
 
-        </div>
+            <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex justify-between text-[12px] font-semibold text-[#4B5563]">
+                <span>Used Space ({storageData.disk.percentUsed}%)</span>
+                <span>Free Space ({(100 - parseFloat(storageData.disk.percentUsed)).toFixed(1)}%)</span>
+              </div>
+              <div className="w-full h-2.5 bg-[#F3F4F6] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#F6821F] rounded-full transition-all duration-500"
+                  style={{ width: `${storageData.disk.percentUsed}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-5 py-3.5 border-b border-[#E5E7EB]">
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">Storage Consumers</h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="cf-table">
+                  <thead>
+                    <tr>
+                      <th>Resource Name</th>
+                      <th>Type</th>
+                      <th>Organization</th>
+                      <th>Owner</th>
+                      <th className="text-right">Size Used</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {storageData.breakdown.map((item: any) => (
+                      <tr key={item.id}>
+                        <td className="font-mono font-semibold text-[#1D1F20]">{item.name}</td>
+                        <td>
+                          <StatusBadge tone="accent" dot={false}>{item.type}</StatusBadge>
+                        </td>
+                        <td className="text-[#374151]">{item.teamName}</td>
+                        <td>
+                          <div className="text-[#1D1F20] font-medium">{item.ownerName}</div>
+                          <div className="text-[11.5px] font-mono text-[#6B7280]">{item.ownerEmail}</div>
+                        </td>
+                        <td className="text-right font-mono font-semibold text-[#1D1F20]">
+                          {formatBytes(item.sizeUsed)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Disk Analyzer & Cleaner */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-[#1D1F20]">VPS System Analyzer &amp; Cleaner</h3>
+                  <p className="text-[12.5px] text-[#6B7280] mt-0.5">Inspect top disk directories and reclaim unused Docker layers.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRunAnalyzer}
+                    disabled={analyzerLoading || pruning}
+                    className="cf-btn-secondary cf-btn-sm"
+                  >
+                    {analyzerLoading ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
+                    <span>Scan Disk</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePruneStorage('standard')}
+                    disabled={pruning}
+                    className="cf-btn-secondary cf-btn-sm border-[#FDE68A] text-[#B45309] hover:bg-[#FFFBEB]"
+                  >
+                    {pruning && pruningMode === 'standard' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                    <span>Prune Cache</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePruneStorage('deep')}
+                    disabled={pruning}
+                    className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
+                  >
+                    {pruning && pruningMode === 'deep' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                    <span>Deep Clean</span>
+                  </button>
+                </div>
+              </div>
+
+              {(analyzerLoading || pruning) && (
+                <div className="py-10 text-center text-[#6B7280] text-[13px] flex items-center justify-center gap-2 border border-[#E5E7EB] rounded-lg bg-[#FAFBFB]">
+                  <Loader2 className="animate-spin text-[#F6821F]" size={16} />
+                  <span>{analyzerLoading ? 'Scanning disk layout on VPS server...' : 'Pruning unused Docker images and build caches...'}</span>
+                </div>
+              )}
+
+              {pruningResults.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {pruningResults.map((r, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-2.5 p-3 rounded-lg border ${
+                        r.success ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#FEF2F2] border-[#FECACA]'
+                      }`}
+                    >
+                      <div className={`w-6 h-6 rounded flex items-center justify-center shrink-0 ${r.success ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
+                        {r.success ? <Check size={14} /> : <Trash2 size={14} />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[#1D1F20] truncate">{r.label}</div>
+                        <div className={`text-[11.5px] font-mono ${r.success ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
+                          Freed: {r.reclaimed}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {analyzerResult && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="border border-[#E5E7EB] rounded-lg overflow-hidden">
+                    <div className="px-4 py-2.5 bg-[#FAFBFB] border-b border-[#E5E7EB] text-[11.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                      Top Directories
+                    </div>
+                    <table className="cf-table">
+                      <tbody>
+                        {analyzerResult.topDirs.map((dir: any, i: number) => (
+                          <tr key={i}>
+                            <td className="font-mono text-[12px] text-[#374151]">{dir.path}</td>
+                            <td className="text-right font-mono font-semibold text-[#1D1F20]">{dir.size}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[11.5px] font-semibold uppercase tracking-wider text-[#6B7280]">Docker System DF</div>
+                    <pre className="m-0 p-4 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] text-[#1D1F20] font-mono text-[11.5px] leading-relaxed overflow-x-auto max-h-[220px]">
+                      {analyzerResult.dockerDf}
+                    </pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : subTab === 'billing' ? (
+          /* PLANS OVERRIDE */
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">Set Manual Plan Override</h2>
+                <p className="text-[12.5px] text-[#6B7280] mt-0.5">Override any organization&rsquo;s subscription tier and billing state.</p>
+              </div>
+              <form onSubmit={handleOverrideSubscription} className="p-5 space-y-4">
+                <div>
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
+                    Target Team ID
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                    value={overrideTeamId}
+                    onChange={(e) => setOverrideTeamId(e.target.value)}
+                    className="cf-input h-9 px-3 text-[13px] font-mono"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
+                      Subscription Plan
+                    </label>
+                    <select
+                      value={overridePlanId}
+                      onChange={(e) => setOverridePlanId(e.target.value)}
+                      className="cf-select h-9 text-[13px]"
+                    >
+                      <option value="hobby">Hobby (Free)</option>
+                      <option value="pro">Pro ($29/mo)</option>
+                      <option value="enterprise">Enterprise ($250/mo)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
+                      Billing Status
+                    </label>
+                    <select
+                      value={overrideStatus}
+                      onChange={(e) => setOverrideStatus(e.target.value)}
+                      className="cf-select h-9 text-[13px]"
+                    >
+                      <option value="active">Active</option>
+                      <option value="past_due">Past Due</option>
+                      <option value="canceled">Canceled</option>
+                      <option value="unpaid">Unpaid</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end pt-1">
+                  <button type="submit" className="cf-btn-primary">
+                    <Sliders size={14} />
+                    <span>Apply Override</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">Select Organization</h3>
+              </div>
+              <div className="p-3 space-y-1.5 max-h-[360px] overflow-y-auto">
+                {allSystemTeams.map((t: any) => {
+                  const isSelected = overrideTeamId === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setOverrideTeamId(t.id);
+                        setOverridePlanId(t.planId);
+                        setOverrideStatus(t.status);
+                      }}
+                      className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                        isSelected
+                          ? 'bg-[#FFF4ED] border-[#F6821F]'
+                          : 'bg-white border-[#E5E7EB] hover:bg-[#FAFBFB]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-semibold text-[#1D1F20] truncate">{t.name}</span>
+                        <PlanBadge planId={t.planId} />
+                      </div>
+                      <div className="text-[11px] font-mono text-[#6B7280] truncate mt-1">{t.id}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
