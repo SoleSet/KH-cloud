@@ -118,7 +118,7 @@ export default function SettingsTab() {
       />
 
       <div className="cf-page-content">
-        <form onSubmit={handleSave} className="max-w-5xl space-y-6">
+        <form onSubmit={handleSave} className="space-y-5">
           {/* Status Alerts */}
           {successMsg && (
             <div className="flex items-center gap-2.5 bg-[#F0FDF4] border border-[#BBF7D0] px-4 py-3 rounded-md text-[#16A34A] text-[13px] font-medium">
@@ -135,8 +135,8 @@ export default function SettingsTab() {
           )}
 
           {/* Profile Summary Section (Cloudflare 2-column row) */}
-          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+          <div className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-1 lg:grid-cols-12 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E5E7EB]">
               <h2 className="text-sm font-semibold text-[#1D1F20]">Account Profile</h2>
               <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">
                 Your identity across all KH Cloud workspaces and audit logs.
@@ -155,8 +155,8 @@ export default function SettingsTab() {
           </div>
 
           {/* Discord Webhook Section (Cloudflare 2-column row) */}
-          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+          <div className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-1 lg:grid-cols-12 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E5E7EB]">
               <div className="flex items-center gap-2 mb-1">
                 <Bell size={15} className="text-[#F6821F]" />
                 <h2 className="text-sm font-semibold text-[#1D1F20]">Discord Integration</h2>
@@ -210,8 +210,8 @@ export default function SettingsTab() {
           </div>
 
           {/* Notification Preferences Section */}
-          <div className="bg-white border border-[#E2E5E9] rounded-md grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E2E5E9]">
+          <div className="bg-white border border-[#E5E7EB] rounded-lg grid grid-cols-1 lg:grid-cols-12 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="lg:col-span-4 p-5 sm:p-6 bg-[#FAFBFB] border-b lg:border-b-0 lg:border-r border-[#E5E7EB]">
               <h2 className="text-sm font-semibold text-[#1D1F20]">Notification Events</h2>
               <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">
                 Choose which platform events trigger webhook notifications.

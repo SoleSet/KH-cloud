@@ -4,29 +4,23 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest, getBaseDomain } from '@/lib/api';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, StatusBadge, SubNavTabs } from './ui';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs } from './ui';
 import {
-  Mail,
   Send,
   Globe,
-  Key,
   ShieldCheck,
   CheckCircle2,
-  XCircle,
-  Clock,
   RefreshCw,
   Plus,
   Trash2,
   Copy,
   Check,
   Code2,
-  ExternalLink,
   Search,
-  AlertTriangle,
   Server,
-  FileText,
-  ChevronRight,
-  Info,
+  X,
+  ArrowRight,
+  Loader2,
 } from 'lucide-react';
 
 type MailSubTab = 'overview' | 'domains' | 'keys' | 'logs';
@@ -74,6 +68,16 @@ interface MailStats {
   deliveryRate: number;
   domainsCount: number;
   verifiedDomainsCount: number;
+}
+
+function formatRelativeTime(iso: string): string {
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return '—';
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 export default function MailTab() {
@@ -166,6 +170,7 @@ export default function MailTab() {
       setSelectedDomain(res);
       setAddDomainOpen(false);
       setNewDomainName('');
+      setCurrentTab('domains');
       alert({ title: 'Domain Added', message: `Domain ${res.domain} has been registered! Please add the DNS records to verify ownership.`, type: 'success' });
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to add domain', type: 'error' });
@@ -233,6 +238,7 @@ export default function MailTab() {
       setKeys((prev) => [res, ...prev]);
       setCreatedKey(res.key);
       setNewKeyName('');
+      setAddKeyOpen(false);
     } catch (err: any) {
       alert({ title: 'Error', message: err.message || 'Failed to create API key', type: 'error' });
     }
@@ -282,12 +288,39 @@ export default function MailTab() {
     }
   };
 
+  const renderLogStatusBadge = (status: string) => {
+    const upper = (status || '').toUpperCase();
+    if (upper === 'SENT' || upper === 'DELIVERED') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#DCFCE7] text-[#15803D]">
+          {upper === 'DELIVERED' ? 'Delivered' : 'Sent'}
+        </span>
+      );
+    }
+    if (upper === 'QUEUED') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#FEF3C7] text-[#B45309]">
+          Queued
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#FEE2E2] text-[#B91C1C]">
+        {status || 'Failed'}
+      </span>
+    );
+  };
+
   return (
     <div className="cf-page">
       <PageHeader
-        title="Mail Delivery Service"
-        subtitle="Transactional email delivery, custom domain SPF/DKIM verification, and SMTP credentials."
-        badge={<StatusBadge tone="green">Active</StatusBadge>}
+        title="Mail Service"
+        subtitle="Transactional email delivery, custom domain SPF/DKIM verification, and SMTP credentials"
+        badge={
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[#DCFCE7] text-[#15803D]">
+            Active
+          </span>
+        }
         actions={
           <>
             <button
@@ -299,8 +332,8 @@ export default function MailTab() {
               className="cf-btn-secondary"
               title="Refresh"
             >
-              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw size={14} className={refreshing || loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
 
             <button
@@ -313,7 +346,6 @@ export default function MailTab() {
               }}
               className="cf-btn-primary"
             >
-              <Send size={14} />
               <span>Send Test Email</span>
             </button>
           </>
@@ -324,148 +356,184 @@ export default function MailTab() {
         activeId={currentTab}
         onChange={(id) => setCurrentTab(id as MailSubTab)}
         items={[
-          { id: 'overview', label: 'Overview', icon: <FileText size={13} /> },
-          { id: 'domains', label: 'Domains', count: domains.length, icon: <Globe size={13} /> },
-          { id: 'keys', label: 'API & SMTP', icon: <Key size={13} /> },
-          { id: 'logs', label: 'Logs / Outbox', icon: <Clock size={13} /> },
+          { id: 'overview', label: 'Overview' },
+          { id: 'domains', label: `Domains (${domains.length})` },
+          { id: 'keys', label: 'API & SMTP' },
+          { id: 'logs', label: 'Logs & Outbox' },
         ]}
       />
 
-      {/* Main Content Area */}
-      <div className="cf-page-content">
+      {/* Main Content Area — Full Width */}
+      <div className="cf-page-content space-y-5">
         {/* OVERVIEW TAB */}
         {currentTab === 'overview' && (
-          <div className="space-y-6 max-w-5xl">
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl bg-white border border-[#E2E5E9]">
-                <div className="text-xs text-[#6B7280] font-medium">Total Emails Sent</div>
-                <div className="text-2xl font-bold mt-1 text-[#1D1F20]">{stats?.totalSent ?? 0}</div>
-                <div className="text-[11px] text-[#6B7280] mt-1">Platform lifetime</div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-white border border-[#E2E5E9]">
-                <div className="text-xs text-[#6B7280] font-medium">Delivered Successfully</div>
-                <div className="text-2xl font-bold mt-1 text-[#16A34A]">{stats?.totalDelivered ?? 0}</div>
-                <div className="text-[11px] text-[#16A34A] mt-1">Direct & Queued</div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-white border border-[#E2E5E9]">
-                <div className="text-xs text-[#6B7280] font-medium">Delivery Success Rate</div>
-                <div className="text-2xl font-bold mt-1 text-[#F6821F]">{stats?.deliveryRate ?? 100}%</div>
-                <div className="text-[11px] text-[#6B7280] mt-1">Optimized routing</div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-white border border-[#E2E5E9]">
-                <div className="text-xs text-[#6B7280] font-medium">Verified Custom Domains</div>
-                <div className="text-2xl font-bold mt-1 text-[#0051C3]">
-                  {stats?.verifiedDomainsCount ?? 0} / {stats?.domainsCount ?? 0}
-                </div>
-                <div className="text-[11px] text-[#6B7280] mt-1">DKIM & SPF configured</div>
-              </div>
+          <>
+            {/* 4-Column KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard
+                label="Total Emails Sent"
+                value={(stats?.totalSent ?? 0).toLocaleString()}
+              />
+              <StatCard
+                label="Delivered"
+                value={(stats?.totalDelivered ?? 0).toLocaleString()}
+                accent="green"
+              />
+              <StatCard
+                label="Success Rate"
+                value={`${stats?.deliveryRate ?? 100}%`}
+              />
+              <StatCard
+                label="Verified Domains"
+                value={`${stats?.verifiedDomainsCount ?? 0} / ${stats?.domainsCount ?? 0}`}
+                accent="blue"
+              />
             </div>
 
-            {/* Quick Start / Setup Banner */}
-            <div className="p-6 rounded-2xl bg-white border border-[#F6821F]/25">
-              <h2 className="text-base font-semibold text-[#1D1F20]">How to use KH Cloud Mail</h2>
-              <p className="text-xs text-[#4A5568] mt-1 leading-relaxed max-w-2xl">
-                KH Cloud provides a complete replacement for Resend, SendGrid, and Mailgun. You have unlimited
-                sending capability directly from your projects with high deliverability.
-              </p>
+            {/* Single-Row 3-Step Onboarding Strip */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg px-6 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                  Get started with KH Cloud Mail
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setAddDomainOpen(true)}
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0051C3] hover:underline"
+                >
+                  <span>Add Domain</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-                <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9]">
-                  <div className="w-7 h-7 rounded-lg bg-[#F6821F]/20 text-[#F6821F] flex items-center justify-center font-bold text-xs mb-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <button
+                  type="button"
+                  onClick={() => setAddDomainOpen(true)}
+                  className="flex items-start gap-3.5 text-left group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#F6821F] text-white font-semibold text-[13px] flex items-center justify-center shrink-0">
                     1
                   </div>
-                  <h3 className="text-xs font-semibold text-[#1D1F20]">Add Custom Domain</h3>
-                  <p className="text-[11px] text-[#6B7280] mt-1">
-                    Register your sending domain (e.g. <code>yourdomain.com</code>) to automatically generate DKIM and
-                    SPF records.
-                  </p>
-                </div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-[#1D1F20] group-hover:text-[#0051C3] transition-colors">
+                      Add Custom Domain
+                    </div>
+                    <p className="text-[12.5px] text-[#6B7280] mt-0.5 leading-snug">
+                      Configure your sending domain
+                    </p>
+                  </div>
+                </button>
 
-                <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9]">
-                  <div className="w-7 h-7 rounded-lg bg-[#F6821F]/20 text-[#F6821F] flex items-center justify-center font-bold text-xs mb-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentTab('domains')}
+                  className="flex items-start gap-3.5 text-left group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#F6821F] text-white font-semibold text-[13px] flex items-center justify-center shrink-0">
                     2
                   </div>
-                  <h3 className="text-xs font-semibold text-[#1D1F20]">Add DNS Records</h3>
-                  <p className="text-[11px] text-[#6B7280] mt-1">
-                    Copy the 3 TXT records (SPF, DKIM, DMARC) into your Cloudflare, GoDaddy, or Namecheap DNS manager.
-                  </p>
-                </div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-[#1D1F20] group-hover:text-[#0051C3] transition-colors">
+                      Configure SPF / DKIM / DMARC
+                    </div>
+                    <p className="text-[12.5px] text-[#6B7280] mt-0.5 leading-snug">
+                      Verify DNS records for authenticity
+                    </p>
+                  </div>
+                </button>
 
-                <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9]">
-                  <div className="w-7 h-7 rounded-lg bg-[#F6821F]/20 text-[#F6821F] flex items-center justify-center font-bold text-xs mb-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentTab('keys')}
+                  className="flex items-start gap-3.5 text-left group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-[#F6821F] text-white font-semibold text-[13px] flex items-center justify-center shrink-0">
                     3
                   </div>
-                  <h3 className="text-xs font-semibold text-[#1D1F20]">Send via API or SMTP</h3>
-                  <p className="text-[11px] text-[#6B7280] mt-1">
-                    Use our REST API (drop-in Resend replacement) or connect with standard SMTP credentials in Nodemailer.
-                  </p>
-                </div>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-[#1D1F20] group-hover:text-[#0051C3] transition-colors">
+                      Send via API or SMTP
+                    </div>
+                    <p className="text-[12.5px] text-[#6B7280] mt-0.5 leading-snug">
+                      Integrate using credentials or HTTP API
+                    </p>
+                  </div>
+                </button>
               </div>
             </div>
 
-            {/* Recent Outbox Preview */}
-            <div className="rounded-xl bg-white border border-[#E2E5E9] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[#E2E5E9] flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-[#1D1F20]">Recent Outbox</h3>
+            {/* Full-Width Recent Outbox Table */}
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">Recent Outbox</h3>
                 <button
+                  type="button"
                   onClick={() => setCurrentTab('logs')}
-                  className="text-xs text-[#F6821F] hover:text-[#C25700] flex items-center space-x-1"
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0051C3] hover:underline"
                 >
                   <span>View All Logs</span>
-                  <ChevronRight size={13} />
+                  <ArrowRight size={14} />
                 </button>
               </div>
 
               {logs.length === 0 ? (
-                <div className="p-8 text-center text-[#6B7280] text-xs">
-                  No emails sent yet. Click "Send Test Email" to send your first message.
+                <div className="py-12 px-6 text-center text-[#6B7280] text-[13px]">
+                  No emails sent yet. Click &ldquo;Send Test Email&rdquo; to dispatch your first message.
                 </div>
               ) : (
-                <div className="divide-y divide-white/5">
-                  {logs.slice(0, 5).map((log) => (
-                    <div key={log.id} className="px-5 py-3 flex items-center justify-between text-xs">
-                      <div className="flex items-center space-x-3">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            log.status === 'SENT' || log.status === 'DELIVERED'
-                              ? 'bg-emerald-400'
-                              : log.status === 'QUEUED'
-                              ? 'bg-amber-400'
-                              : 'bg-red-400'
-                          }`}
-                        />
-                        <span className="font-medium text-[#1D1F20]">{log.to}</span>
-                        <span className="text-[#6B7280]">•</span>
-                        <span className="text-[#6B7280] truncate max-w-xs">{log.subject}</span>
-                      </div>
-                      <span className="text-[#6B7280] text-[11px]">
-                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <table className="cf-table">
+                    <thead>
+                      <tr>
+                        <th>Recipient</th>
+                        <th>Subject</th>
+                        <th>Domain</th>
+                        <th>Status</th>
+                        <th className="text-right">Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {logs.slice(0, 8).map((log) => {
+                        const senderDomain = log.from?.includes('@') ? log.from.split('@')[1] : '—';
+                        return (
+                          <tr
+                            key={log.id}
+                            onClick={() => setSelectedLog(log)}
+                            className="cursor-pointer hover:bg-[#FAFBFB] transition-colors"
+                          >
+                            <td className="font-medium text-[#1D1F20]">{log.to}</td>
+                            <td className="text-[#374151] max-w-sm truncate">{log.subject}</td>
+                            <td className="text-[#4B5563] font-mono text-[12.5px]">{senderDomain}</td>
+                            <td>{renderLogStatusBadge(log.status)}</td>
+                            <td className="text-right text-[#6B7280] tabular-nums whitespace-nowrap">
+                              {formatRelativeTime(log.createdAt)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
-          </div>
+          </>
         )}
 
         {/* DOMAINS TAB */}
         {currentTab === 'domains' && (
-          <div className="space-y-6 max-w-5xl">
-            <div className="flex items-center justify-between">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-[#1D1F20]">Sending Domains</h2>
-                <p className="text-xs text-[#6B7280]">
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">Sending Domains</h2>
+                <p className="text-[13px] text-[#6B7280] mt-0.5">
                   Configure custom domains to sign emails with 2048-bit DKIM and pass DMARC/SPF checks.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setAddDomainOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 transition-colors"
+                className="cf-btn-primary"
               >
                 <Plus size={14} />
                 <span>Add Domain</span>
@@ -473,24 +541,25 @@ export default function MailTab() {
             </div>
 
             {domains.length === 0 ? (
-              <div className="p-12 text-center rounded-2xl bg-white border border-dashed border-[#E2E5E9]">
-                <div className="w-12 h-12 rounded-2xl bg-[#F6821F]/10 text-[#F6821F] mx-auto flex items-center justify-center mb-3">
-                  <Globe size={24} />
+              <div className="p-14 text-center rounded-lg bg-white border border-dashed border-[#D1D5DB]">
+                <div className="w-12 h-12 rounded-xl bg-[#FFF4ED] text-[#F6821F] mx-auto flex items-center justify-center mb-3">
+                  <Globe size={22} />
                 </div>
-                <h3 className="text-sm font-semibold text-[#1D1F20]">No Domains Configured</h3>
-                <p className="text-xs text-[#6B7280] max-w-sm mx-auto mt-1">
-                  Add your domain (e.g. <code>mydomain.com</code>) to generate DKIM and SPF verification records.
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">No Domains Configured</h3>
+                <p className="text-[13px] text-[#6B7280] max-w-sm mx-auto mt-1">
+                  Add your sending domain (e.g. <code className="cf-code">mydomain.com</code>) to generate DKIM and SPF verification records.
                 </p>
                 <button
+                  type="button"
                   onClick={() => setAddDomainOpen(true)}
-                  className="mt-4 px-4 py-2 rounded-xl bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white inline-flex items-center space-x-2"
+                  className="cf-btn-primary mt-5"
                 >
                   <Plus size={14} />
                   <span>Add First Domain</span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 {/* Domain Selector Column */}
                 <div className="space-y-2">
                   {domains.map((dom) => {
@@ -498,72 +567,62 @@ export default function MailTab() {
                     const isVerified = dom.status === 'VERIFIED';
 
                     return (
-                      <div
+                      <button
                         key={dom.id}
+                        type="button"
                         onClick={() => setSelectedDomain(dom)}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                        className={`w-full text-left p-4 rounded-lg border transition-all ${
                           isSelected
-                            ? 'bg-[#F6821F]/10 border-[#F6821F]/40 text-[#1D1F20]'
-                            : 'bg-white border-[#E2E5E9] text-[#4A5568] hover:border-[#E2E5E9]'
+                            ? 'bg-[#FFF4ED] border-[#F6821F]/50 text-[#1D1F20]'
+                            : 'bg-white border-[#E5E7EB] text-[#374151] hover:bg-[#FAFBFB]'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs tracking-tight">{dom.domain}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                              isVerified
-                                ? 'bg-[#F0FDF4] text-[#16A34A] border-[#BBF7D0]'
-                                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                            }`}
-                          >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[13.5px] truncate">{dom.domain}</span>
+                          <StatusBadge tone={isVerified ? 'green' : 'yellow'} dot={false}>
                             {isVerified ? 'Verified' : 'Pending DNS'}
-                          </span>
+                          </StatusBadge>
                         </div>
-                        <div className="flex items-center space-x-2 mt-2 text-[11px] text-[#6B7280]">
-                          <span>DKIM: {dom.dkimVerified ? '✓' : '✗'}</span>
-                          <span>•</span>
-                          <span>SPF: {dom.spfVerified ? '✓' : '✗'}</span>
-                          <span>•</span>
-                          <span>DMARC: {dom.dmarcVerified ? '✓' : '○'}</span>
+                        <div className="flex items-center gap-3 mt-2 text-[11.5px] text-[#6B7280]">
+                          <span>DKIM: <strong className={dom.dkimVerified ? 'text-[#15803D]' : 'text-[#B45309]'}>{dom.dkimVerified ? '✓' : 'Pending'}</strong></span>
+                          <span>SPF: <strong className={dom.spfVerified ? 'text-[#15803D]' : 'text-[#B45309]'}>{dom.spfVerified ? '✓' : 'Pending'}</strong></span>
+                          <span>DMARC: <strong className={dom.dmarcVerified ? 'text-[#15803D]' : 'text-[#6B7280]'}>{dom.dmarcVerified ? '✓' : 'Optional'}</strong></span>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
 
                 {/* Domain Details & DNS Configuration */}
                 {selectedDomain && (
-                  <div className="md:col-span-2 rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-6">
-                    <div className="flex items-center justify-between border-b border-[#E2E5E9] pb-4">
+                  <div className="lg:col-span-2 rounded-lg bg-white border border-[#E5E7EB] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                    <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <div className="flex items-center space-x-2">
-                          <h3 className="text-base font-semibold text-[#1D1F20]">{selectedDomain.domain}</h3>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                              selectedDomain.status === 'VERIFIED'
-                                ? 'bg-[#F0FDF4] text-[#16A34A] border-[#BBF7D0]'
-                                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                            }`}
-                          >
-                            {selectedDomain.status === 'VERIFIED' ? 'Verified' : 'DNS Propagation Pending'}
-                          </span>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <h3 className="text-[16px] font-semibold text-[#1D1F20]">{selectedDomain.domain}</h3>
+                          <StatusBadge tone={selectedDomain.status === 'VERIFIED' ? 'green' : 'yellow'} dot={false}>
+                            {selectedDomain.status === 'VERIFIED' ? 'Verified' : 'DNS Pending'}
+                          </StatusBadge>
                         </div>
-                        <p className="text-xs text-[#6B7280] mt-0.5">
-                          Add the following DNS records in your domain registrar (Cloudflare, GoDaddy, Namecheap).
+                        <p className="text-[12.5px] text-[#6B7280] mt-0.5">
+                          Add these DNS records at your registrar (Cloudflare, GoDaddy, Namecheap).
                         </p>
                       </div>
 
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center gap-2">
                         <button
+                          type="button"
                           onClick={() => handleVerifyDomain(selectedDomain.id)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-[#1D1F20] flex items-center space-x-1.5 transition-colors"
+                          disabled={refreshing}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#16A34A] hover:bg-[#15803D] text-white text-[12.5px] font-medium transition-colors disabled:opacity-60"
                         >
                           <ShieldCheck size={14} />
                           <span>Verify DNS</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteDomain(selectedDomain.id, selectedDomain.domain)}
-                          className="p-1.5 rounded-lg bg-[#F7F8FA] hover:bg-red-500/20 text-[#6B7280] hover:text-red-400 transition-colors"
+                          className="w-8 h-8 rounded-md border border-[#E5E7EB] text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] hover:border-[#FECACA] inline-flex items-center justify-center transition-colors"
                           title="Delete Domain"
                         >
                           <Trash2 size={14} />
@@ -571,167 +630,97 @@ export default function MailTab() {
                       </div>
                     </div>
 
-                    {/* DNS Records Table */}
-                    <div className="space-y-4">
-                      {/* SPF */}
-                      <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-blue-500/20 text-[#0051C3]">
-                              TXT
+                    <div className="p-5 space-y-4">
+                      {[
+                        {
+                          type: 'TXT',
+                          title: 'SPF Record',
+                          badgeTone: 'bg-[#EFF6FF] text-[#0051C3]',
+                          statusText: selectedDomain.spfVerified ? 'Validated' : 'Pending verification',
+                          statusClass: selectedDomain.spfVerified ? 'text-[#15803D]' : 'text-[#B45309]',
+                          host: '@ (or domain)',
+                          hostCopy: undefined,
+                          value: selectedDomain.spfRecord,
+                          copyId: 'spf',
+                        },
+                        {
+                          type: 'TXT',
+                          title: 'DKIM Record (2048-bit RSA)',
+                          badgeTone: 'bg-[#FFF4ED] text-[#C25700]',
+                          statusText: selectedDomain.dkimVerified ? 'Validated' : 'Pending verification',
+                          statusClass: selectedDomain.dkimVerified ? 'text-[#15803D]' : 'text-[#B45309]',
+                          host: `${selectedDomain.dkimSelector}._domainkey`,
+                          hostCopy: 'dkim_host',
+                          value: selectedDomain.dkimPublicKey,
+                          copyId: 'dkim_val',
+                        },
+                        {
+                          type: 'TXT',
+                          title: 'DMARC Policy',
+                          badgeTone: 'bg-[#FEF3C7] text-[#B45309]',
+                          statusText: selectedDomain.dmarcVerified ? 'Validated' : 'Recommended',
+                          statusClass: selectedDomain.dmarcVerified ? 'text-[#15803D]' : 'text-[#6B7280]',
+                          host: '_dmarc',
+                          hostCopy: undefined,
+                          value: selectedDomain.dmarcRecord,
+                          copyId: 'dmarc',
+                        },
+                        {
+                          type: 'MX',
+                          title: 'Inbound / MX Routing',
+                          badgeTone: 'bg-[#F3F4F6] text-[#374151]',
+                          statusText: 'Priority 10',
+                          statusClass: 'text-[#6B7280]',
+                          host: '@',
+                          hostCopy: undefined,
+                          value: selectedDomain.mxRecord,
+                          copyId: 'mx',
+                        },
+                      ].map((rec) => (
+                        <div key={rec.copyId} className="p-4 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${rec.badgeTone}`}>
+                                {rec.type}
+                              </span>
+                              <span className="text-[13px] font-semibold text-[#1D1F20]">{rec.title}</span>
+                            </div>
+                            <span className={`text-[12px] font-medium ${rec.statusClass}`}>
+                              {rec.statusText}
                             </span>
-                            <span className="text-xs font-semibold text-[#1D1F20]">SPF Record</span>
                           </div>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              selectedDomain.spfVerified ? 'text-[#16A34A]' : 'text-amber-400'
-                            }`}
-                          >
-                            {selectedDomain.spfVerified ? '✓ Validated' : 'Pending verification'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div>
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Host / Name</div>
-                            <div className="font-mono text-[#4A5568] mt-0.5 truncate">@ (or domain)</div>
-                          </div>
-                          <div className="col-span-2">
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Value / Target</div>
-                            <div className="flex items-center justify-between mt-0.5 bg-[#F7F8FA] px-2 py-1 rounded border border-[#E2E5E9]">
-                              <code className="text-[#4A5568] font-mono text-[11px] truncate select-all">
-                                {selectedDomain.spfRecord}
-                              </code>
-                              <button
-                                onClick={() => handleCopy(selectedDomain.spfRecord, 'spf')}
-                                className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
-                              >
-                                {copiedKey === 'spf' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                              </button>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px]">
+                            <div>
+                              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Host / Name</div>
+                              <div className="flex items-center justify-between bg-white px-2.5 h-8 rounded border border-[#E5E7EB]">
+                                <code className="text-[#1D1F20] font-mono text-[12px] truncate">{rec.host}</code>
+                                {rec.hostCopy && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(rec.host, rec.hostCopy!)}
+                                    className="ml-2 text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                                  >
+                                    {copiedKey === rec.hostCopy ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Value / Target</div>
+                              <div className="flex items-center justify-between bg-white px-2.5 h-8 rounded border border-[#E5E7EB]">
+                                <code className="text-[#1D1F20] font-mono text-[12px] truncate select-all">{rec.value}</code>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(rec.value, rec.copyId)}
+                                  className="ml-2 text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                                >
+                                  {copiedKey === rec.copyId ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-
-                      {/* DKIM */}
-                      <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#FFF4ED] text-[#F6821F]">
-                              TXT
-                            </span>
-                            <span className="text-xs font-semibold text-[#1D1F20]">DKIM Record (2048-bit RSA)</span>
-                          </div>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              selectedDomain.dkimVerified ? 'text-[#16A34A]' : 'text-amber-400'
-                            }`}
-                          >
-                            {selectedDomain.dkimVerified ? '✓ Validated' : 'Pending verification'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div>
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Host / Name</div>
-                            <div className="flex items-center justify-between mt-0.5 bg-[#F7F8FA] px-2 py-1 rounded border border-[#E2E5E9]">
-                              <code className="text-[#4A5568] font-mono text-[11px] truncate">
-                                {selectedDomain.dkimSelector}._domainkey
-                              </code>
-                              <button
-                                onClick={() => handleCopy(`${selectedDomain.dkimSelector}._domainkey`, 'dkim_host')}
-                                className="ml-1 text-[#6B7280] hover:text-[#1D1F20]"
-                              >
-                                {copiedKey === 'dkim_host' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                              </button>
-                            </div>
-                          </div>
-                          <div className="col-span-2">
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Value / Target</div>
-                            <div className="flex items-center justify-between mt-0.5 bg-[#F7F8FA] px-2 py-1 rounded border border-[#E2E5E9]">
-                              <code className="text-[#4A5568] font-mono text-[11px] truncate select-all">
-                                {selectedDomain.dkimPublicKey}
-                              </code>
-                              <button
-                                onClick={() => handleCopy(selectedDomain.dkimPublicKey, 'dkim_val')}
-                                className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
-                              >
-                                {copiedKey === 'dkim_val' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* DMARC */}
-                      <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-400">
-                              TXT
-                            </span>
-                            <span className="text-xs font-semibold text-[#1D1F20]">DMARC Policy</span>
-                          </div>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              selectedDomain.dmarcVerified ? 'text-[#16A34A]' : 'text-[#6B7280]'
-                            }`}
-                          >
-                            {selectedDomain.dmarcVerified ? '✓ Validated' : 'Recommended'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div>
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Host / Name</div>
-                            <div className="font-mono text-[#4A5568] mt-0.5">_dmarc</div>
-                          </div>
-                          <div className="col-span-2">
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Value / Target</div>
-                            <div className="flex items-center justify-between mt-0.5 bg-[#F7F8FA] px-2 py-1 rounded border border-[#E2E5E9]">
-                              <code className="text-[#4A5568] font-mono text-[11px] truncate select-all">
-                                {selectedDomain.dmarcRecord}
-                              </code>
-                              <button
-                                onClick={() => handleCopy(selectedDomain.dmarcRecord, 'dmarc')}
-                                className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
-                              >
-                                {copiedKey === 'dmarc' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* MX */}
-                      <div className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#FFF4ED] text-[#F6821F]">
-                              MX
-                            </span>
-                            <span className="text-xs font-semibold text-[#1D1F20]">Inbound / MX Routing</span>
-                          </div>
-                          <span className="text-[11px] font-medium text-[#6B7280]">Priority 10</span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div>
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Host / Name</div>
-                            <div className="font-mono text-[#4A5568] mt-0.5">@</div>
-                          </div>
-                          <div className="col-span-2">
-                            <div className="text-[10px] text-[#6B7280] uppercase tracking-wider">Value / Target</div>
-                            <div className="flex items-center justify-between mt-0.5 bg-[#F7F8FA] px-2 py-1 rounded border border-[#E2E5E9]">
-                              <code className="text-[#4A5568] font-mono text-[11px] truncate">
-                                {selectedDomain.mxRecord}
-                              </code>
-                              <button
-                                onClick={() => handleCopy(selectedDomain.mxRecord, 'mx')}
-                                className="ml-2 text-[#6B7280] hover:text-[#1D1F20]"
-                              >
-                                {copiedKey === 'mx' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -742,72 +731,68 @@ export default function MailTab() {
 
         {/* API & SMTP TAB */}
         {currentTab === 'keys' && (
-          <div className="space-y-6 max-w-5xl">
-            {/* SMTP Server Connection Details Box */}
-            <div className="p-6 rounded-2xl bg-white border border-[#E2E5E9] space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#F6821F]/20 text-[#F6821F] flex items-center justify-center">
-                    <Server size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#1D1F20]">SMTP Server Connection</h3>
-                    <p className="text-xs text-[#6B7280]">
-                      Standard SMTP credentials compatible with Nodemailer, Python, Rails, Django, and WordPress.
-                    </p>
-                  </div>
+          <div className="space-y-5">
+            {/* SMTP Server Connection Card */}
+            <div className="p-5 rounded-lg bg-white border border-[#E5E7EB] space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[#FFF4ED] border border-[#F6821F]/20 text-[#F6821F] flex items-center justify-center shrink-0">
+                  <Server size={17} />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-semibold text-[#1D1F20]">SMTP Server Connection</h3>
+                  <p className="text-[12.5px] text-[#6B7280]">
+                    Compatible with Nodemailer, Python, Rails, Django, and WordPress.
+                  </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
-                <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9]">
-                  <div className="text-[10px] text-[#6B7280] uppercase font-semibold">SMTP Host</div>
-                  <div className="flex items-center justify-between mt-1">
-                    <code className="text-xs font-mono text-[#1D1F20]">mail.{baseDomain}</code>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-3.5 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB]">
+                  <div className="text-[10.5px] text-[#6B7280] uppercase tracking-wider font-semibold">SMTP Host</div>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <code className="text-[12.5px] font-mono text-[#1D1F20] truncate">mail.{baseDomain}</code>
                     <button
+                      type="button"
                       onClick={() => handleCopy(`mail.${baseDomain}`, 'smtp_host')}
-                      className="text-[#6B7280] hover:text-[#1D1F20]"
+                      className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
                     >
-                      {copiedKey === 'smtp_host' ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
+                      {copiedKey === 'smtp_host' ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
                     </button>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9]">
-                  <div className="text-[10px] text-[#6B7280] uppercase font-semibold">Ports</div>
-                  <div className="text-xs font-mono text-[#1D1F20] mt-1">
-                    2525 <span className="text-[#6B7280]">(Standard)</span> • 587
+                <div className="p-3.5 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB]">
+                  <div className="text-[10.5px] text-[#6B7280] uppercase tracking-wider font-semibold">Ports</div>
+                  <div className="text-[12.5px] font-mono text-[#1D1F20] mt-1">
+                    2525 <span className="text-[#6B7280]">(Standard)</span> · 587
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9]">
-                  <div className="text-[10px] text-[#6B7280] uppercase font-semibold">Username</div>
-                  <div className="text-xs font-mono text-[#4A5568] mt-1 truncate">
-                    Your Mail API Key
-                  </div>
+                <div className="p-3.5 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB]">
+                  <div className="text-[10.5px] text-[#6B7280] uppercase tracking-wider font-semibold">Username</div>
+                  <div className="text-[12.5px] font-mono text-[#374151] mt-1 truncate">Your Mail API Key</div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9]">
-                  <div className="text-[10px] text-[#6B7280] uppercase font-semibold">Password</div>
-                  <div className="text-xs font-mono text-[#4A5568] mt-1 truncate">
-                    Your Mail API Key
-                  </div>
+                <div className="p-3.5 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB]">
+                  <div className="text-[10.5px] text-[#6B7280] uppercase tracking-wider font-semibold">Password</div>
+                  <div className="text-[12.5px] font-mono text-[#374151] mt-1 truncate">Your Mail API Key</div>
                 </div>
               </div>
             </div>
 
-            {/* API Keys List */}
-            <div className="rounded-2xl bg-white border border-[#E2E5E9] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#E2E5E9] flex items-center justify-between">
+            {/* API Keys Table Card */}
+            <div className="rounded-lg bg-white border border-[#E5E7EB] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1D1F20]">Mail API Keys</h3>
-                  <p className="text-xs text-[#6B7280]">
-                    Use API keys to authenticate sending via REST API (Resend SDK) or SMTP.
+                  <h3 className="text-[15px] font-semibold text-[#1D1F20]">Mail API Keys</h3>
+                  <p className="text-[12.5px] text-[#6B7280]">
+                    Authenticate sending via REST API or SMTP credentials.
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setAddKeyOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 transition-colors"
+                  className="cf-btn-primary"
                 >
                   <Plus size={14} />
                   <span>Create API Key</span>
@@ -815,81 +800,95 @@ export default function MailTab() {
               </div>
 
               {createdKey && (
-                <div className="m-6 p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs">
-                  <div className="font-semibold text-[#16A34A] flex items-center space-x-2">
+                <div className="m-5 p-4 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[13px]">
+                  <div className="font-semibold text-[#15803D] flex items-center gap-2">
                     <CheckCircle2 size={16} />
                     <span>API Key Created Successfully</span>
                   </div>
-                  <p className="text-[#4A5568] mt-1">
-                    Please copy this key now. For security purposes, it will not be displayed in full again.
+                  <p className="text-[#374151] mt-1 text-[12.5px]">
+                    Copy this key now. For security, it will not be shown in full again.
                   </p>
-                  <div className="flex items-center justify-between mt-3 bg-[#F7F8FA] p-2 rounded-lg border border-[#E2E5E9]">
-                    <code className="text-[#16A34A] font-mono text-xs select-all">{createdKey}</code>
+                  <div className="flex items-center justify-between gap-2 mt-3 bg-white px-3 py-2 rounded-md border border-[#BBF7D0]">
+                    <code className="text-[#15803D] font-mono text-[12.5px] select-all truncate">{createdKey}</code>
                     <button
+                      type="button"
                       onClick={() => handleCopy(createdKey, 'new_created_key')}
-                      className="px-2 py-1 rounded bg-[#F1F3F5] hover:bg-white/20 text-[#1D1F20] flex items-center space-x-1"
+                      className="cf-btn-secondary cf-btn-sm shrink-0"
                     >
-                      {copiedKey === 'new_created_key' ? <Check size={12} /> : <Copy size={12} />}
-                      <span>Copy</span>
+                      {copiedKey === 'new_created_key' ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                      <span>{copiedKey === 'new_created_key' ? 'Copied' : 'Copy'}</span>
                     </button>
                   </div>
                 </div>
               )}
 
               {keys.length === 0 ? (
-                <div className="p-8 text-center text-[#6B7280] text-xs">
+                <div className="py-12 px-5 text-center text-[#6B7280] text-[13px]">
                   No API keys created yet. Create an API key to send emails programmatically.
                 </div>
               ) : (
-                <div className="divide-y divide-white/5">
-                  {keys.map((k) => (
-                    <div key={k.id} className="px-6 py-4 flex items-center justify-between text-xs">
-                      <div>
-                        <div className="font-semibold text-[#1D1F20]">{k.name}</div>
-                        <div className="flex items-center space-x-2 mt-1">
-                          <code className="font-mono text-[#6B7280] text-[11px]">
-                            {k.key.substring(0, 16)}••••••••••••••••
-                          </code>
-                          <button
-                            onClick={() => handleCopy(k.key, k.id)}
-                            className="text-[#6B7280] hover:text-[#1D1F20]"
-                            title="Copy Key"
-                          >
-                            {copiedKey === k.id ? <Check size={12} className="text-[#16A34A]" /> : <Copy size={12} />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center space-x-4">
-                        <span className="text-[11px] text-[#6B7280]">
-                          Created {new Date(k.createdAt).toLocaleDateString()}
-                        </span>
-                        <button
-                          onClick={() => handleDeleteKey(k.id, k.name)}
-                          className="p-1.5 rounded-lg text-[#6B7280] hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                          title="Revoke Key"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <table className="cf-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Key Prefix</th>
+                        <th>Created</th>
+                        <th className="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {keys.map((k) => (
+                        <tr key={k.id}>
+                          <td className="font-semibold text-[#1D1F20]">{k.name}</td>
+                          <td>
+                            <div className="inline-flex items-center gap-2">
+                              <code className="cf-code text-[12px]">
+                                {k.key.substring(0, 16)}••••••••••••
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(k.key, k.id)}
+                                className="text-[#6B7280] hover:text-[#1D1F20]"
+                                title="Copy Key"
+                              >
+                                {copiedKey === k.id ? <Check size={13} className="text-[#16A34A]" /> : <Copy size={13} />}
+                              </button>
+                            </div>
+                          </td>
+                          <td className="text-[#6B7280]">
+                            {new Date(k.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteKey(k.id, k.name)}
+                              className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
+                              title="Revoke Key"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
 
-            {/* Code Snippets Section */}
-            <div className="rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-4">
-              <div className="flex items-center space-x-2">
+            {/* Code Snippets Card */}
+            <div className="rounded-lg bg-white border border-[#E5E7EB] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center gap-2">
                 <Code2 size={16} className="text-[#F6821F]" />
-                <h3 className="text-sm font-semibold text-[#1D1F20]">Integration Code Examples</h3>
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">Integration Code Examples</h3>
               </div>
-
-              <div className="space-y-4">
-                {/* Node.js Nodemailer */}
-                <div className="space-y-1">
-                  <div className="text-xs font-medium text-[#4A5568]">Node.js / TypeScript (Nodemailer)</div>
-                  <pre className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] text-[11px] font-mono text-[#4A5568] overflow-x-auto">
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="space-y-2">
+                  <div className="text-[12px] font-semibold uppercase tracking-wider text-[#4B5563]">
+                    Node.js / TypeScript (Nodemailer)
+                  </div>
+                  <pre className="p-4 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] text-[12px] font-mono text-[#1D1F20] overflow-x-auto leading-relaxed m-0">
 {`import nodemailer from 'nodemailer';
 
 const transporter = nodemailer.createTransport({
@@ -906,15 +905,16 @@ await transporter.sendMail({
   from: 'hello@${domains[0]?.domain || 'yourdomain.com'}',
   to: 'user@example.com',
   subject: 'Hello from KH Cloud!',
-  html: '<p>Sent with unlimited KH Cloud Mail!</p>',
+  html: '<p>Sent with KH Cloud Mail!</p>',
 });`}
                   </pre>
                 </div>
 
-                {/* Resend Drop-in REST API */}
-                <div className="space-y-1">
-                  <div className="text-xs font-medium text-[#4A5568]">cURL / Resend-Compatible REST API</div>
-                  <pre className="p-4 rounded-xl bg-[#FAFBFB] border border-[#E2E5E9] text-[11px] font-mono text-[#4A5568] overflow-x-auto">
+                <div className="space-y-2">
+                  <div className="text-[12px] font-semibold uppercase tracking-wider text-[#4B5563]">
+                    cURL / Resend-Compatible REST API
+                  </div>
+                  <pre className="p-4 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] text-[12px] font-mono text-[#1D1F20] overflow-x-auto leading-relaxed m-0">
 {`curl -X POST https://api.${baseDomain}/api/v1/emails \\
   -H "Authorization: Bearer kh_mail_live_YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
@@ -933,29 +933,30 @@ await transporter.sendMail({
 
         {/* LOGS TAB */}
         {currentTab === 'logs' && (
-          <div className="space-y-4 max-w-5xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-[#1D1F20]">Mail Delivery Logs</h2>
-                <p className="text-xs text-[#6B7280]">Audit trail of all sent, delivered, and queued messages.</p>
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">
+                  Mail Delivery Logs <span className="text-[#6B7280] font-normal">({logs.length})</span>
+                </h2>
               </div>
 
-              <div className="flex items-center space-x-2">
-                <div className="relative">
-                  <Search size={14} className="absolute left-3 top-2.5 text-[#6B7280]" />
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                   <input
                     type="text"
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
-                    placeholder="Search by to, subject..."
-                    className="w-48 pl-9 pr-3 py-1.5 rounded-lg bg-white border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-[#9CA3AF] focus:outline-none focus:border-[#F6821F]"
+                    placeholder="Search by recipient, subject..."
+                    className="cf-input h-8 pl-9 pr-3 text-[13px]"
                   />
                 </div>
 
                 <select
                   value={logStatus}
                   onChange={(e) => setLogStatus(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-select h-8 w-auto min-w-[130px] text-[12.5px]"
                 >
                   <option value="ALL">All Status</option>
                   <option value="SENT">Sent / Delivered</option>
@@ -965,95 +966,80 @@ await transporter.sendMail({
               </div>
             </div>
 
-            <div className="rounded-xl bg-white border border-[#E2E5E9] overflow-hidden">
-              {logs.length === 0 ? (
-                <div className="p-12 text-center text-[#6B7280] text-xs">
-                  No matching mail logs found.
-                </div>
-              ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#FAFBFB] border-b border-[#E2E5E9] text-[11px] font-medium text-[#6B7280] uppercase tracking-wider">
+            {logs.length === 0 ? (
+              <div className="py-16 text-center text-[#6B7280] text-[13px]">
+                No matching mail logs found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="cf-table">
+                  <thead>
                     <tr>
-                      <th className="px-5 py-3">Status</th>
-                      <th className="px-5 py-3">Recipient</th>
-                      <th className="px-5 py-3">Subject</th>
-                      <th className="px-5 py-3">Sender</th>
-                      <th className="px-5 py-3">Timestamp</th>
+                      <th>Status</th>
+                      <th>Recipient</th>
+                      <th>Subject</th>
+                      <th>Sender</th>
+                      <th className="text-right">Timestamp</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 text-[#4A5568]">
-                    {logs.map((log) => {
-                      const isSuccess = log.status === 'SENT' || log.status === 'DELIVERED';
-                      return (
-                        <tr
-                          key={log.id}
-                          onClick={() => setSelectedLog(log)}
-                          className="hover:bg-white/[0.02] cursor-pointer transition-colors"
-                        >
-                          <td className="px-5 py-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                                isSuccess
-                                  ? 'bg-[#F0FDF4] text-[#16A34A] border-[#BBF7D0]'
-                                  : log.status === 'QUEUED'
-                                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                  : 'bg-red-500/10 text-red-400 border-red-500/20'
-                              }`}
-                            >
-                              {log.status}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3 font-medium text-[#1D1F20]">{log.to}</td>
-                          <td className="px-5 py-3 text-[#4A5568] max-w-xs truncate">{log.subject}</td>
-                          <td className="px-5 py-3 text-[#6B7280]">{log.from}</td>
-                          <td className="px-5 py-3 text-[#6B7280] text-[11px]">
-                            {new Date(log.createdAt).toLocaleString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                  <tbody>
+                    {logs.map((log) => (
+                      <tr
+                        key={log.id}
+                        onClick={() => setSelectedLog(log)}
+                        className="cursor-pointer hover:bg-[#FAFBFB] transition-colors"
+                      >
+                        <td>{renderLogStatusBadge(log.status)}</td>
+                        <td className="font-medium text-[#1D1F20]">{log.to}</td>
+                        <td className="text-[#374151] max-w-xs truncate">{log.subject}</td>
+                        <td className="text-[#6B7280] font-mono text-[12px]">{log.from}</td>
+                        <td className="text-right text-[#6B7280] whitespace-nowrap">
+                          {new Date(log.createdAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* ADD DOMAIN MODAL */}
       {addDomainOpen && (
-        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[#1D1F20]">Add Custom Sending Domain</h3>
-            <p className="text-xs text-[#6B7280]">
-              Enter your root domain or subdomain. We'll generate DKIM and SPF records for your DNS registrar.
-            </p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-xl bg-white border border-[#E5E7EB] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#1D1F20]">Add Custom Sending Domain</h3>
+                <p className="text-[13px] text-[#6B7280] mt-0.5">
+                  We&rsquo;ll generate DKIM, SPF, and DMARC records for your DNS provider.
+                </p>
+              </div>
+              <button type="button" onClick={() => setAddDomainOpen(false)} className="text-[#6B7280] hover:text-[#1D1F20] p-1">
+                <X size={16} />
+              </button>
+            </div>
 
             <form onSubmit={handleAddDomain} className="space-y-4">
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">Domain Name</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">Domain Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. yourdomain.com or mail.yourdomain.com"
                   value={newDomainName}
                   onChange={(e) => setNewDomainName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-[#9CA3AF] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAddDomainOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#6B7280] hover:text-[#1D1F20]"
-                >
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddDomainOpen(false)} className="cf-btn-secondary">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white transition-colors"
-                >
+                <button type="submit" className="cf-btn-primary">
                   Add Domain
                 </button>
               </div>
@@ -1064,38 +1050,38 @@ await transporter.sendMail({
 
       {/* CREATE API KEY MODAL */}
       {addKeyOpen && (
-        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[#1D1F20]">Create Mail API Key</h3>
-            <p className="text-xs text-[#6B7280]">
-              Generate a secure key to authenticate your server or frontend with the Mail Delivery System.
-            </p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-xl bg-white border border-[#E5E7EB] p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#1D1F20]">Create Mail API Key</h3>
+                <p className="text-[13px] text-[#6B7280] mt-0.5">
+                  Generate a credential to authenticate HTTP API or SMTP traffic.
+                </p>
+              </div>
+              <button type="button" onClick={() => setAddKeyOpen(false)} className="text-[#6B7280] hover:text-[#1D1F20] p-1">
+                <X size={16} />
+              </button>
+            </div>
 
             <form onSubmit={handleCreateKey} className="space-y-4">
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">Key Name</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">Key Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Production Next.js App"
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-[#9CA3AF] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAddKeyOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#6B7280] hover:text-[#1D1F20]"
-                >
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAddKeyOpen(false)} className="cf-btn-secondary">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white transition-colors"
-                >
+                <button type="submit" className="cf-btn-primary">
                   Create Key
                 </button>
               </div>
@@ -1106,75 +1092,67 @@ await transporter.sendMail({
 
       {/* SEND TEST EMAIL MODAL */}
       {sendOpen && (
-        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#1D1F20]">Send Test Email</h3>
-              <button onClick={() => setSendOpen(false)} className="text-[#6B7280] hover:text-[#1D1F20] text-xs">
-                ✕
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white border border-[#E5E7EB] p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-[16px] font-semibold text-[#1D1F20]">Send Test Email</h3>
+              <button type="button" onClick={() => setSendOpen(false)} className="text-[#6B7280] hover:text-[#1D1F20] p-1">
+                <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleSendTestEmail} className="space-y-3">
+            <form onSubmit={handleSendTestEmail} className="space-y-3.5">
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">From</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1">From</label>
                 <input
                   type="text"
                   required
                   placeholder={`hello@${domains[0]?.domain || 'yourdomain.com'}`}
                   value={sendFrom}
                   onChange={(e) => setSendFrom(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-[#9CA3AF] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">To (Recipient)</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1">To (Recipient)</label>
                 <input
                   type="email"
                   required
                   placeholder="your.personal@email.com"
                   value={sendTo}
                   onChange={(e) => setSendTo(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] placeholder-[#9CA3AF] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">Subject</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1">Subject</label>
                 <input
                   type="text"
                   required
                   value={sendSubject}
                   onChange={(e) => setSendSubject(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] focus:outline-none focus:border-[#F6821F]"
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-[#4A5568]">HTML Content</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1">HTML Content</label>
                 <textarea
                   rows={4}
                   value={sendBody}
                   onChange={(e) => setSendBody(e.target.value)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-[#F7F8FA] border border-[#E2E5E9] text-xs text-[#1D1F20] font-mono focus:outline-none focus:border-[#F6821F]"
+                  className="w-full px-3 py-2 rounded-md bg-[#FAFBFB] border border-[#E5E7EB] text-[12.5px] text-[#1D1F20] font-mono focus:outline-none focus:border-[#F6821F] focus:ring-2 focus:ring-[#F6821F]/15"
                 />
               </div>
 
-              <div className="flex items-center justify-end space-x-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setSendOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#6B7280] hover:text-[#1D1F20]"
-                >
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setSendOpen(false)} className="cf-btn-secondary">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="px-4 py-1.5 rounded-lg bg-[#F6821F] hover:bg-[#E06D0B] text-xs font-semibold text-white flex items-center space-x-1.5 disabled:opacity-50"
-                >
-                  <Send size={13} className={sending ? 'animate-pulse' : ''} />
+                <button type="submit" disabled={sending} className="cf-btn-primary">
+                  {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                   <span>{sending ? 'Sending...' : 'Send Message'}</span>
                 </button>
               </div>
@@ -1185,57 +1163,52 @@ await transporter.sendMail({
 
       {/* LOG DETAILS MODAL */}
       {selectedLog && (
-        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E2E5E9] p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E2E5E9] pb-3">
-              <div>
-                <h3 className="text-sm font-semibold text-[#1D1F20]">Email Delivery Details</h3>
-                <code className="text-[10px] text-[#6B7280] font-mono">{selectedLog.messageId}</code>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white border border-[#E5E7EB] p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-3">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold text-[#1D1F20]">Email Delivery Details</h3>
+                {selectedLog.messageId && (
+                  <code className="text-[11px] text-[#6B7280] font-mono truncate block mt-0.5">{selectedLog.messageId}</code>
+                )}
               </div>
-              <button onClick={() => setSelectedLog(null)} className="text-[#6B7280] hover:text-[#1D1F20] text-xs">
-                ✕
+              <button type="button" onClick={() => setSelectedLog(null)} className="text-[#6B7280] hover:text-[#1D1F20] p-1">
+                <X size={16} />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-3 text-[13px]">
+              <div className="grid grid-cols-3 gap-2 items-center">
                 <div className="text-[#6B7280]">Status</div>
-                <div className="col-span-2 font-medium text-[#1D1F20]">{selectedLog.status}</div>
+                <div className="col-span-2">{renderLogStatusBadge(selectedLog.status)}</div>
               </div>
-
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-[#6B7280]">To</div>
                 <div className="col-span-2 font-medium text-[#1D1F20]">{selectedLog.to}</div>
               </div>
-
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-[#6B7280]">From</div>
-                <div className="col-span-2 text-[#4A5568]">{selectedLog.from}</div>
+                <div className="col-span-2 text-[#374151] font-mono text-[12px]">{selectedLog.from}</div>
               </div>
-
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-[#6B7280]">Subject</div>
-                <div className="col-span-2 text-[#4A5568]">{selectedLog.subject}</div>
+                <div className="col-span-2 text-[#1D1F20]">{selectedLog.subject}</div>
               </div>
-
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-[#6B7280]">Timestamp</div>
                 <div className="col-span-2 text-[#6B7280]">{new Date(selectedLog.createdAt).toLocaleString()}</div>
               </div>
 
               {selectedLog.errorMessage && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-                  <div className="font-semibold">Error Message:</div>
+                <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12.5px]">
+                  <div className="font-semibold">Error Message</div>
                   <div className="font-mono mt-0.5">{selectedLog.errorMessage}</div>
                 </div>
               )}
             </div>
 
             <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setSelectedLog(null)}
-                className="px-4 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-white/20 text-xs font-medium text-[#1D1F20]"
-              >
+              <button type="button" onClick={() => setSelectedLog(null)} className="cf-btn-secondary">
                 Close
               </button>
             </div>
@@ -1245,4 +1218,3 @@ await transporter.sendMail({
     </div>
   );
 }
-

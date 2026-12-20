@@ -876,7 +876,7 @@ export default function ProjectsTab() {
     // 6. /env
     if (cmd.toLowerCase() === '/env') {
       const items = (envVars || []).map(v => `  ${v.key} = ${v.isSecret ? '••••••••' : v.value}`);
-      append(`[System] 🔑 Environment Variables (${items.length} total):\n${items.length ? items.join('\n') : '  (No environment variables configured)'}`);
+      append(`[System] Environment Variables (${items.length} total):\n${items.length ? items.join('\n') : '  (No environment variables configured)'}`);
       return;
     }
 
@@ -2437,7 +2437,7 @@ export default function ProjectsTab() {
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '16px', fontWeight: 700, color: '#818cf8' }}>
+                        <div style={{ fontSize: '16px', fontWeight: 700, color: '#f6821f' }}>
                           {metrics?.live?.cpu !== undefined ? `${metrics.live.cpu}%` : `${metrics?.cpu?.[metrics.cpu.length - 1]?.value ?? 0}%`}
                         </div>
                       </div>
@@ -2445,11 +2445,11 @@ export default function ProjectsTab() {
                         {metrics?.cpu && (
                           <RechartsContainer width="100%" height="100%">
                             <AreaChart data={metrics.cpu}>
-                              <defs><linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#818cf8" stopOpacity={0.25}/><stop offset="95%" stopColor="#818cf8" stopOpacity={0}/></linearGradient></defs>
-                              <XAxis dataKey="time" stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <YAxis stroke="#374151" tick={{ fill: '#4b5563', fontSize: 9 }} />
-                              <Tooltip contentStyle={{ background: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', fontSize: '11px' }} />
-                              <Area type="monotone" dataKey="value" stroke="#818cf8" fillOpacity={1} fill="url(#colorCpu)" strokeWidth={1.5} />
+                              <defs><linearGradient id="colorCpu" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#f6821f" stopOpacity={0.25}/><stop offset="95%" stopColor="#f6821f" stopOpacity={0}/></linearGradient></defs>
+                              <XAxis dataKey="time" stroke="#d1d5db" tick={{ fill: '#6b7280', fontSize: 9 }} />
+                              <YAxis stroke="#d1d5db" tick={{ fill: '#6b7280', fontSize: 9 }} />
+                              <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '11px', color: '#1d1f20' }} />
+                              <Area type="monotone" dataKey="value" stroke="#f6821f" fillOpacity={1} fill="url(#colorCpu)" strokeWidth={1.5} />
                             </AreaChart>
                           </RechartsContainer>
                         )}

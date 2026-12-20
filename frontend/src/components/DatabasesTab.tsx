@@ -4,21 +4,21 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import { useTeamRole } from '@/lib/rbac';
-import { 
-  Database, Plus, RefreshCw, Copy, Check, Loader2, Trash, 
+import {
+  Database, Plus, RefreshCw, Copy, Check, Loader2, Trash2,
   Play, Terminal, ArrowLeft, AlertCircle, FileText, LayoutGrid,
   Table, Pencil, Save, X, ChevronLeft, ChevronRight, Search, Eye, EyeOff,
-  Shield, Globe, Wifi, Server, HelpCircle, Info
+  Shield, Globe, Wifi, Server, KeyRound, Activity
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
 import { PageHeader, StatCard, StatusBadge, SubNavTabs, EmptyState } from './ui';
 
-type DbView = 'sql' | 'table-editor' | 'guide' | 'network';
+type DbView = 'overview' | 'sql' | 'table-editor' | 'guide' | 'network';
 
 export default function DatabasesTab() {
   const { activeTeam, databasesCache: databases, setDatabasesCache: setDatabases } = useAppStore();
   const { confirm, alert } = useDialog();
-  const { canWrite, canDelete, isViewer } = useTeamRole();
+  const { canWrite, canDelete } = useTeamRole();
   const [loading, setLoading] = useState(databases === null);
   const [provisionOpen, setProvisionOpen] = useState(false);
   const [dbName, setDbName] = useState('');
@@ -31,6 +31,8 @@ export default function DatabasesTab() {
   const [dbView, setDbView] = useState<DbView>('table-editor');
   const [tables, setTables] = useState<string[]>([]);
   const [tablesLoading, setTablesLoading] = useState(false);
+  const [tableCounts, setTableCounts] = useState<Record<string, number>>({});
+  const [autoSelectFirst, setAutoSelectFirst] = useState(false);
 
   // SQL Console
   const [sqlQuery, setSqlQuery] = useState('-- Welcome to the KH Cloud SQL Console\n-- Write your SQL below and press Run Query\n\nCREATE TABLE IF NOT EXISTS users (\n  id SERIAL PRIMARY KEY,\n  name TEXT NOT NULL,\n  email TEXT UNIQUE NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n\nINSERT INTO users (name, email) VALUES (\'Alex Mercer\', \'alex@khcloud.app\');\n\nSELECT * FROM users;');
@@ -275,6 +277,7 @@ export default function DatabasesTab() {
       setTableColumns(rowsData.columns);
       setTableTotal(rowsData.total);
       setTablePage(rowsData.page);
+      setTableCounts((prev) => ({ ...prev, [tableName]: rowsData.total }));
     } catch (err) {
       console.error(err);
     } finally {
@@ -282,13 +285,20 @@ export default function DatabasesTab() {
     }
   }, [activeDb, activeTeam, tablePageSize]);
 
-  const handleSelectTable = async (tableName: string) => {
+  const handleSelectTable = useCallback(async (tableName: string) => {
     setActiveTable(tableName);
     setEditingRowKey(null);
     setAddingRow(false);
     setTableFilter('');
     await loadTableData(tableName);
-  };
+  }, [loadTableData]);
+
+  useEffect(() => {
+    if (autoSelectFirst && activeDb && !tablesLoading && tables.length > 0 && !activeTable) {
+      setAutoSelectFirst(false);
+      handleSelectTable(tables[0]);
+    }
+  }, [autoSelectFirst, activeDb, tablesLoading, tables, activeTable, handleSelectTable]);
 
   const handleSaveRow = async () => {
     if (!canWrite) {
@@ -452,21 +462,52 @@ export default function DatabasesTab() {
   // ---- Render: Active DB Workspace ----
 
   if (activeDb) {
+    const isRunning = activeDb.status === 'RUNNING';
+    const editorLabel = activeDb.type === 'REDIS' ? 'Key Browser' : activeDb.type === 'MONGODB' ? 'Collections' : 'Table Editor';
+    const consoleLabel = activeDb.type === 'REDIS' ? 'Redis Console' : activeDb.type === 'MONGODB' ? 'Mongo Console' : 'SQL Console';
+    const groupLabel = activeDb.type === 'MONGODB' ? 'Collections' : activeDb.type === 'REDIS' ? 'Keys' : 'Tables';
+    const addLabel = activeDb.type === 'MONGODB' ? 'Add Document' : activeDb.type === 'REDIS' ? 'Add Key' : 'New Row';
+    const connUri = getConnectionString(activeDb);
+
     return (
-      <div className="cf-page" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+      <div className="cf-page min-h-full">
         <PageHeader
           title={activeDb.name}
           subtitle={`Managed ${activeDb.type} Instance${activeDb.port ? ` · Port ${activeDb.port}` : ''}`}
-          badge={<StatusBadge tone={activeDb.status === 'RUNNING' ? 'green' : 'accent'}>{activeDb.status === 'RUNNING' ? 'Active' : activeDb.status}</StatusBadge>}
+          badge={
+            <StatusBadge tone={isRunning ? 'green' : 'accent'}>
+              {isRunning ? 'Active' : activeDb.status}
+            </StatusBadge>
+          }
           actions={
-            <button
-              type="button"
-              onClick={() => { setActiveDb(null); setActiveTable(null); setShowDbPassword(false); }}
-              className="cf-btn-secondary"
-            >
-              <ArrowLeft size={14} />
-              <span>All Databases</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDb(null);
+                  setActiveTable(null);
+                  setShowDbPassword(false);
+                  setTableCounts({});
+                  setAutoSelectFirst(false);
+                }}
+                className="cf-btn-secondary"
+              >
+                <ArrowLeft size={14} />
+                <span>All Databases</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(connUri, `${activeDb.id}-hdr-uri`)}
+                className="cf-btn-secondary"
+              >
+                {copiedId === `${activeDb.id}-hdr-uri` ? (
+                  <Check size={14} className="text-[#16A34A]" />
+                ) : (
+                  <Copy size={14} />
+                )}
+                <span>{copiedId === `${activeDb.id}-hdr-uri` ? 'Copied URI' : 'Copy URI'}</span>
+              </button>
+            </>
           }
         />
 
@@ -474,175 +515,338 @@ export default function DatabasesTab() {
           activeId={dbView}
           onChange={(id) => setDbView(id as DbView)}
           items={[
-            {
-              id: 'table-editor',
-              label: activeDb.type === 'REDIS' ? 'Key Browser' : activeDb.type === 'MONGODB' ? 'Collections' : 'Table Editor',
-              icon: <LayoutGrid size={13} />,
-            },
-            {
-              id: 'sql',
-              label: activeDb.type === 'REDIS' ? 'Redis Console' : activeDb.type === 'MONGODB' ? 'Mongo Console' : 'SQL Console',
-              icon: <Terminal size={13} />,
-            },
-            { id: 'network', label: 'Network & Firewall', icon: <Shield size={13} /> },
-            { id: 'guide', label: 'Connection Guide', icon: <FileText size={13} /> },
+            { id: 'overview', label: 'Overview' },
+            { id: 'table-editor', label: editorLabel },
+            { id: 'sql', label: consoleLabel },
+            { id: 'network', label: 'Network & Firewall' },
+            { id: 'guide', label: 'Connection Guide' },
           ]}
         />
 
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-[240px_1fr] min-h-0 overflow-hidden bg-[#F9FAFB] border-t border-[#E5E7EB]">
-          
-          <div className="border-r border-[#E5E7EB] bg-white p-4 flex flex-col gap-4 overflow-y-auto min-h-0 shrink-0">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563' }}>
-                {activeDb.type === 'MONGODB' ? 'Collections' : activeDb.type === 'REDIS' ? 'Keys' : 'Tables'}
-              </span>
-              <button
-                onClick={() => fetchTables(activeDb.id)}
-                style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4a5568', cursor: 'pointer', transition: 'all 0.12s' }}
-                className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
-              >
-                <RefreshCw size={11} className={tablesLoading ? 'animate-spin' : ''} />
-              </button>
-            </div>
+        <div className="cf-page-content flex-1 flex flex-col min-h-0">
+          {/* OVERVIEW */}
+          {dbView === 'overview' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <StatCard
+                  label="Engine & Port"
+                  value={activeDb.type}
+                  hint={activeDb.port ? `Listening on port ${activeDb.port}` : 'Managed endpoint'}
+                  icon={<Database size={15} className="text-[#F6821F]" />}
+                />
+                <StatCard
+                  label={groupLabel}
+                  value={tables.length}
+                  hint={`Detected ${groupLabel.toLowerCase()} in database`}
+                  icon={<LayoutGrid size={15} />}
+                />
+                <StatCard
+                  label="Instance Status"
+                  value={isRunning ? 'Active' : activeDb.status}
+                  accent={isRunning ? 'green' : 'orange'}
+                  hint={isRunning ? 'Accepting authenticated connections' : 'Provisioning resources'}
+                  icon={<Activity size={15} />}
+                />
+              </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto' }}>
-              {tablesLoading ? (
-                <div style={{ padding: '24px 0', textAlign: 'center', color: '#4b5563', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                  <Loader2 className="animate-spin" size={12} /> Loading...
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                  <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                    <h2 className="text-[15px] font-semibold text-[#1D1F20]">Instance Details</h2>
+                    <p className="text-[12.5px] text-[#6B7280] mt-0.5">Primary host metadata and connection URI.</p>
+                  </div>
+                  <div className="p-5 space-y-4">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Connection URI</div>
+                      <div className="flex items-center gap-2 rounded-md bg-[#FAFBFB] border border-[#E5E7EB] px-3 h-9">
+                        <code className="flex-1 text-[12.5px] font-mono text-[#1D1F20] truncate">
+                          {showDbPassword ? connUri : connUri.replace(/:([^:@]+)@/, ':••••••••@')}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => setShowDbPassword((v) => !v)}
+                          className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                          title={showDbPassword ? 'Hide password' : 'Reveal password'}
+                        >
+                          {showDbPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(connUri, `${activeDb.id}-ov-uri`)}
+                          className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                          title="Copy URI"
+                        >
+                          {copiedId === `${activeDb.id}-ov-uri` ? <Check size={14} className="text-[#16A34A]" /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                      {[
+                        { label: 'Host', value: activeDb.host },
+                        { label: 'Port', value: String(activeDb.port || '—') },
+                        { label: 'Database', value: activeDb.dbName || (activeDb.type === 'REDIS' ? '0' : activeDb.name) },
+                        { label: 'Username', value: activeDb.username || (activeDb.type === 'REDIS' ? 'default' : 'khclouduser') },
+                      ].map((f) => (
+                        <div key={f.label} className="rounded-md border border-[#E5E7EB] bg-[#FAFBFB] px-3.5 py-2.5">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">{f.label}</div>
+                          <div className="text-[13px] font-mono text-[#1D1F20] mt-0.5 truncate">{f.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              ) : tables.length === 0 ? (
-                <div style={{ padding: '24px 8px', textAlign: 'center', color: '#4b5563', fontSize: '11px', lineHeight: 1.5, border: '1px dashed #e2e5e9', borderRadius: '8px' }}>
-                  {activeDb.type === 'MONGODB' ? (
-                    <>No collections yet.<br />Use Mongo Console to insert documents.</>
+
+                <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                  <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                    <h2 className="text-[15px] font-semibold text-[#1D1F20]">Quick Actions</h2>
+                  </div>
+                  <div className="p-4 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setDbView('table-editor')}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-md border border-[#E5E7EB] hover:bg-[#FAFBFB] text-[13px] font-medium text-[#1D1F20] transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2"><LayoutGrid size={14} className="text-[#F6821F]" /> Browse {groupLabel}</span>
+                      <span className="text-[#0051C3]">&rarr;</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDbView('sql')}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-md border border-[#E5E7EB] hover:bg-[#FAFBFB] text-[13px] font-medium text-[#1D1F20] transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2"><Terminal size={14} className="text-[#F6821F]" /> Open {consoleLabel}</span>
+                      <span className="text-[#0051C3]">&rarr;</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDbView('network')}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-md border border-[#E5E7EB] hover:bg-[#FAFBFB] text-[13px] font-medium text-[#1D1F20] transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2"><Shield size={14} className="text-[#F6821F]" /> Firewall & Allowed IPs</span>
+                      <span className="text-[#0051C3]">&rarr;</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDbView('guide')}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-md border border-[#E5E7EB] hover:bg-[#FAFBFB] text-[13px] font-medium text-[#1D1F20] transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2"><FileText size={14} className="text-[#F6821F]" /> Connection Snippets</span>
+                      <span className="text-[#0051C3]">&rarr;</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TABLE / COLLECTION EDITOR (Unified D1-style Card) */}
+          {dbView === 'table-editor' && (
+            <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)] flex flex-col md:flex-row flex-1 min-h-[540px]">
+              {/* Left Collections / Tables Rail */}
+              <aside className="w-full md:w-[228px] shrink-0 border-b md:border-b-0 md:border-r border-[#E5E7EB] bg-white flex flex-col">
+                <div className="px-4 py-3 border-b border-[#F3F4F6] flex items-center justify-between shrink-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    {groupLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fetchTables(activeDb.id)}
+                    title={`Refresh ${groupLabel.toLowerCase()}`}
+                    className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F3F4F6] transition-colors"
+                  >
+                    <RefreshCw size={13} className={tablesLoading ? 'animate-spin' : ''} />
+                  </button>
+                </div>
+
+                <div className="p-2 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-y-auto flex-1">
+                  {tablesLoading ? (
+                    <div className="py-8 px-3 w-full text-center text-[#6B7280] text-[12px] flex items-center justify-center gap-2">
+                      <Loader2 className="animate-spin text-[#F6821F]" size={13} />
+                      <span>Loading...</span>
+                    </div>
+                  ) : tables.length === 0 ? (
+                    <div className="py-6 px-3 w-full text-center text-[#6B7280] text-[12px] leading-relaxed border border-dashed border-[#E5E7EB] rounded-md m-1">
+                      {activeDb.type === 'MONGODB'
+                        ? 'No collections yet. Insert documents via Mongo Console.'
+                        : 'No tables yet. Create schema via console.'}
+                    </div>
                   ) : (
-                    <>No tables yet.<br />Use console to build schema.</>
+                    tables.map((t) => {
+                      const isSelected = activeTable === t;
+                      const countVal = tableCounts[t];
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => handleSelectTable(t)}
+                          className={`w-auto md:w-full shrink-0 text-left px-3 py-2 rounded-md text-[13px] flex items-center justify-between gap-2 transition-colors ${
+                            isSelected
+                              ? 'bg-[#FFF4ED] text-[#C25700] font-semibold'
+                              : 'text-[#374151] hover:bg-[#F9FAFB] font-medium'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Database size={14} className={isSelected ? 'text-[#F6821F] shrink-0' : 'text-[#6B7280] shrink-0'} />
+                            <span className="truncate">{t}</span>
+                          </span>
+                          {countVal !== undefined && (
+                            <span
+                              className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full shrink-0 ${
+                                isSelected
+                                  ? 'bg-[#FFE4D1] text-[#C25700]'
+                                  : 'bg-[#F3F4F6] text-[#6B7280]'
+                              }`}
+                            >
+                              {countVal}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
                   )}
                 </div>
-              ) : (
-                tables.map(t => {
-                  const isSelected = activeTable === t && dbView === 'table-editor';
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => { setDbView('table-editor'); handleSelectTable(t); }}
-                      style={{
-                        width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: '8px', border: 'none', fontSize: '12px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.12s',
-                        backgroundColor: isSelected ? 'rgba(246,130,31,0.1)' : 'transparent',
-                        color: isSelected ? '#c25700' : '#8a929e'
-                      }}
-                      className={isSelected ? '' : 'hover:bg-[#F7F8FA] hover:text-[#1D1F20]'}
-                    >
-                      <Table size={12} style={{ color: isSelected ? '#f6821f' : '#4b5563', flexShrink: 0 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{t}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
+              </aside>
 
-          <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflowY: 'auto', overflowX: 'auto', flex: 1 }}>
-            
-            {dbView === 'table-editor' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, minHeight: 0 }}>
+              {/* Right Data Grid Area */}
+              <div className="flex-1 min-w-0 flex flex-col bg-white">
                 {!activeTable ? (
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '48px' }}>
-                    <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563', marginBottom: '16px' }}>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-10">
+                    <div className="w-12 h-12 rounded-xl bg-[#FAFBFB] border border-[#E5E7EB] flex items-center justify-center text-[#6B7280] mb-4">
                       <Table size={20} />
                     </div>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#1d1f20', marginBottom: '6px' }}>Database Table Browser</div>
-                    <p style={{ fontSize: '12px', color: '#6b7280', maxWidth: '320px', margin: '0 0 16px 0', lineHeight: 1.5 }}>Select any database table from the left sidebar to view, update, insert, or filter data rows directly.</p>
-                    <button onClick={() => setDbView('sql')} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid #cbd5e1', color: '#4a5568', fontSize: '12px', fontWeight: 500, cursor: 'pointer' }} className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]">
-                      <Terminal size={12} /> Write SQL Query
+                    <h3 className="text-[15px] font-semibold text-[#1D1F20]">
+                      Select a {activeDb.type === 'MONGODB' ? 'collection' : activeDb.type === 'REDIS' ? 'key' : 'table'}
+                    </h3>
+                    <p className="text-[13px] text-[#6B7280] max-w-xs mt-1 mb-5 leading-relaxed">
+                      Choose an item from the left sidebar to browse, filter, edit, or insert records directly.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDbView('sql')}
+                      className="cf-btn-secondary"
+                    >
+                      <Terminal size={14} />
+                      <span>Open {consoleLabel}</span>
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', overflow: 'hidden', flex: 1, minHeight: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e2e5e9', flexWrap: 'wrap', gap: '12px', flexShrink: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20', fontFamily: 'monospace' }}>{activeTable}</span>
-                        {tableSchema && <span style={{ padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, backgroundColor: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontFamily: 'monospace' }}>PK: {tableSchema.primaryKey}</span>}
-                        {tableTotal > 0 && <span style={{ padding: '2px 8px', borderRadius: '9999px', fontSize: '10px', backgroundColor: '#e2e5e9', color: '#8a929e' }}>{tableTotal} rows</span>}
+                  <>
+                    {/* Toolbar */}
+                    <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <h3 className="text-[15px] font-semibold text-[#1D1F20] truncate">
+                          {activeTable}
+                        </h3>
+                        {tableSchema?.primaryKey && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB] font-mono">
+                            PK: {tableSchema.primaryKey}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB] tabular-nums">
+                          {tableTotal} {tableTotal === 1 ? 'row' : 'rows'}
+                        </span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{ position: 'relative' }}>
-                          <Search size={11} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#4b5563' }} />
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="relative flex-1 sm:w-64 sm:flex-none">
+                          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                           <input
                             value={tableFilter}
                             onChange={(e) => setTableFilter(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && loadTableData(activeTable!, tablePage, tableFilter)}
-                            placeholder="SQL Filter (e.g. id = 5)"
-                            style={{ height: '28px', width: '180px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', paddingLeft: '28px', paddingRight: '8px', outline: 'none' }}
+                            onKeyDown={(e) => e.key === 'Enter' && loadTableData(activeTable, tablePage, tableFilter)}
+                            placeholder="Filter query (JSON or key=value)..."
+                            className="cf-input h-9 pl-9 pr-3 text-[12.5px]"
                           />
                         </div>
                         <button
-                          onClick={() => loadTableData(activeTable!, tablePage, tableFilter)}
-                          style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: 'transparent', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4a5568', cursor: 'pointer' }}
-                          className="hover:bg-[#F7F8FA] hover:text-[#1D1F20]"
+                          type="button"
+                          onClick={() => loadTableData(activeTable, tablePage, tableFilter)}
+                          title="Refresh rows"
+                          className="w-9 h-9 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F9FAFB] inline-flex items-center justify-center text-[#4B5563] shrink-0 transition-colors"
                         >
-                          <RefreshCw size={11} className={tableLoading ? 'animate-spin' : ''} />
+                          <RefreshCw size={14} className={tableLoading ? 'animate-spin' : ''} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => { setAddingRow(true); setNewRowData({}); }}
-                          style={{ height: '28px', padding: '0 12px', borderRadius: '6px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '11px', fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          disabled={!canWrite}
+                          className="cf-btn-primary h-9 whitespace-nowrap shrink-0"
                         >
-                          <Plus size={11} /> New Row
+                          <Plus size={14} />
+                          <span>{addLabel}</span>
                         </button>
                       </div>
                     </div>
 
-                    <div style={{ overflowX: 'auto', overflowY: 'auto', flex: 1, minHeight: '260px', maxHeight: 'calc(100vh - 340px)' }}>
+                    {/* Grid Body */}
+                    <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
                       {tableLoading ? (
-                        <div style={{ padding: '64px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                          <Loader2 className="animate-spin text-[#F6821F]" size={16} /> Loading data rows...
+                        <div className="py-20 text-center text-[#6B7280] text-[13px] flex items-center justify-center gap-2.5">
+                          <Loader2 className="animate-spin text-[#F6821F]" size={16} />
+                          <span>Loading records...</span>
                         </div>
                       ) : tableColumns.length === 0 ? (
-                        <div style={{ padding: '48px', textAlign: 'center', color: '#4b5563', fontSize: '12px' }}>This table is empty. Click "New Row" to insert a record.</div>
+                        <div className="py-20 text-center text-[#6B7280] text-[13px]">
+                          This {activeDb.type === 'MONGODB' ? 'collection' : 'table'} is empty. Click &ldquo;{addLabel}&rdquo; to insert a record.
+                        </div>
                       ) : (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px', whiteSpace: 'nowrap' }}>
-                          <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#ffffff' }}>
-                            <tr style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e5e9' }}>
-                              <th style={{ width: '70px', padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', position: 'sticky', top: 0, backgroundColor: '#ffffff', zIndex: 11 }}>Actions</th>
-                              {tableColumns.map(col => (
-                                <th key={col} style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: '11px', color: '#8a929e', borderRight: '1px solid rgba(255,255,255,0.03)', position: 'sticky', top: 0, backgroundColor: '#ffffff', zIndex: 11 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    {tableSchema?.columns.find(c => c.name === col)?.pk && <span style={{ fontSize: '10px' }}>🔑</span>}
-                                    <span>{col}</span>
-                                    <span style={{ fontSize: '9px', color: '#4b5563', fontWeight: 400 }}>({tableSchema?.columns.find(c => c.name === col)?.type})</span>
-                                  </div>
-                                </th>
-                              ))}
+                        <table className="cf-table whitespace-nowrap">
+                          <thead>
+                            <tr>
+                              {tableColumns.map((col) => {
+                                const colMeta = tableSchema?.columns.find((c) => c.name === col);
+                                return (
+                                  <th key={col} className="normal-case tracking-normal text-[12px] font-medium text-[#6B7280]">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      {colMeta?.pk && <KeyRound size={12} className="text-[#F6821F] shrink-0" />}
+                                      <span className="font-mono text-[#374151]">{col}</span>
+                                    </div>
+                                  </th>
+                                );
+                              })}
+                              <th className="text-right w-20"></th>
                             </tr>
                           </thead>
                           <tbody>
                             {addingRow && (
-                              <tr style={{ backgroundColor: 'rgba(34,197,94,0.03)', borderBottom: '1px solid rgba(34,197,94,0.1)' }}>
-                                <td style={{ padding: '8px 16px' }}>
-                                  <div style={{ display: 'flex', gap: '4px' }}>
-                                    <button onClick={handleInsertRow} disabled={saving} style={{ height: '24px', width: '24px', borderRadius: '4px', backgroundColor: 'rgba(34,197,94,0.15)', border: 'none', color: '#22c55e', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                      {saving ? <Loader2 size={10} className="animate-spin" /> : <Save size={10} />}
-                                    </button>
-                                    <button onClick={() => setAddingRow(false)} style={{ height: '24px', width: '24px', borderRadius: '4px', backgroundColor: '#e2e5e9', border: 'none', color: '#4a5568', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                      <X size={10} />
-                                    </button>
-                                  </div>
-                                </td>
-                                {tableColumns.map(col => {
-                                  const isPk = tableSchema?.columns.find(c => c.name === col)?.pk;
+                              <tr className="bg-[#F0FDF4]">
+                                {tableColumns.map((col) => {
+                                  const isPk = tableSchema?.columns.find((c) => c.name === col)?.pk;
                                   return (
-                                    <td key={col} style={{ padding: '8px 12px', borderRight: '1px solid rgba(255,255,255,0.03)' }}>
+                                    <td key={col}>
                                       <input
                                         type="text"
-                                        placeholder={isPk ? '(Auto-generated)' : 'value'}
+                                        placeholder={isPk ? '(auto)' : 'value'}
                                         disabled={isPk}
                                         value={newRowData[col] || ''}
-                                        onChange={e => setNewRowData({ ...newRowData, [col]: e.target.value })}
-                                        style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
+                                        onChange={(e) => setNewRowData({ ...newRowData, [col]: e.target.value })}
+                                        className="cf-input h-7 px-2 text-[12px] font-mono min-w-[110px]"
                                       />
                                     </td>
                                   );
                                 })}
+                                <td className="text-right">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={handleInsertRow}
+                                      disabled={saving}
+                                      title="Save row"
+                                      className="w-7 h-7 rounded bg-[#DCFCE7] text-[#15803D] inline-flex items-center justify-center hover:bg-[#BBF7D0]"
+                                    >
+                                      {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setAddingRow(false)}
+                                      title="Cancel"
+                                      className="w-7 h-7 rounded bg-[#F3F4F6] text-[#4B5563] inline-flex items-center justify-center hover:bg-[#E5E7EB]"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </div>
+                                </td>
                               </tr>
                             )}
 
@@ -652,38 +856,78 @@ export default function DatabasesTab() {
                               const isEditing = editingRowKey === pkVal;
 
                               return (
-                                <tr key={rIdx} style={{ borderBottom: '1px solid #f1f3f5' }} className="hover:bg-white/[0.01]">
-                                  <td style={{ padding: '10px 16px' }}>
+                                <tr key={rIdx} className="hover:bg-[#FAFBFB] transition-colors">
+                                  {tableColumns.map((col) => {
+                                    const val = row[col];
+                                    const lowerCol = col.toLowerCase();
+                                    const isStatusPill =
+                                      !isEditing &&
+                                      lowerCol === 'status' &&
+                                      typeof val === 'string' &&
+                                      ['active', 'running', 'enabled', 'published', 'ok'].includes(val.toLowerCase());
+                                    return (
+                                      <td key={col} className="font-mono text-[12.5px] text-[#1D1F20]">
+                                        {isEditing && col !== pkCol ? (
+                                          <input
+                                            type="text"
+                                            value={editingRowData[col] ?? ''}
+                                            onChange={(e) => setEditingRowData({ ...editingRowData, [col]: e.target.value })}
+                                            className="cf-input h-7 px-2 text-[12px] font-mono min-w-[110px]"
+                                          />
+                                        ) : val === null || val === undefined ? (
+                                          <em className="text-[#9CA3AF] not-italic">null</em>
+                                        ) : isStatusPill ? (
+                                          <StatusBadge tone="green">{String(val)}</StatusBadge>
+                                        ) : (
+                                          <span>{String(val)}</span>
+                                        )}
+                                      </td>
+                                    );
+                                  })}
+                                  <td className="text-right">
                                     {isEditing ? (
-                                      <div style={{ display: 'flex', gap: '4px' }}>
-                                        <button onClick={handleSaveRow} disabled={saving} style={{ height: '24px', width: '24px', borderRadius: '4px', backgroundColor: 'rgba(34,197,94,0.15)', border: 'none', color: '#22c55e', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                          {saving ? <Loader2 size={10} className="animate-spin" /> : <Save size={10} />}
+                                      <div className="inline-flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={handleSaveRow}
+                                          disabled={saving}
+                                          title="Save changes"
+                                          className="w-7 h-7 rounded bg-[#DCFCE7] text-[#15803D] inline-flex items-center justify-center hover:bg-[#BBF7D0]"
+                                        >
+                                          {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
                                         </button>
-                                        <button onClick={() => setEditingRowKey(null)} style={{ height: '24px', width: '24px', borderRadius: '4px', backgroundColor: '#e2e5e9', border: 'none', color: '#4a5568', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                          <X size={10} />
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingRowKey(null)}
+                                          title="Cancel"
+                                          className="w-7 h-7 rounded bg-[#F3F4F6] text-[#4B5563] inline-flex items-center justify-center hover:bg-[#E5E7EB]"
+                                        >
+                                          <X size={12} />
                                         </button>
                                       </div>
                                     ) : (
-                                      <div style={{ display: 'flex', gap: '6px' }}>
-                                        <button onClick={() => { setEditingRowKey(pkVal); setEditingRowData(row); }} style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', padding: '0' }} className="hover:text-[#1D1F20]"><Pencil size={11} /></button>
-                                        <button onClick={() => handleDeleteRow(pkVal)} style={{ background: 'none', border: 'none', color: '#4b5563', cursor: 'pointer', padding: '0' }} className="hover:text-red-400"><Trash size={11} /></button>
+                                      <div className="inline-flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => { setEditingRowKey(pkVal); setEditingRowData(row); }}
+                                          disabled={!canWrite}
+                                          title="Edit row"
+                                          className="w-7 h-7 rounded text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F3F4F6] inline-flex items-center justify-center disabled:opacity-40 transition-colors"
+                                        >
+                                          <Pencil size={13} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteRow(pkVal)}
+                                          disabled={!canWrite}
+                                          title="Delete row"
+                                          className="w-7 h-7 rounded text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] inline-flex items-center justify-center disabled:opacity-40 transition-colors"
+                                        >
+                                          <Trash2 size={13} />
+                                        </button>
                                       </div>
                                     )}
                                   </td>
-                                  {tableColumns.map(col => (
-                                    <td key={col} style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: '11px', color: '#1d1f20', borderRight: '1px solid rgba(255,255,255,0.03)' }}>
-                                      {isEditing && col !== pkCol ? (
-                                        <input
-                                          type="text"
-                                          value={editingRowData[col] ?? ''}
-                                          onChange={e => setEditingRowData({ ...editingRowData, [col]: e.target.value })}
-                                          style={{ width: '100%', height: '24px', padding: '0 6px', borderRadius: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '11px', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
-                                        />
-                                      ) : (
-                                        <span>{row[col] === null ? <em style={{ color: '#4b5563' }}>null</em> : String(row[col])}</span>
-                                      )}
-                                    </td>
-                                  ))}
                                 </tr>
                               );
                             })}
@@ -692,485 +936,427 @@ export default function DatabasesTab() {
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px', borderTop: '1px solid #e2e5e9', fontSize: '11px', color: '#6b7280', flexShrink: 0 }}>
-                      <span>Showing {tableRows.length} of {tableTotal} records</span>
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                    {/* Pinned Bottom Pagination Footer */}
+                    <div className="px-5 py-3 border-t border-[#E5E7EB] flex items-center justify-between text-[12.5px] text-[#6B7280] shrink-0 bg-white mt-auto">
+                      <span className="tabular-nums">
+                        Showing {tableRows.length} of {tableTotal} records
+                      </span>
+                      <div className="flex items-center gap-2">
                         <button
+                          type="button"
                           disabled={tablePage === 1 || tableLoading}
-                          onClick={() => { const newPage = Math.max(1, tablePage - 1); setTablePage(newPage); loadTableData(activeTable!, newPage, tableFilter); }}
-                          style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '2px', opacity: tablePage === 1 ? 0.4 : 1 }}
+                          onClick={() => {
+                            const newPage = Math.max(1, tablePage - 1);
+                            setTablePage(newPage);
+                            loadTableData(activeTable, newPage, tableFilter);
+                          }}
+                          className="cf-btn-secondary cf-btn-sm"
                         >
-                          <ChevronLeft size={10} /> Prev
+                          Prev
                         </button>
                         <button
+                          type="button"
                           disabled={tableRows.length < tablePageSize || tableLoading}
-                          onClick={() => { const newPage = tablePage + 1; setTablePage(newPage); loadTableData(activeTable!, newPage, tableFilter); }}
-                          style={{ height: '24px', padding: '0 8px', borderRadius: '4px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', color: '#4a5568', fontSize: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '2px', opacity: tableRows.length < tablePageSize ? 0.4 : 1 }}
+                          onClick={() => {
+                            const newPage = tablePage + 1;
+                            setTablePage(newPage);
+                            loadTableData(activeTable, newPage, tableFilter);
+                          }}
+                          className="cf-btn-secondary cf-btn-sm"
                         >
-                          Next <ChevronRight size={10} />
+                          Next
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
-            {dbView === 'sql' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* SQL / MONGO / REDIS CONSOLE */}
+          {dbView === 'sql' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>
+                    <h2 className="text-[15px] font-semibold text-[#1D1F20]">
                       {activeDb.type === 'REDIS' ? 'Redis Command Console' : activeDb.type === 'MONGODB' ? 'MongoDB Shell Console' : 'SQL Query Console'}
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    </h2>
+                    <p className="text-[12.5px] text-[#6B7280] mt-0.5">
                       {activeDb.type === 'REDIS'
-                        ? 'Execute direct Redis commands (e.g. SET, GET, HSET, KEYS, PING, INFO).'
+                        ? 'Execute direct Redis commands (SET, GET, HSET, KEYS, PING, INFO).'
                         : activeDb.type === 'MONGODB'
-                          ? 'Execute MongoDB shell expressions (e.g. db.getCollectionNames(), db.users.find({}).toArray(), db.users.insertOne({...})).'
-                          : 'Execute direct SQL statements against this database instance.'}
-                    </div>
+                        ? 'Execute MongoDB shell expressions (db.getCollectionNames(), db.users.find({}).toArray()).'
+                        : 'Execute direct SQL statements against this database instance.'}
+                    </p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => handleExecuteQuery()}
-                    disabled={queryExecuting || !sqlQuery.trim()}
-                    style={{ height: '30px', padding: '0 14px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', opacity: (queryExecuting || !sqlQuery.trim()) ? 0.6 : 1 }}
+                    disabled={queryExecuting || !sqlQuery.trim() || !canWrite}
+                    className="cf-btn-primary"
                   >
-                    {queryExecuting ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
-                    {activeDb.type === 'REDIS' ? 'Run Command' : 'Run Query'}
+                    {queryExecuting ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                    <span>{activeDb.type === 'REDIS' ? 'Run Command' : 'Run Query'}</span>
                   </button>
                 </div>
-
-                <textarea
-                  value={sqlQuery}
-                  onChange={e => setSqlQuery(e.target.value)}
-                  rows={8}
-                  placeholder={
-                    activeDb.type === 'REDIS'
-                      ? 'SET user:100 "active"\nGET user:100\nKEYS *'
-                      : activeDb.type === 'MONGODB'
+                <div className="p-5">
+                  <textarea
+                    value={sqlQuery}
+                    onChange={(e) => setSqlQuery(e.target.value)}
+                    rows={9}
+                    placeholder={
+                      activeDb.type === 'REDIS'
+                        ? 'SET user:100 "active"\nGET user:100\nKEYS *'
+                        : activeDb.type === 'MONGODB'
                         ? 'db.getCollectionNames()\ndb.users.insertOne({ name: "Alice" })\ndb.users.find({}).toArray()'
                         : 'SELECT * FROM ...'
-                  }
-                  style={{ width: '100%', padding: '16px', borderRadius: '10px', backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', color: '#c25700', fontFamily: '"JetBrains Mono", "Fira Code", monospace', fontSize: '12px', lineHeight: 1.7, outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
-                />
+                    }
+                    className="w-full p-4 rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] text-[#1D1F20] font-mono text-[13px] leading-relaxed outline-none resize-y focus:border-[#F6821F] focus:ring-2 focus:ring-[#F6821F]/15"
+                  />
+                </div>
+              </div>
 
-                {queryError && (
-                  <div style={{ padding: '12px 16px', borderRadius: '8px', backgroundColor: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', fontSize: '12px', display: 'flex', alignItems: 'flex-start', gap: '8px', fontFamily: 'monospace' }}>
-                    <AlertCircle size={14} style={{ marginTop: '2px', flexShrink: 0 }} />
-                    <span style={{ whiteSpace: 'pre-wrap' }}>{queryError}</span>
+              {queryError && (
+                <div className="px-4 py-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12.5px] flex items-start gap-2.5 font-mono">
+                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                  <span className="whitespace-pre-wrap">{queryError}</span>
+                </div>
+              )}
+
+              {queryResult && (
+                <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                  <div className="px-5 py-3 bg-[#FAFBFB] border-b border-[#E5E7EB] text-[12.5px] text-[#4B5563] font-medium">
+                    Query returned {queryResult.length || 0} rows
                   </div>
-                )}
-
-                {queryResult && (
-                  <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden' }}>
-                    <div style={{ padding: '8px 12px', backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9', fontSize: '11px', color: '#6b7280', fontWeight: 500 }}>
-                      Query returned {queryResult.length || 0} rows
-                    </div>
-                    {queryResult.length > 0 && (
-                      <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '420px', width: '100%' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '11px', whiteSpace: 'nowrap' }}>
-                          <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#ffffff' }}>
-                            <tr style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e5e9' }}>
-                              {Object.keys(queryResult[0]).map(key => (
-                                <th key={key} style={{ padding: '8px 12px', fontFamily: 'monospace', color: '#8a929e', fontWeight: 600, position: 'sticky', top: 0, backgroundColor: '#ffffff', zIndex: 11 }}>{key}</th>
+                  {queryResult.length > 0 && (
+                    <div className="overflow-x-auto max-h-[420px]">
+                      <table className="cf-table whitespace-nowrap">
+                        <thead>
+                          <tr>
+                            {Object.keys(queryResult[0]).map((key) => (
+                              <th key={key} className="font-mono normal-case">{key}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {queryResult.map((row: any, rIdx: number) => (
+                            <tr key={rIdx}>
+                              {Object.keys(row).map((key) => (
+                                <td key={key} className="font-mono text-[12.5px] text-[#1D1F20]">
+                                  {row[key] === null ? <em className="text-[#9CA3AF] not-italic">null</em> : String(row[key])}
+                                </td>
                               ))}
                             </tr>
-                          </thead>
-                          <tbody>
-                            {queryResult.map((row: any, rIdx: number) => (
-                              <tr key={rIdx} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
-                                {Object.keys(row).map(key => (
-                                  <td key={key} style={{ padding: '8px 12px', fontFamily: 'monospace', color: '#1d1f20' }}>
-                                    {row[key] === null ? <em style={{ color: '#4b5563' }}>null</em> : String(row[key])}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CONNECTION GUIDE */}
+          {dbView === 'guide' && (
+            <div className="space-y-5">
+              <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-[13px] text-[#1E40AF]">
+                  <Shield size={16} className="text-[#0051C3] shrink-0" />
+                  <span>
+                    Connection timing out on port <span className="font-mono font-semibold">{activeDb.port}</span>? Ensure your IP or{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-white border border-[#BFDBFE] font-mono text-[12px]">0.0.0.0/0</code>{' '}
+                    is allowed in Network &amp; Firewall.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDbView('network')}
+                  className="text-[12.5px] font-semibold text-[#0051C3] hover:underline whitespace-nowrap"
+                >
+                  Firewall &amp; Allowed IPs &rarr;
+                </button>
               </div>
-            )}
 
-            {dbView === 'guide' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '1100px' }}>
-                <div>
-                  <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>Connection Guide</div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Connect your web applications to this database instance using standard URIs.</div>
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">Connection Parameters</h2>
+                  <p className="text-[12.5px] text-[#6B7280] mt-0.5">Connect your applications using the standard URI or individual credentials.</p>
                 </div>
-
-                <div style={{ backgroundColor: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '8px', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Shield size={15} style={{ color: '#60a5fa', flexShrink: 0 }} />
-                    <span style={{ fontSize: '11px', color: '#93c5fd' }}>
-                      Connection timing out on port {activeDb.port}? Ensure your client IP or <code style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '1px 5px', borderRadius: '4px', fontFamily: 'monospace' }}>0.0.0.0/0</code> is allowed in Network Access.
-                    </span>
+                <div className="p-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Internal URI (Used in KH Cloud apps)</div>
+                    <div className="flex items-center gap-2 bg-[#FAFBFB] border border-[#E5E7EB] rounded-md px-3 h-9">
+                      <code className="flex-1 text-[12.5px] font-mono text-[#1D1F20] truncate">{connUri}</code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(connUri, `${activeDb.id}-uri`)}
+                        className="text-[#6B7280] hover:text-[#1D1F20] shrink-0"
+                      >
+                        {copiedId === `${activeDb.id}-uri` ? <Check size={14} className="text-[#16A34A]" /> : <Copy size={14} />}
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={() => setDbView('network')}
-                    style={{ fontSize: '11px', fontWeight: 600, color: '#60a5fa', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', textDecoration: 'underline', whiteSpace: 'nowrap' }}
-                  >
-                    Firewall & Allowed IPs →
-                  </button>
-                </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563' }}>Internal URI (Used in KH Cloud apps)</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px 14px' }}>
-                    <code style={{ flex: 1, fontSize: '12px', fontFamily: 'monospace', color: '#c25700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getConnectionString(activeDb)}</code>
-                    <button onClick={() => handleCopy(getConnectionString(activeDb), activeDb.id + '-uri')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === activeDb.id + '-uri' ? '#22c55e' : '#4b5563' }}>
-                      {copiedId === activeDb.id + '-uri' ? <Check size={13} /> : <Copy size={13} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>Connection Parameters</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', fontSize: '12px' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {[
                       { label: 'Host / Server', value: activeDb.host },
                       { label: 'Port', value: String(activeDb.port) },
                       { label: 'Database Name', value: activeDb.dbName || (activeDb.type === 'REDIS' ? '0 (default)' : activeDb.name) },
                       { label: 'Username', value: activeDb.username || (activeDb.type === 'REDIS' ? 'default' : 'khclouduser') },
-                    ].map(f => (
-                      <div key={f.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '8px' }}>
-                        <span style={{ fontSize: '9px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>{f.label}</span>
-                        <code style={{ fontFamily: 'monospace', color: '#4a5568' }}>{f.value}</code>
+                    ].map((f) => (
+                      <div key={f.label} className="rounded-md bg-[#FAFBFB] border border-[#E5E7EB] px-3.5 py-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">{f.label}</div>
+                        <code className="text-[13px] font-mono text-[#1D1F20] mt-0.5 block truncate">{f.value}</code>
                       </div>
                     ))}
-                    {/* Password field with show/hide toggle and copy button */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid rgba(255,255,255,0.03)', paddingBottom: '8px' }}>
-                      <span style={{ fontSize: '9px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>Password</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <code style={{ fontFamily: 'monospace', color: '#4a5568', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+
+                    <div className="sm:col-span-2 rounded-md bg-[#FAFBFB] border border-[#E5E7EB] px-3.5 py-2.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Password</div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <code className="font-mono text-[13px] text-[#1D1F20] flex-1 min-w-0 truncate">
                           {showDbPassword ? (activeDb.password || '—') : '••••••••••••'}
                         </code>
                         <button
-                          onClick={() => setShowDbPassword(v => !v)}
+                          type="button"
+                          onClick={() => setShowDbPassword((v) => !v)}
                           title={showDbPassword ? 'Hide password' : 'Reveal password'}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4b5563', padding: '2px', flexShrink: 0 }}
+                          className="text-[#6B7280] hover:text-[#1D1F20] p-1"
                         >
-                          {showDbPassword ? <EyeOff size={12} /> : <Eye size={12} />}
+                          {showDbPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                         </button>
                         <button
-                          onClick={() => handleCopy(activeDb.password || '', activeDb.id + '-pw')}
+                          type="button"
+                          onClick={() => handleCopy(activeDb.password || '', `${activeDb.id}-pw`)}
                           title="Copy password"
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === activeDb.id + '-pw' ? '#22c55e' : '#4b5563', padding: '2px', flexShrink: 0 }}
+                          className="text-[#6B7280] hover:text-[#1D1F20] p-1"
                         >
-                          {copiedId === activeDb.id + '-pw' ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedId === `${activeDb.id}-pw` ? <Check size={14} className="text-[#16A34A]" /> : <Copy size={14} />}
                         </button>
                         {canWrite && (
                           <button
+                            type="button"
                             onClick={handleRotateDbPassword}
                             disabled={rotatingPassword}
-                            title="Rotate database password"
-                            style={{
-                              display: 'inline-flex', alignItems: 'center', gap: '4px',
-                              height: '22px', padding: '0 8px', borderRadius: '5px', flexShrink: 0,
-                              backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.22)',
-                              color: '#f87171', fontSize: '10px', fontWeight: 600,
-                              cursor: rotatingPassword ? 'not-allowed' : 'pointer',
-                              opacity: rotatingPassword ? 0.6 : 1,
-                            }}
+                            className="cf-btn-secondary cf-btn-sm border-[#FECACA] text-[#DC2626] hover:bg-[#FEF2F2]"
                           >
-                            <RefreshCw size={10} className={rotatingPassword ? 'animate-spin' : ''} />
-                            {rotatingPassword ? 'Rotating...' : 'Rotate'}
+                            <RefreshCw size={12} className={rotatingPassword ? 'animate-spin' : ''} />
+                            <span>{rotatingPassword ? 'Rotating...' : 'Rotate Password'}</span>
                           </button>
                         )}
                       </div>
                     </div>
                   </div>
                 </div>
+              </div>
 
-                {/* Direct Connection Snippets */}
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>Backend Integration Snippets</div>
-                    <p style={{ fontSize: '11px', color: '#6b7280', margin: '4px 0 0 0' }}>Connect directly to this database using its credentials. Use the connection string or individual parameters below.</p>
-                  </div>
-
-                  {/* Node.js — pg */}
-                  <div>
-                    <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#818cf8' }}>Node.js / TypeScript (pg driver)</span>
-                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
-{`import { Pool } from 'pg';
-
-const pool = new Pool({
-  host:     '${activeDb.host}',
-  port:      ${activeDb.port},
-  database: '${activeDb.dbName || activeDb.name}',
-  user:     '${activeDb.username || 'khclouduser'}',
-  password: '${activeDb.password || 'YOUR_DB_PASSWORD'}',
-  ssl:      { rejectUnauthorized: false },
-});
-
-const { rows } = await pool.query('SELECT * FROM users LIMIT 10');
-console.log(rows);`}
-                    </pre>
-                  </div>
-
-                  {/* Prisma ORM */}
-                  <div>
-                    <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#f6821f' }}>Prisma ORM (.env + schema.prisma)</span>
-                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
-{`# .env
-DATABASE_URL="${getConnectionString(activeDb)}"
-
-# prisma/schema.prisma
-datasource db {
-  provider = "${activeDb.type.toLowerCase() === 'mysql' ? 'mysql' : 'postgresql'}"
-  url      = env("DATABASE_URL")
-}`}
-                    </pre>
-                  </div>
-
-                  {/* Python psycopg2 */}
-                  <div>
-                    <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#38bdf8' }}>Python (psycopg2)</span>
-                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
-{`import psycopg2
-
-conn = psycopg2.connect(
-    host="${activeDb.host}",
-    port=${activeDb.port},
-    dbname="${activeDb.dbName || activeDb.name}",
-    user="${activeDb.username || 'khclouduser'}",
-    password="${activeDb.password || 'YOUR_DB_PASSWORD'}",
-    sslmode="require"
-)
-cur = conn.cursor()
-cur.execute("SELECT * FROM users LIMIT 10")
-rows = cur.fetchall()`}
-                    </pre>
-                  </div>
-
-                  {/* Python SQLAlchemy */}
-                  <div>
-                    <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#34d399' }}>Python (SQLAlchemy)</span>
-                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
-{`from sqlalchemy import create_engine, text
-
-engine = create_engine("${getConnectionString(activeDb)}")
-with engine.connect() as conn:
-    rows = conn.execute(text("SELECT * FROM users LIMIT 10")).fetchall()`}
-                    </pre>
-                  </div>
-
-                  {/* Go pgx */}
-                  <div>
-                    <span style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#fb923c' }}>Go (pgx)</span>
-                    <pre style={{ backgroundColor: '#fafbfc', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '10px', fontSize: '11px', fontFamily: 'monospace', color: '#4a5568', whiteSpace: 'pre-wrap', margin: '4px 0 0 0' }}>
-{`package main
-
-import (
-    "context"
-    "fmt"
-    "github.com/jackc/pgx/v5"
-)
-
-func main() {
-    conn, _ := pgx.Connect(context.Background(),
-        "${getConnectionString(activeDb)}",
-    )
-    defer conn.Close(context.Background())
-    fmt.Println("Connected!")
-}`}
-                    </pre>
-                  </div>
-
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                  <h2 className="text-[15px] font-semibold text-[#1D1F20]">Backend Integration Snippets</h2>
+                  <p className="text-[12.5px] text-[#6B7280] mt-0.5">Ready-to-paste examples pre-configured for this instance.</p>
+                </div>
+                <div className="p-5 space-y-4">
+                  {[
+                    {
+                      label: 'Node.js / TypeScript (pg driver)',
+                      code: `import { Pool } from 'pg';\n\nconst pool = new Pool({\n  host:     '${activeDb.host}',\n  port:      ${activeDb.port},\n  database: '${activeDb.dbName || activeDb.name}',\n  user:     '${activeDb.username || 'khclouduser'}',\n  password: '${activeDb.password || 'YOUR_DB_PASSWORD'}',\n  ssl:      { rejectUnauthorized: false },\n});\n\nconst { rows } = await pool.query('SELECT * FROM users LIMIT 10');\nconsole.log(rows);`,
+                    },
+                    {
+                      label: 'Prisma ORM (.env + schema.prisma)',
+                      code: `# .env\nDATABASE_URL="${connUri}"\n\n# prisma/schema.prisma\ndatasource db {\n  provider = "${activeDb.type.toLowerCase() === 'mysql' ? 'mysql' : 'postgresql'}"\n  url      = env("DATABASE_URL")\n}`,
+                    },
+                    {
+                      label: 'Python (psycopg2)',
+                      code: `import psycopg2\n\nconn = psycopg2.connect(\n    host="${activeDb.host}",\n    port=${activeDb.port},\n    dbname="${activeDb.dbName || activeDb.name}",\n    user="${activeDb.username || 'khclouduser'}",\n    password="${activeDb.password || 'YOUR_DB_PASSWORD'}",\n    sslmode="require"\n)\ncur = conn.cursor()\ncur.execute("SELECT * FROM users LIMIT 10")\nrows = cur.fetchall()`,
+                    },
+                    {
+                      label: 'Python (SQLAlchemy)',
+                      code: `from sqlalchemy import create_engine, text\n\nengine = create_engine("${connUri}")\nwith engine.connect() as conn:\n    rows = conn.execute(text("SELECT * FROM users LIMIT 10")).fetchall()`,
+                    },
+                    {
+                      label: 'Go (pgx)',
+                      code: `package main\n\nimport (\n    "context"\n    "fmt"\n    "github.com/jackc/pgx/v5"\n)\n\nfunc main() {\n    conn, _ := pgx.Connect(context.Background(),\n        "${connUri}",\n    )\n    defer conn.Close(context.Background())\n    fmt.Println("Connected!")\n}`,
+                    },
+                  ].map((snippet) => (
+                    <div key={snippet.label} className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4B5563]">
+                          {snippet.label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(snippet.code, `snip-${snippet.label}`)}
+                          className="text-[11.5px] font-medium text-[#0051C3] hover:underline inline-flex items-center gap-1"
+                        >
+                          {copiedId === `snip-${snippet.label}` ? <Check size={12} /> : <Copy size={12} />}
+                          <span>{copiedId === `snip-${snippet.label}` ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                      <pre className="bg-[#FAFBFB] border border-[#E5E7EB] rounded-lg p-3.5 text-[12px] font-mono text-[#1D1F20] overflow-x-auto leading-relaxed m-0">
+                        {snippet.code}
+                      </pre>
+                    </div>
+                  ))}
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {dbView === 'network' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '1100px' }}>
-                
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-                  <div>
-                    <div style={{ fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#4b5563', marginBottom: '2px' }}>
-                      Firewall & Network Access
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Control which external IP addresses and CIDR networks can connect to this {activeDb.type} instance on port {activeDb.port}.
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => fetchNetworkRules(activeDb.id)}
-                    style={{ width: '30px', height: '30px', borderRadius: '7px', backgroundColor: '#f1f3f5', border: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4a5568', cursor: 'pointer' }}
-                    title="Refresh rules"
+          {/* NETWORK & FIREWALL */}
+          {dbView === 'network' && (
+            <div className="space-y-5">
+              <div
+                className={`rounded-lg border p-5 flex flex-wrap items-center justify-between gap-4 ${
+                  isAllowAll
+                    ? 'bg-[#F0FDF4] border-[#BBF7D0]'
+                    : 'bg-[#FFFBEB] border-[#FDE68A]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                      isAllowAll
+                        ? 'bg-white border-[#BBF7D0] text-[#16A34A]'
+                        : 'bg-white border-[#FDE68A] text-[#D97706]'
+                    }`}
                   >
-                    <RefreshCw size={12} className={networkLoading ? 'animate-spin' : ''} />
+                    {isAllowAll ? <Globe size={18} /> : <Shield size={18} />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[14px] font-semibold text-[#1D1F20]">
+                        {isAllowAll ? 'Public Access Enabled (0.0.0.0/0)' : 'Restricted by IP Allowlist'}
+                      </span>
+                      <StatusBadge tone={isAllowAll ? 'green' : 'yellow'} dot={false}>
+                        {isAllowAll ? 'ALLOW ALL' : `${networkRules.length} ALLOWED`}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-[12.5px] text-[#4B5563] mt-0.5">
+                      {isAllowAll
+                        ? 'All external clients with valid credentials can connect to this instance.'
+                        : `Only origins matching the ${networkRules.length} allowed IP rule(s) below can reach port ${activeDb.port}.`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {!isAllowAll && (
+                    <button
+                      type="button"
+                      onClick={handleAllowAllTraffic}
+                      disabled={networkSaving || !canWrite}
+                      className="cf-btn-secondary cf-btn-sm border-[#BBF7D0] text-[#15803D] hover:bg-white"
+                    >
+                      <Globe size={13} />
+                      <span>Allow All (0.0.0.0/0)</span>
+                    </button>
+                  )}
+                  {detectedClientIp && (
+                    <button
+                      type="button"
+                      onClick={handleAddCurrentClientIp}
+                      disabled={networkSaving || !canWrite}
+                      className="cf-btn-secondary cf-btn-sm"
+                    >
+                      <Wifi size={13} className="text-[#F6821F]" />
+                      <span>Add My IP ({detectedClientIp})</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => fetchNetworkRules(activeDb.id)}
+                    title="Refresh rules"
+                    className="cf-btn-secondary cf-btn-sm"
+                  >
+                    <RefreshCw size={13} className={networkLoading ? 'animate-spin' : ''} />
                   </button>
                 </div>
+              </div>
 
-                {/* Status & Quick Actions Banner */}
-                <div style={{
-                  backgroundColor: '#ffffff', border: isAllowAll ? '1px solid rgba(34,197,94,0.2)' : '1px solid rgba(245,158,11,0.2)',
-                  borderRadius: '12px', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px',
-                  background: isAllowAll ? 'linear-gradient(180deg, rgba(34,197,94,0.05) 0%, rgba(17,19,24,0.95) 100%)' : 'linear-gradient(180deg, rgba(245,158,11,0.05) 0%, rgba(17,19,24,0.95) 100%)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '32px', height: '32px', borderRadius: '8px',
-                        backgroundColor: isAllowAll ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.15)',
-                        border: isAllowAll ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(245,158,11,0.3)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                      }}>
-                        {isAllowAll ? <Globe size={16} style={{ color: '#22c55e' }} /> : <Shield size={16} style={{ color: '#f59e0b' }} />}
-                      </div>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>
-                            {isAllowAll ? 'Public Access Enabled (0.0.0.0/0)' : 'Restricted by IP Allowlist'}
-                          </span>
-                          <span style={{
-                            padding: '1px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 600,
-                            backgroundColor: isAllowAll ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.15)',
-                            color: isAllowAll ? '#4ade80' : '#fbbf24',
-                            border: isAllowAll ? '1px solid rgba(34,197,94,0.25)' : '1px solid rgba(245,158,11,0.25)',
-                          }}>
-                            {isAllowAll ? 'ALLOW ALL' : `${networkRules.length} ALLOWED`}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#4a5568', marginTop: '2px' }}>
-                          {isAllowAll
-                            ? 'All external clients, CRM tools, cloud servers, and local developers can connect with valid credentials without timeout.'
-                            : `Only requests originating from the ${networkRules.length} allowed IP rule(s) below can access port ${activeDb.port}.`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      {!isAllowAll && (
-                        <button
-                          onClick={handleAllowAllTraffic}
-                          disabled={networkSaving}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 14px', borderRadius: '7px',
-                            backgroundColor: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)', color: '#4ade80',
-                            fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                          }}
-                        >
-                          <Globe size={12} /> Allow All Traffic (0.0.0.0/0)
-                        </button>
-                      )}
-
-                      {detectedClientIp && (
-                        <button
-                          onClick={handleAddCurrentClientIp}
-                          disabled={networkSaving}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 14px', borderRadius: '7px',
-                            backgroundColor: 'rgba(246,130,31,0.15)', border: '1px solid rgba(246,130,31,0.3)', color: '#c25700',
-                            fontSize: '11px', fontWeight: 600, cursor: 'pointer'
-                          }}
-                        >
-                          <Wifi size={12} /> Add My Current IP ({detectedClientIp})
-                        </button>
-                      )}
-                    </div>
-                  </div>
+              {/* Add Rule Card */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <h3 className="text-[14px] font-semibold text-[#1D1F20]">Add Allowed IP / CIDR Block</h3>
+                <div className="grid grid-cols-1 md:grid-cols-[260px_1fr_auto] gap-3">
+                  <input
+                    type="text"
+                    placeholder="IP / CIDR (e.g. 192.168.1.50/32)"
+                    value={newRuleIp}
+                    onChange={(e) => setNewRuleIp(e.target.value)}
+                    className="cf-input h-9 px-3 text-[13px] font-mono"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Description (e.g. Office VPN, Backend server)"
+                    value={newRuleDesc}
+                    onChange={(e) => setNewRuleDesc(e.target.value)}
+                    className="cf-input h-9 px-3 text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomRule}
+                    disabled={networkSaving || !newRuleIp.trim() || !canWrite}
+                    className="cf-btn-primary h-9 whitespace-nowrap"
+                  >
+                    {networkSaving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                    <span>Add IP Rule</span>
+                  </button>
                 </div>
+              </div>
 
-                {/* Add Rule Card */}
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>Add Allowed IP / CIDR Block</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr auto', gap: '10px', alignItems: 'center' }}>
-                    <div>
-                      <input
-                        type="text"
-                        placeholder="IP address (e.g. 192.168.1.50/32 or 0.0.0.0/0)"
-                        value={newRuleIp}
-                        onChange={(e) => setNewRuleIp(e.target.value)}
-                        style={{ width: '100%', height: '34px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '6px', padding: '0 10px', fontSize: '11px', fontFamily: 'monospace', color: '#1d1f20', outline: 'none' }}
-                      />
-                    </div>
-                    <div>
-                      <input
-                        type="text"
-                        placeholder="Description (e.g. Office VPN, JobOps CRM backend, Dev laptop)"
-                        value={newRuleDesc}
-                        onChange={(e) => setNewRuleDesc(e.target.value)}
-                        style={{ width: '100%', height: '34px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '6px', padding: '0 10px', fontSize: '11px', color: '#1d1f20', outline: 'none' }}
-                      />
-                    </div>
-                    <button
-                      onClick={handleAddCustomRule}
-                      disabled={networkSaving || !newRuleIp.trim()}
-                      style={{
-                        height: '34px', padding: '0 16px', borderRadius: '6px',
-                        backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '11px', fontWeight: 600,
-                        cursor: networkSaving || !newRuleIp.trim() ? 'not-allowed' : 'pointer',
-                        opacity: networkSaving || !newRuleIp.trim() ? 0.5 : 1,
-                        display: 'flex', alignItems: 'center', gap: '6px'
-                      }}
-                    >
-                      {networkSaving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add IP Rule
-                    </button>
-                  </div>
+              {/* Rules Table */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between">
+                  <h3 className="text-[14px] font-semibold text-[#1D1F20]">
+                    Active Allowed IP Rules <span className="text-[#6B7280] font-normal">({networkRules.length})</span>
+                  </h3>
+                  <span className="text-[12px] text-[#6B7280]">Port {activeDb.port} ({activeDb.type})</span>
                 </div>
-
-                {/* Rules List Table */}
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', overflow: 'hidden' }}>
-                  <div style={{ padding: '14px 16px', borderBottom: '1px solid #e2e5e9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>Active Allowed IP Rules ({networkRules.length})</div>
-                    <div style={{ fontSize: '11px', color: '#6b7280' }}>Port {activeDb.port} ({activeDb.type})</div>
+                {networkLoading ? (
+                  <div className="py-12 text-center text-[#6B7280] text-[13px] flex items-center justify-center gap-2">
+                    <Loader2 size={15} className="animate-spin text-[#F6821F]" />
+                    <span>Loading firewall rules...</span>
                   </div>
-
-                  {networkLoading ? (
-                    <div style={{ padding: '30px', textAlign: 'center', color: '#6b7280', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                      <Loader2 size={14} className="animate-spin text-[#F6821F]" /> Loading firewall rules...
-                    </div>
-                  ) : networkRules.length === 0 ? (
-                    <div style={{ padding: '30px 16px', textAlign: 'center', color: '#6b7280', fontSize: '12px' }}>
-                      No specific rules configured. By default, external connections with valid credentials are allowed.
-                    </div>
-                  ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
+                ) : networkRules.length === 0 ? (
+                  <div className="py-12 px-4 text-center text-[#6B7280] text-[13px]">
+                    No specific rules configured. External connections with valid credentials are allowed by default.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="cf-table">
                       <thead>
-                        <tr style={{ backgroundColor: '#fafbfc', borderBottom: '1px solid #e2e5e9' }}>
-                          <th style={{ padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>IP Address / CIDR</th>
-                          <th style={{ padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>Description</th>
-                          <th style={{ padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563' }}>Added On</th>
-                          <th style={{ padding: '10px 16px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#4b5563', textAlign: 'right' }}>Action</th>
+                        <tr>
+                          <th>IP Address / CIDR</th>
+                          <th>Description</th>
+                          <th>Added On</th>
+                          <th className="text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {networkRules.map((rule, idx) => {
                           const isUniversal = rule.ip === '0.0.0.0/0' || rule.ip === '::/0';
                           return (
-                            <tr key={rule.ip + idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
-                              <td style={{ padding: '12px 16px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  <code style={{ fontFamily: 'monospace', color: isUniversal ? '#4ade80' : '#c25700', fontSize: '11px', backgroundColor: 'rgba(255,255,255,0.03)', padding: '2px 6px', borderRadius: '4px' }}>
-                                    {rule.ip}
-                                  </code>
-                                  {isUniversal && (
-                                    <span style={{ fontSize: '9px', fontWeight: 600, color: '#4ade80', backgroundColor: 'rgba(34,197,94,0.1)', padding: '1px 5px', borderRadius: '4px' }}>
-                                      ALL TRAFFIC
-                                    </span>
-                                  )}
+                            <tr key={rule.ip + idx}>
+                              <td>
+                                <div className="inline-flex items-center gap-2">
+                                  <code className="cf-code text-[12px]">{rule.ip}</code>
+                                  {isUniversal && <StatusBadge tone="green" dot={false}>ALL TRAFFIC</StatusBadge>}
                                 </div>
                               </td>
-                              <td style={{ padding: '12px 16px', color: '#4a5568' }}>{rule.description || '—'}</td>
-                              <td style={{ padding: '12px 16px', color: '#6b7280', fontSize: '11px' }}>
+                              <td className="text-[#374151]">{rule.description || '—'}</td>
+                              <td className="text-[#6B7280] text-[12.5px]">
                                 {rule.addedAt ? new Date(rule.addedAt).toLocaleDateString() : 'Active'}
                               </td>
-                              <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                              <td className="text-right">
                                 <button
+                                  type="button"
                                   onClick={() => handleDeleteRule(rule.ip)}
-                                  disabled={networkSaving}
-                                  title="Delete rule"
-                                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '4px', borderRadius: '4px', opacity: 0.8 }}
-                                  className="hover:opacity-100"
+                                  disabled={networkSaving || !canWrite}
+                                  title="Remove rule"
+                                  className="w-7 h-7 rounded inline-flex items-center justify-center text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-40 transition-colors"
                                 >
-                                  <Trash size={12} />
+                                  <Trash2 size={14} />
                                 </button>
                               </td>
                             </tr>
@@ -1178,71 +1364,52 @@ func main() {
                         })}
                       </tbody>
                     </table>
-                  )}
-                </div>
-
-                {/* Port 5432 / Server Firewall Troubleshooting Guide */}
-                <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '10px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Server size={15} style={{ color: '#f6821f' }} />
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>
-                      Port {activeDb.port} Connection Timeout Troubleshooting
-                    </span>
                   </div>
-
-                  <div style={{ fontSize: '11px', color: '#4a5568', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <p style={{ margin: 0 }}>
-                      If external clients or frameworks (e.g. Next.js, Prisma, DBeaver) receive <code style={{ color: '#f87171' }}>Operation timed out</code> on port <strong>{activeDb.port}</strong>, ensure the host system allows incoming traffic:
-                    </p>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
-                      {/* Step 1: VPS Firewall */}
-                      <div style={{ backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '12px' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#818cf8', marginBottom: '4px' }}>
-                          1. Linux Host Firewall (UFW)
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>
-                          If your KH Cloud server runs on Ubuntu/Debian VPS, unblock port {activeDb.port}:
-                        </div>
-                        <code style={{ display: 'block', backgroundColor: '#000', padding: '8px', borderRadius: '5px', fontSize: '10px', color: '#c25700', fontFamily: 'monospace' }}>
-                          sudo ufw allow {activeDb.port}/tcp<br />
-                          sudo ufw reload
-                        </code>
-                      </div>
-
-                      {/* Step 2: Cloud Provider Security Group */}
-                      <div style={{ backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '12px' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#38bdf8', marginBottom: '4px' }}>
-                          2. Cloud VPC Security Groups
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>
-                          On AWS EC2, DigitalOcean, or Hetzner:
-                        </div>
-                        <div style={{ fontSize: '10px', color: '#4a5568' }}>
-                          Add an <strong>Inbound Rule</strong>: Type: Custom TCP, Port: <strong style={{ color: '#1d1f20' }}>{activeDb.port}</strong>, Source: <code style={{ color: '#4ade80' }}>0.0.0.0/0</code> (or your external IP).
-                        </div>
-                      </div>
-
-                      {/* Step 3: Test Connectivity */}
-                      <div style={{ backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '12px' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', color: '#34d399', marginBottom: '4px' }}>
-                          3. Quick Port Connectivity Test
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>
-                          Run this in your local terminal to verify port reachability:
-                        </div>
-                        <code style={{ display: 'block', backgroundColor: '#000', padding: '8px', borderRadius: '5px', fontSize: '10px', color: '#34d399', fontFamily: 'monospace' }}>
-                          nc -zv {activeDb.host} {activeDb.port}
-                        </code>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
+                )}
               </div>
-            )}
 
-          </div>
+              {/* Troubleshooting Card */}
+              <div className="bg-white border border-[#E5E7EB] rounded-lg p-5 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+                <div className="flex items-center gap-2">
+                  <Server size={15} className="text-[#F6821F]" />
+                  <h3 className="text-[14px] font-semibold text-[#1D1F20]">
+                    Port {activeDb.port} Connection Troubleshooting
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] p-4 space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#C25700]">
+                      1. Linux Host Firewall (UFW)
+                    </div>
+                    <p className="text-[12px] text-[#6B7280]">Unblock port {activeDb.port} on Ubuntu/Debian VPS:</p>
+                    <pre className="bg-white border border-[#E5E7EB] rounded-md p-2.5 text-[11.5px] font-mono text-[#1D1F20] overflow-x-auto m-0">
+{`sudo ufw allow ${activeDb.port}/tcp
+sudo ufw reload`}
+                    </pre>
+                  </div>
+                  <div className="rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] p-4 space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0051C3]">
+                      2. Cloud VPC Security Group
+                    </div>
+                    <p className="text-[12px] text-[#6B7280]">On AWS EC2, DigitalOcean, or Hetzner:</p>
+                    <p className="text-[12px] text-[#374151] leading-relaxed">
+                      Add an <strong>Inbound Rule</strong>: Custom TCP, Port <strong className="font-mono">{activeDb.port}</strong>, Source{' '}
+                      <code className="cf-code text-[11px]">0.0.0.0/0</code> (or your IP).
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAFBFB] border border-[#E5E7EB] p-4 space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                      3. Port Reachability Check
+                    </div>
+                    <p className="text-[12px] text-[#6B7280]">Verify TCP connectivity from your terminal:</p>
+                    <pre className="bg-white border border-[#E5E7EB] rounded-md p-2.5 text-[11.5px] font-mono text-[#1D1F20] overflow-x-auto m-0">
+                      {`nc -zv ${activeDb.host} ${activeDb.port}`}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1356,6 +1523,8 @@ func main() {
                       setActiveDb(db);
                       setDbView('table-editor');
                       setActiveTable(null);
+                      setTableCounts({});
+                      setAutoSelectFirst(true);
                       setShowDbPassword(false);
                       fetchTables(db.id);
                     };
@@ -1419,7 +1588,7 @@ func main() {
                                 className="p-1.5 rounded border border-transparent hover:border-[#FECACA] hover:bg-[#FEF2F2] text-[#6B7280] hover:text-[#DC2626] transition-colors"
                                 title="Delete database"
                               >
-                                <Trash size={14} />
+                                <Trash2 size={14} />
                               </button>
                             )}
                           </div>
@@ -1435,48 +1604,66 @@ func main() {
       </div>
 
       {provisionOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-6">
-          <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '14px', padding: '24px', maxWidth: '380px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
-            <h3 className="mb-1 text-base font-bold text-[#1D1F20]">Provision Managed Database</h3>
-            <p className="mb-4 text-xs text-[#6B7280]">Launch an instant, isolated database instance.</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-xl p-6 max-w-md w-full shadow-xl">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#1D1F20]">Provision Managed Database</h3>
+                <p className="text-[13px] text-[#6B7280] mt-0.5">Launch an instant, isolated database instance.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProvisionOpen(false)}
+                className="text-[#6B7280] hover:text-[#1D1F20] p-1 rounded-md"
+              >
+                <X size={16} />
+              </button>
+            </div>
 
             <form onSubmit={handleCreateDatabase} className="space-y-4">
               <div>
-                <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Database Name</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
+                  Database Name
+                </label>
                 <input
                   type="text"
                   required
                   value={dbName}
                   onChange={(e) => setDbName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                   placeholder="production-db"
-                  style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
+                  className="cf-input h-9 px-3 text-[13px]"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', display: 'block', marginBottom: '6px' }}>Database Engine</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
+                  Database Engine
+                </label>
                 <div className="grid grid-cols-4 gap-2">
-                  {(['POSTGRESQL', 'REDIS', 'MYSQL', 'MONGODB'] as const).map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setDbType(type)}
-                      style={{
-                        height: '42px', borderRadius: '8px', border: dbType === type ? '1px solid #f6821f' : '1px solid #e2e5e9', fontSize: '11px', fontWeight: 600, flexDirection: 'column', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.12s',
-                        backgroundColor: dbType === type ? 'rgba(246,130,31,0.08)' : '#fafbfc',
-                        color: dbType === type ? '#c25700' : '#8a929e'
-                      }}
-                    >
-                      {type === 'POSTGRESQL' ? 'Postgres' : type === 'REDIS' ? 'Redis' : type === 'MONGODB' ? 'MongoDB' : 'MySQL'}
-                    </button>
-                  ))}
+                  {(['POSTGRESQL', 'REDIS', 'MYSQL', 'MONGODB'] as const).map((type) => {
+                    const selected = dbType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setDbType(type)}
+                        className={`h-11 rounded-lg border text-[12px] font-semibold flex items-center justify-center transition-colors ${
+                          selected
+                            ? 'border-[#F6821F] bg-[#FFF4ED] text-[#C25700]'
+                            : 'border-[#E5E7EB] bg-[#FAFBFB] text-[#4B5563] hover:bg-white hover:border-[#D1D5DB]'
+                        }`}
+                      >
+                        {type === 'POSTGRESQL' ? 'Postgres' : type === 'REDIS' ? 'Redis' : type === 'MONGODB' ? 'MongoDB' : 'MySQL'}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setProvisionOpen(false)} style={{ height: '32px', padding: '0 14px', borderRadius: '7px', backgroundColor: 'transparent', border: '1px solid #cbd5e1', color: '#4a5568', fontSize: '12px', cursor: 'pointer' }}>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setProvisionOpen(false)} className="cf-btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" style={{ height: '32px', padding: '0 16px', borderRadius: '7px', backgroundColor: '#f6821f', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
-                  Provision
+                <button type="submit" className="cf-btn-primary">
+                  Provision Database
                 </button>
               </div>
             </form>
