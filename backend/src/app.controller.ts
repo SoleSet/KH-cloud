@@ -2358,6 +2358,7 @@ export class AppController {
     const projects = await this.prisma.project.findMany({
       include: {
         team: true,
+        domains: true,
       }
     });
     return projects;
