@@ -38,7 +38,7 @@ const TAB_LABELS: Record<string, string> = {
   storage: 'Object Storage',
   mail: 'Mail Service',
   teams: 'Team & Members',
-  billing: 'Billing & Usage',
+  billing: 'Usage & Tiers',
   backups: 'Backups & Recovery',
   settings: 'Settings',
   admin: 'System Admin',
@@ -52,7 +52,7 @@ const QUICK_NAV = [
   { id: 'backups', label: 'Backups & Recovery', group: 'Data & Storage', icon: Archive },
   { id: 'mail', label: 'Mail Service', group: 'Network & Mail', icon: Mail },
   { id: 'teams', label: 'Team & Members', group: 'Manage Account', icon: Users },
-  { id: 'billing', label: 'Billing & Usage', group: 'Manage Account', icon: CreditCard },
+  { id: 'billing', label: 'Usage & Tiers', group: 'Manage Account', icon: CreditCard },
   { id: 'settings', label: 'Settings', group: 'Manage Account', icon: Settings },
 ];
 

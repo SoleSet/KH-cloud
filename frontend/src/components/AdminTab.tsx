@@ -38,7 +38,7 @@ function PlanBadge({ planId }: { planId?: string }) {
   }
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB] uppercase tracking-wide whitespace-nowrap">
-      {planId || 'HOBBY'}
+      {p === 'hobby' ? 'DEVELOPER' : (planId || 'DEVELOPER')}
     </span>
   );
 }
@@ -531,8 +531,8 @@ export default function AdminTab() {
                         <tr>
                           <th>Workspace</th>
                           <th>Team ID</th>
-                          <th>Plan</th>
-                          <th>Billing Status</th>
+                          <th>Tier</th>
+                          <th>Status</th>
                           <th className="text-right">Action</th>
                         </tr>
                       </thead>
@@ -554,9 +554,9 @@ export default function AdminTab() {
                                   }
                                   className="cf-select h-8 w-auto min-w-[125px] text-[12.5px]"
                                 >
-                                  <option value="hobby">Hobby (Free)</option>
-                                  <option value="pro">Pro ($29/mo)</option>
-                                  <option value="enterprise">Enterprise ($250/mo)</option>
+                                  <option value="hobby">Developer</option>
+                                  <option value="pro">Pro</option>
+                                  <option value="enterprise">Enterprise</option>
                                 </select>
                               </td>
                               <td>
@@ -584,7 +584,7 @@ export default function AdminTab() {
                                   className="cf-btn-secondary cf-btn-sm"
                                 >
                                   {actingId === t.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                                  <span>Save Plan</span>
+                                  <span>Save Tier</span>
                                 </button>
                               </td>
                             </tr>
@@ -861,7 +861,7 @@ export default function AdminTab() {
     <div className="cf-page">
       <PageHeader
         title="System Admin"
-        subtitle="Click Manage on any user to inspect and control all of their containers, databases, storage buckets, and plans."
+        subtitle="Click Manage on any user to inspect and control all of their containers, databases, storage buckets, and workspace tiers."
       />
 
       <SubNavTabs
@@ -874,7 +874,7 @@ export default function AdminTab() {
         items={[
           { id: 'users', label: 'Users' },
           { id: 'vps-storage', label: 'VPS Storage' },
-          { id: 'billing', label: 'Plans' },
+          { id: 'billing', label: 'Tiers' },
         ]}
       />
 
@@ -1221,8 +1221,8 @@ export default function AdminTab() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2 bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
               <div className="px-5 py-4 border-b border-[#E5E7EB]">
-                <h2 className="text-[15px] font-semibold text-[#1D1F20]">Set Manual Plan Override</h2>
-                <p className="text-[12.5px] text-[#6B7280] mt-0.5">Override any organization&rsquo;s subscription tier and billing state.</p>
+                <h2 className="text-[15px] font-semibold text-[#1D1F20]">Set Workspace Tier</h2>
+                <p className="text-[12.5px] text-[#6B7280] mt-0.5">Assign Developer, Pro, or Enterprise tier to any organization.</p>
               </div>
               <form onSubmit={handleOverrideSubscription} className="p-5 space-y-4">
                 <div>
@@ -1241,21 +1241,21 @@ export default function AdminTab() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
-                      Subscription Plan
+                      Workspace Tier
                     </label>
                     <select
                       value={overridePlanId}
                       onChange={(e) => setOverridePlanId(e.target.value)}
                       className="cf-select h-9 text-[13px]"
                     >
-                      <option value="hobby">Hobby (Free)</option>
-                      <option value="pro">Pro ($29/mo)</option>
-                      <option value="enterprise">Enterprise ($250/mo)</option>
+                      <option value="hobby">Developer</option>
+                      <option value="pro">Pro</option>
+                      <option value="enterprise">Enterprise</option>
                     </select>
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] block mb-1.5">
-                      Billing Status
+                      Tier Status
                     </label>
                     <select
                       value={overrideStatus}
