@@ -102,22 +102,6 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
     return found?.name || null;
   }, [selectedProjectId, projectsCache]);
 
-  const isAdminWorkspace =
-    activeTab === 'admin' ||
-    (typeof window !== 'undefined' && window.location.hostname.startsWith('admin.'));
-
-  const handleSwitchWorkspace = () => {
-    if (typeof window !== 'undefined') {
-      const isLocalhost = window.location.hostname.includes('localhost');
-      if (isLocalhost) {
-        setSelectedProjectId(null);
-        setActiveTab(isAdminWorkspace ? 'projects' : 'admin');
-      } else {
-        window.location.href = isAdminWorkspace ? getDomainUrl('cloud') : getDomainUrl('admin');
-      }
-    }
-  };
-
   const handleLogout = () => {
     localStorage.setItem('logout_initiated', 'true');
     localStorage.removeItem('kh-cloud-session');
@@ -365,18 +349,6 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
             <Sparkles size={13} className="text-[#F6821F]" />
             <span className="hidden xl:inline">AI</span>
           </button>
-
-          {user?.role === 'ADMIN' && (
-            <button
-              type="button"
-              onClick={handleSwitchWorkspace}
-              title={isAdminWorkspace ? 'Switch to Cloud Console' : 'Switch to System Admin'}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-[#FFF4ED] hover:bg-[#FFE8D6] border border-[#F6821F]/30 text-[#C25700] text-xs font-semibold transition-colors"
-            >
-              {isAdminWorkspace ? <Layers size={13} /> : <Shield size={13} />}
-              <span className="hidden lg:inline">{isAdminWorkspace ? 'Console' : 'Admin'}</span>
-            </button>
-          )}
 
           {/* User Avatar Dropdown */}
           {user && (
