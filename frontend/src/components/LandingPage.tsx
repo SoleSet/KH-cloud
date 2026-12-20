@@ -8,7 +8,6 @@ import {
   Zap,
   HardDrive,
   Mail,
-  Check,
   Globe,
   Sparkles,
   ShieldCheck,
@@ -75,51 +74,6 @@ const WORKFLOW_STEPS = [
   },
 ];
 
-const PLANS = [
-  {
-    name: 'Developer',
-    price: '$0',
-    period: '/month',
-    desc: 'For personal projects, prototypes, and learning.',
-    features: [
-      'Up to 3 deployed web services',
-      '1 managed database instance',
-      '5 GB S3 object storage',
-      'Edge Functions & GitOps deploys',
-    ],
-    cta: 'Start Free',
-    highlighted: false,
-  },
-  {
-    name: 'Pro',
-    price: '$24',
-    period: '/month',
-    desc: 'For production apps and growing engineering teams.',
-    features: [
-      'Unlimited web services & custom domains',
-      'PostgreSQL, MySQL, Redis & MongoDB',
-      '100 GB S3 object storage + backups',
-      'Team RBAC & AI Deploy Assistant',
-    ],
-    cta: 'Get Started',
-    highlighted: true,
-  },
-  {
-    name: 'Enterprise',
-    price: 'Custom',
-    period: '',
-    desc: 'Dedicated isolation, SLAs, and priority support.',
-    features: [
-      'Dedicated compute & network isolation',
-      'Automated cross-region snapshots',
-      'Custom SSO, audit logs & compliance',
-      '24/7 engineering support',
-    ],
-    cta: 'Contact Sales',
-    highlighted: false,
-  },
-];
-
 export default function LandingPage({ onEnterApp }: LandingProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [baseDomain, setBaseDomain] = useState('khcloud.app');
@@ -145,9 +99,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
           <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-[#4A5568]">
             <a href="#products" className="hover:text-[#1D1F20] transition-colors">
               Products
-            </a>
-            <a href="#pricing" className="hover:text-[#1D1F20] transition-colors">
-              Pricing
             </a>
             <a href="#architecture" className="hover:text-[#1D1F20] transition-colors">
               Workflow
@@ -204,13 +155,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
               className="block py-2 text-sm font-medium text-[#1D1F20]"
             >
               Architecture
-            </a>
-            <a
-              href="#pricing"
-              onClick={() => setMobileNavOpen(false)}
-              className="block py-2 text-sm font-medium text-[#1D1F20]"
-            >
-              Pricing
             </a>
             <div className="pt-2 border-t border-[#E2E5E9] flex flex-col gap-2">
               <button type="button" onClick={onEnterApp} className="cf-btn-secondary w-full">
@@ -371,65 +315,6 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
                 </div>
                 <h3 className="text-base font-semibold text-[#1D1F20] mb-2">{s.title}</h3>
                 <p className="text-[13px] text-[#4A5568] leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section id="pricing" className="py-16 sm:py-20 bg-[#F7F8FA] border-b border-[#E2E5E9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-10">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
-              Pricing
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
-              Transparent plans that scale with your infrastructure
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`bg-white rounded-lg p-6 flex flex-col justify-between ${
-                  plan.highlighted
-                    ? 'border-2 border-[#F6821F] shadow-sm'
-                    : 'border border-[#E2E5E9]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <h3 className="text-base font-semibold text-[#1D1F20]">{plan.name}</h3>
-                    {plan.highlighted && <span className="cf-badge-accent">Recommended</span>}
-                  </div>
-                  <div className="flex items-baseline gap-1 mb-2">
-                    <span className="text-3xl font-bold text-[#1D1F20] tabular-nums">
-                      {plan.price}
-                    </span>
-                    {plan.period && (
-                      <span className="text-xs text-[#6B7280]">{plan.period}</span>
-                    )}
-                  </div>
-                  <p className="text-[13px] text-[#4A5568] mb-5">{plan.desc}</p>
-                  <ul className="space-y-2.5 mb-6">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-[13px] text-[#1D1F20]">
-                        <Check size={15} className="text-[#16A34A] shrink-0 mt-0.5" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onEnterApp}
-                  className={plan.highlighted ? 'cf-btn-primary w-full' : 'cf-btn-secondary w-full'}
-                >
-                  {plan.cta}
-                </button>
               </div>
             ))}
           </div>
