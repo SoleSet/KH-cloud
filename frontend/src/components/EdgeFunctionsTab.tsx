@@ -195,16 +195,12 @@ export default function EdgeFunctionsTab() {
     return (
       <div className="cf-page">
         <PageHeader
-          breadcrumbs={[
-            { label: 'Edge Functions', onClick: () => setActiveFn(null) },
-            { label: activeFn.name },
-          ]}
           title={activeFn.name}
           subtitle={`Slug: ${activeFn.slug} · KH Cloud Edge Runtime v1`}
           badge={<StatusBadge tone="green">Active</StatusBadge>}
           actions={
             <>
-              <div className="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#F7F8FA] border border-[#E2E5E9] text-xs font-medium text-[#4A5568] tabular-nums">
+              <div className="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-md bg-white border border-[#E5E7EB] text-xs font-medium text-[#4A5568] tabular-nums">
                 <Hash size={12} className="text-[#6B7280]" />
                 {activeFn.invokeCount || 0} calls
               </div>
@@ -214,12 +210,12 @@ export default function EdgeFunctionsTab() {
                 className="cf-btn-secondary"
               >
                 <ArrowLeft size={14} />
-                <span>Back</span>
+                <span>All Workers</span>
               </button>
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={saving || isViewer}
+                disabled={saving || !canWrite}
                 className="cf-btn-primary"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
@@ -230,7 +226,7 @@ export default function EdgeFunctionsTab() {
         />
 
         {/* Responsive Split Editor */}
-        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden border-t border-[#E5E7EB]">
           {/* Code Editor (Clean Light Cloudflare Surface) */}
           <div className="flex-1 flex flex-col min-w-0 min-h-[320px] lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#E2E5E9] bg-white">
             <div className="h-10 bg-[#FAFBFB] border-b border-[#E2E5E9] px-4 flex items-center justify-between shrink-0">
@@ -251,7 +247,7 @@ export default function EdgeFunctionsTab() {
           {/* Right Panel: Test / Env / Guide */}
           <div className="w-full lg:w-[390px] flex flex-col min-h-0 shrink-0 bg-white">
             <SubNavTabs
-              className="px-4"
+              className="!px-4"
               activeId={sidePanel}
               onChange={(id) => setSidePanel(id as any)}
               items={[
@@ -455,7 +451,7 @@ export default function EdgeFunctionsTab() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              disabled={isViewer}
+              disabled={!canWrite}
               className="cf-btn-primary"
             >
               <Plus size={14} />

@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Maximize2,
   Minimize2,
-  RotateCcw,
+  Trash2,
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -123,7 +123,11 @@ const INITIAL_MESSAGE: ChatMessage = {
 };
 
 export default function AiDeployChat() {
-  const { activeTeam, user, activeTab, selectedProjectId, selectedBucketId } = useAppStore();
+  const { activeTeam, user, activeTab, selectedProjectId, selectedBucketId, projectsCache } = useAppStore();
+  const contextLabel =
+    selectedProjectId && projectsCache
+      ? projectsCache.find((p: any) => p.id === selectedProjectId)?.name || activeTeam?.name
+      : activeTeam?.name;
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState('');
@@ -217,25 +221,24 @@ export default function AiDeployChat() {
             onClick={() => setOpen(false)}
           />
 
-          {/* Docked Slide-Over Drawer */}
+          {/* Docked Slide-Over Drawer (matches mockup_ai_assistant) */}
           <aside
-            className={`relative z-10 pointer-events-auto h-full bg-white border-l border-[#E2E5E9] shadow-2xl flex flex-col transition-all duration-200 w-full ${
+            className={`relative z-10 pointer-events-auto h-full bg-white border-l border-[#E5E7EB] shadow-[-8px_0_32px_rgba(15,23,42,0.08)] flex flex-col transition-all duration-200 w-full ${
               expanded ? 'sm:w-[680px]' : 'sm:w-[420px]'
             }`}
           >
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-[#E2E5E9] bg-white flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-md bg-[#FFF4ED] border border-[#F6821F]/30 flex items-center justify-center text-[#F6821F] shrink-0">
-                  <Sparkles size={15} />
+            <div className="px-4 py-3.5 border-b border-[#E5E7EB] bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-[#F6821F] flex items-center justify-center text-white shrink-0 shadow-sm">
+                  <Sparkles size={17} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
+                  <div className="text-[14px] font-semibold text-[#1D1F20] truncate leading-tight">
                     AI Deploy Assistant
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] text-[#16A34A] truncate">
-                    <ShieldCheck size={11} className="shrink-0" />
-                    <span className="truncate">Scoped to {activeTeam.name}</span>
+                  <div className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F3F4F6] text-[11px] font-medium text-[#4A5568] max-w-full truncate">
+                    <span className="truncate">Context: {contextLabel}</span>
                   </div>
                 </div>
               </div>
@@ -244,16 +247,17 @@ export default function AiDeployChat() {
                 <button
                   type="button"
                   onClick={() => setMessages([INITIAL_MESSAGE])}
-                  className="p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F3F4F6] transition-colors"
                   title="Clear chat"
                   aria-label="Clear chat"
                 >
-                  <RotateCcw size={14} />
+                  <Trash2 size={13} />
+                  <span className="hidden sm:inline">Clear</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
-                  className="hidden sm:flex p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  className="hidden sm:flex p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F3F4F6] transition-colors"
                   aria-label={expanded ? 'Restore AI Assistant size' : 'Expand AI Assistant'}
                   title={expanded ? 'Restore size' : 'Expand'}
                 >
@@ -262,7 +266,7 @@ export default function AiDeployChat() {
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F7F8FA] transition-colors"
+                  className="p-1.5 rounded-md text-[#6B7280] hover:text-[#1D1F20] hover:bg-[#F3F4F6] transition-colors"
                   aria-label="Close AI Assistant"
                 >
                   <X size={16} />
@@ -271,67 +275,64 @@ export default function AiDeployChat() {
             </div>
 
             {/* Quick Prompts Strip */}
-            <div className="px-4 py-2.5 bg-[#FAFBFB] border-b border-[#E2E5E9] flex items-center gap-1.5 overflow-x-auto shrink-0">
-              {quickPrompts.map((q) => (
+            <div className="px-4 py-3 bg-white border-b border-[#F1F3F5] flex items-center gap-2 overflow-x-auto shrink-0">
+              {quickPrompts.map((q, idx) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => sendMessage(q)}
                   disabled={loading}
-                  className="whitespace-nowrap text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-[#E2E5E9] hover:border-[#F6821F] hover:text-[#C25700] text-[#4A5568] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] hover:border-[#F6821F] hover:text-[#C25700] text-[#374151] transition-colors shrink-0"
                 >
-                  {q}
+                  {idx === 0 && <Sparkles size={11} className="text-[#F6821F] shrink-0" />}
+                  <span>{q}</span>
                 </button>
               ))}
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#F7F8FA]">
-              {messages.map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`rounded-lg px-3.5 py-2.5 text-[13px] leading-relaxed break-words ${
-                      m.role === 'user'
-                        ? 'max-w-[85%] bg-[#F1F3F5] border border-[#E2E5E9] text-[#1D1F20] whitespace-pre-wrap'
-                        : 'w-full bg-white border border-[#E2E5E9] text-[#1D1F20]'
-                    }`}
-                  >
-                    {m.actions && m.actions.length > 0 && (
-                      <div className="space-y-1.5 mb-2.5">
-                        {m.actions.map((a, aIdx) => (
-                          <div
-                            key={aIdx}
-                            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1.5 rounded-md border ${
-                              a.success
-                                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
-                                : 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
-                            }`}
-                          >
-                            {a.success ? (
-                              <CheckCircle2 size={12} className="shrink-0" />
-                            ) : (
-                              <AlertCircle size={12} className="shrink-0" />
-                            )}
-                            <span>{a.summary}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {m.role === 'assistant' ? (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
+              {messages.map((m, idx) =>
+                m.role === 'user' ? (
+                  <div key={idx} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-lg px-3.5 py-2.5 bg-[#F3F4F6] text-[#1D1F20] text-[13px] leading-relaxed whitespace-pre-wrap break-words">
+                      {m.content}
+                    </div>
+                  </div>
+                ) : (
+                  <div key={idx} className="flex items-start gap-2.5">
+                    <Sparkles size={16} className="text-[#F6821F] shrink-0 mt-2.5" />
+                    <div className="flex-1 min-w-0 rounded-xl p-3.5 bg-white border border-[#E5E7EB] shadow-[0_1px_2px_rgba(15,23,42,0.02)] text-[13px] leading-relaxed text-[#1D1F20] break-words">
+                      {m.actions && m.actions.length > 0 && (
+                        <div className="space-y-1.5 mb-3">
+                          {m.actions.map((a, aIdx) => (
+                            <div
+                              key={aIdx}
+                              className={`flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1.5 rounded-md border ${
+                                a.success
+                                  ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#16A34A]'
+                                  : 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                              }`}
+                            >
+                              {a.success ? (
+                                <CheckCircle2 size={13} className="shrink-0" />
+                              ) : (
+                                <AlertCircle size={13} className="shrink-0" />
+                              )}
+                              <span>{a.summary}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                         {m.content}
                       </ReactMarkdown>
-                    ) : (
-                      m.content
-                    )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              )}
               {loading && (
-                <div className="flex items-center gap-2 text-xs text-[#6B7280] px-1">
+                <div className="flex items-center gap-2 text-xs text-[#6B7280] pl-6">
                   <Loader2 size={13} className="animate-spin text-[#F6821F]" />
                   <span>Thinking &amp; running workspace tools...</span>
                 </div>
@@ -345,26 +346,26 @@ export default function AiDeployChat() {
                 e.preventDefault();
                 sendMessage();
               }}
-              className="p-3 bg-white border-t border-[#E2E5E9] shrink-0"
+              className="p-3.5 bg-white border-t border-[#E5E7EB] shrink-0"
             >
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask AI to deploy, create DB, or guide..."
-                  className="cf-input flex-1 h-9 text-[13px]"
+                  placeholder="Ask AI to deploy, debug, or configure..."
+                  className="cf-input flex-1 h-10 text-[13px] rounded-lg"
                 />
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
-                  className="cf-btn-primary h-9 w-9 px-0 shrink-0"
+                  className="cf-btn-primary h-10 w-10 px-0 rounded-lg shrink-0"
                   aria-label="Send message"
                 >
-                  <Send size={14} />
+                  <Send size={15} />
                 </button>
               </div>
-              <div className="text-[10px] text-[#9CA3AF] text-center mt-1.5">
+              <div className="text-[11px] text-[#6B7280] text-center mt-2">
                 Powered by KH Cloud AI
               </div>
             </form>

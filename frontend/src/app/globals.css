@@ -7,15 +7,15 @@
 @layer base {
   :root {
     /* Surfaces */
-    --bg-base:      #f7f8fa;
+    --bg-base:      #f9fafb;
     --bg-surface:   #ffffff;
-    --bg-elevated:  #f1f3f5;
-    --bg-overlay:   #e9ecef;
+    --bg-elevated:  #f3f4f6;
+    --bg-overlay:   #e5e7eb;
 
     /* Borders */
-    --border-subtle:  #e5e7eb;
-    --border-default: #e2e5e9;
-    --border-strong:  #cbd5e1;
+    --border-subtle:  #f1f3f5;
+    --border-default: #e5e7eb;
+    --border-strong:  #d1d5db;
 
     /* Brand Accent — Cloudflare Orange (separate from Tailwind HSL --accent) */
     --cf-orange:        #f6821f;
@@ -606,18 +606,30 @@
   .rw-nav-item.active {
     background-color: var(--cf-orange-soft);
     color: #c25700;
-    border-color: rgba(246, 130, 31, 0.25);
+    border-color: transparent;
     font-weight: 600;
   }
 
-  /* Tab bar (Cloudflare Underline SubNav) */
+  .cf-nav-item.active::before,
+  .rw-nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--cf-orange);
+  }
+
+  /* Tab bar (Cloudflare Underline SubNav sitting cleanly on canvas) */
   .cf-tab-bar,
   .rw-tab-bar {
     display: flex;
-    gap: 4px;
+    gap: 20px;
     border-bottom: 1px solid var(--border-default);
-    background-color: var(--bg-surface);
-    padding: 0 24px;
+    background-color: transparent;
+    padding: 0;
     overflow-x: auto;
     scrollbar-width: none;
     flex-shrink: 0;
@@ -625,16 +637,9 @@
   .cf-tab-bar::-webkit-scrollbar,
   .rw-tab-bar::-webkit-scrollbar { display: none; }
 
-  @media (max-width: 640px) {
-    .cf-tab-bar,
-    .rw-tab-bar {
-      padding: 0 16px;
-    }
-  }
-
   .cf-tab,
   .rw-tab {
-    padding: 11px 14px 10px;
+    padding: 10px 2px 11px;
     font-size: 13px;
     font-weight: 500;
     color: var(--text-muted);
@@ -646,6 +651,7 @@
     border-left: none;
     border-right: none;
     white-space: nowrap;
+    margin-bottom: -1px;
   }
 
   .cf-tab:hover,

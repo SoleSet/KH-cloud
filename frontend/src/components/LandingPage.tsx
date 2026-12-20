@@ -130,54 +130,58 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
 
   return (
     <div className="min-h-screen bg-white text-[#1D1F20] flex flex-col">
-      {/* Top Sticky Navigation */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#E2E5E9]">
+      {/* Top Sticky Navigation (matches landing mockup: logo | centered links | Log in + Get Started) */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#E5E7EB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
-            <a href="#" className="flex items-center gap-2.5 shrink-0">
-              <img
-                src="/logo-transparent-512x512.png"
-                alt="KH Cloud"
-                className="w-8 h-8 object-contain"
-              />
-              <span className="text-base font-bold tracking-tight text-[#1D1F20]">KH Cloud</span>
+          <a href="#" className="flex items-center gap-2.5 shrink-0">
+            <img
+              src="/logo-transparent-512x512.png"
+              alt="KH Cloud"
+              className="w-8 h-8 object-contain"
+            />
+            <span className="text-[17px] font-bold tracking-tight text-[#1D1F20]">KH Cloud</span>
+          </a>
+
+          <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-[#4A5568]">
+            <a href="#products" className="hover:text-[#1D1F20] transition-colors">
+              Products
             </a>
-
-            <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[#4A5568]">
-              <a href="#products" className="hover:text-[#1D1F20] transition-colors">
-                Products
-              </a>
-              <a href="#architecture" className="hover:text-[#1D1F20] transition-colors">
-                Architecture
-              </a>
-              <a href="#pricing" className="hover:text-[#1D1F20] transition-colors">
-                Pricing
-              </a>
-            </nav>
-          </div>
-
-          <div className="hidden md:flex items-center gap-3">
+            <a href="#pricing" className="hover:text-[#1D1F20] transition-colors">
+              Pricing
+            </a>
+            <a href="#architecture" className="hover:text-[#1D1F20] transition-colors">
+              Workflow
+            </a>
             <button
               type="button"
               onClick={onEnterApp}
-              className="cf-btn-ghost text-[13px]"
+              className="hover:text-[#1D1F20] transition-colors"
+            >
+              Console
+            </button>
+          </nav>
+
+          <div className="hidden md:flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={onEnterApp}
+              className="text-[13.5px] font-medium text-[#374151] hover:text-[#1D1F20] transition-colors"
             >
               Log in
             </button>
             <button
               type="button"
               onClick={onEnterApp}
-              className="cf-btn-primary text-[13px]"
+              className="cf-btn-primary h-9 px-4 text-[13px]"
             >
               Get Started
-              <ArrowRight size={14} />
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            className="md:hidden w-9 h-9 rounded-md border border-[#E2E5E9] flex items-center justify-center text-[#4A5568]"
+            className="md:hidden w-9 h-9 rounded-md border border-[#E5E7EB] flex items-center justify-center text-[#4A5568]"
             aria-label="Toggle navigation"
           >
             {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
@@ -220,122 +224,91 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
         )}
       </header>
 
-      {/* Enterprise Split Hero */}
-      <section className="border-b border-[#E2E5E9] bg-gradient-to-b from-white to-[#F7F8FA]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF4ED] border border-[#F6821F]/30 text-[#C25700] text-xs font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F6821F]" />
-              Unified Cloud Control Plane
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight text-[#1D1F20] leading-[1.12]">
+      {/* Enterprise Split Hero (matches landing mockup) */}
+      <section className="border-b border-[#E5E7EB] bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-22 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <h1 className="text-4xl sm:text-[46px] lg:text-[52px] font-bold tracking-tight text-[#1D1F20] leading-[1.08]">
               Enterprise Cloud, Simplified at the Edge
             </h1>
 
-            <p className="text-base sm:text-lg text-[#4A5568] leading-relaxed max-w-xl">
-              Deploy web applications, managed databases, S3 object storage, and serverless edge functions from one clear, high-speed control plane.
+            <p className="text-base sm:text-[17px] text-[#4A5568] leading-relaxed max-w-lg">
+              Unified GitOps deployments, managed databases, and global edge compute in one control plane.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-1">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="cf-btn-primary h-11 px-6 text-sm"
+                className="cf-btn-primary h-11 px-6 text-[14px]"
               >
                 Get Started Free
               </button>
               <button
                 type="button"
                 onClick={onEnterApp}
-                className="inline-flex items-center justify-center gap-1.5 h-11 px-2 text-sm font-semibold text-[#0051C3] hover:text-[#003E99] hover:underline transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 h-11 px-2 text-[14px] font-semibold text-[#0051C3] hover:text-[#003E99] hover:underline transition-colors"
               >
                 <span>Open Control Plane</span>
                 <ArrowRight size={14} />
               </button>
             </div>
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-[#6B7280]">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-[#16A34A]" />
-                Zero-downtime deploys
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Lock size={14} className="text-[#16A34A]" />
-                Tenant-isolated workloads
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Globe size={14} className="text-[#F6821F]" />
-                Custom domains &amp; SSL
-              </span>
-            </div>
           </div>
 
           {/* Right: Clean Control Plane Preview Card */}
           <div className="lg:col-span-6">
-            <div className="bg-white border border-[#E2E5E9] rounded-xl shadow-sm overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#E2E5E9] bg-[#FAFBFB] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#1D1F20]">Control Plane</span>
-                  <span className="text-[#CBD5E1]">•</span>
-                  <span className="text-xs font-mono text-[#6B7280]">production.{baseDomain}</span>
+            <div className="bg-white border border-[#E5E7EB] rounded-2xl shadow-[0_4px_24px_rgba(15,23,42,0.04)] p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-[#F1F3F5]">
+                <div className="text-[14px] font-semibold text-[#1D1F20]">
+                  Control Plane <span className="text-[#9CA3AF] mx-1">•</span> Production
                 </div>
-                <span className="cf-badge-green">
-                  <span className="cf-dot cf-dot-green" />
-                  Operational
+                <span className="px-2.5 py-1 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-medium text-[#4A5568]">
+                  Active · Global
                 </span>
               </div>
 
-              <div className="p-4 sm:p-5 space-y-3">
-                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-md bg-[#FFF4ED] border border-[#F6821F]/25 flex items-center justify-center text-[#F6821F] shrink-0">
-                      <Server size={16} />
-                    </div>
+              <div className="space-y-3">
+                <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Server size={20} className="text-[#374151] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
-                        web-storefront
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[14px] font-semibold text-[#1D1F20]">Live Deployment</span>
+                        <span className="cf-badge-green">Active</span>
                       </div>
-                      <div className="text-xs text-[#6B7280] font-mono truncate">
-                        main@a4f9c2e · Blue-Green Active
+                      <div className="text-xs text-[#6B7280] font-mono mt-0.5 truncate">
+                        v2.4.1 · main · {baseDomain}
                       </div>
                     </div>
                   </div>
-                  <span className="cf-badge-green shrink-0">Live</span>
                 </div>
 
-                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#0051C3] shrink-0">
-                      <Zap size={16} />
-                    </div>
+                <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Globe size={20} className="text-[#374151] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
-                        edge-auth-worker
-                      </div>
-                      <div className="text-xs text-[#6B7280] font-mono truncate">
-                        V8 Isolate · 2.4ms p95 latency
+                      <div className="text-[14px] font-semibold text-[#1D1F20]">Edge Workers</div>
+                      <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] font-medium text-[#0051C3]">
+                        V8 Isolates · Global
                       </div>
                     </div>
                   </div>
-                  <span className="cf-badge-blue shrink-0">Global</span>
+                  <Activity size={18} className="text-[#CBD5E1] shrink-0" />
                 </div>
 
-                <div className="p-3.5 rounded-lg border border-[#E2E5E9] bg-white flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#16A34A] shrink-0">
-                      <Database size={16} />
-                    </div>
+                <div className="p-4 rounded-xl border border-[#E5E7EB] bg-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Database size={20} className="text-[#374151] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#1D1F20] truncate">
-                        main-postgres
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[14px] font-semibold text-[#1D1F20]">Managed Databases</span>
+                        <span className="cf-badge-green">Healthy</span>
                       </div>
-                      <div className="text-xs text-[#6B7280] font-mono truncate">
+                      <div className="text-xs text-[#6B7280] font-mono mt-0.5">
                         PostgreSQL 16 · Automated Backups
                       </div>
                     </div>
                   </div>
-                  <span className="cf-badge-green shrink-0">Healthy</span>
                 </div>
               </div>
             </div>
@@ -343,8 +316,8 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
         </div>
       </section>
 
-      {/* Product Suite Grid */}
-      <section id="products" className="py-16 sm:py-20 bg-[#F7F8FA] border-b border-[#E2E5E9]">
+      {/* Product Suite Grid (matches landing mockup: centered header + bare orange icons) */}
+      <section id="products" className="py-16 sm:py-20 bg-[#F9FAFB] border-b border-[#E5E7EB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#F6821F] mb-2">
@@ -353,35 +326,22 @@ export default function LandingPage({ onEnterApp }: LandingProps) {
             <h2 className="text-2xl sm:text-3xl font-bold text-[#1D1F20] tracking-tight">
               Enterprise cloud platform, built for modern developers
             </h2>
-            <p className="text-sm sm:text-base text-[#4A5568] mt-2">
-              Built with clear separation of compute, data, storage, and edge networking.
-            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {PRODUCT_SUITE.map((item) => {
               const Icon = item.icon;
               return (
-                <div
+                <button
                   key={item.title}
-                  className="bg-white border border-[#E2E5E9] hover:border-[#CBD5E1] rounded-lg p-6 transition-colors flex flex-col justify-between gap-4"
+                  type="button"
+                  onClick={onEnterApp}
+                  className="text-left bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] hover:shadow-[0_2px_10px_rgba(15,23,42,0.04)] rounded-xl p-6 transition-all"
                 >
-                  <div>
-                    <div className="w-10 h-10 rounded-md bg-[#FFF4ED] border border-[#F6821F]/20 flex items-center justify-center text-[#F6821F] mb-4">
-                      <Icon size={18} />
-                    </div>
-                    <h3 className="text-base font-semibold text-[#1D1F20] mb-1.5">{item.title}</h3>
-                    <p className="text-[13px] text-[#4A5568] leading-relaxed">{item.desc}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onEnterApp}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0051C3] hover:underline self-start"
-                  >
-                    Explore in console
-                    <ArrowRight size={12} />
-                  </button>
-                </div>
+                  <Icon size={22} className="text-[#F6821F] mb-4" />
+                  <h3 className="text-[15px] font-semibold text-[#1D1F20] mb-1.5">{item.title}</h3>
+                  <p className="text-[13px] text-[#6B7280] leading-relaxed">{item.desc}</p>
+                </button>
               );
             })}
           </div>
