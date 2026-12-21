@@ -205,19 +205,15 @@ CI (`.github/workflows/ci.yml`) runs Jest, `nest build`, `next build`, and Docke
 
 ## Backup & Restore
 
-Snapshots bundle the SQLite state DB, MinIO objects, `acme.json` SSL certificates, and `.env`, encrypted with AES-256-CBC (PBKDF2). Backups can be triggered from the dashboard or via CLI:
+### Per-Team Cloud Backups (Zero VPS Storage)
 
-```bash
-./backup.sh
-```
+Every workspace can connect its own free external storage in **Backups & Recovery** so user backups never consume VPS disk space:
 
-To restore onto a fresh Ubuntu/Debian server from a private GitHub backup repo, Cloudflare R2/S3, or a local archive:
+- **Google Drive (15 GB Free):** OAuth (`drive.file` scope) uploads encrypted `.khbak` snapshots to a `KH-Cloud-Backups` folder in the user's Drive. *(Add `https://<your-api-domain>/api/backups/google-drive/callback` as an Authorized Redirect URI in Google Cloud Console and enable the Google Drive API.)*
+- **GitHub Private Repo Releases (Free):** Uploads encrypted snapshots as Release assets inside a connected private repository.
+- **BYO Cloudflare R2 / Backblaze B2 / S3 (10 GB Free):** Streams encrypted snapshots directly to any S3-compatible bucket.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash
-```
-
-You will be prompted for your `BACKUP_ENCRYPTION_KEY` to decrypt and bring the cluster back up.
+Each snapshot bundles **Projects & Env Vars**, live **Database dumps** (PostgreSQL, MySQL, MongoDB, Redis), and **S3/MinIO files** compressed at `gzip` level 9 and encrypted with **AES-256-GCM** in memory. Scheduled daily backups run in a staggered queue with configurable **7 / 14 / 30-day** auto-delete retention, and **Selective Restore** lets users restore any individual project, database, bucket, or file.
 
 ## Configuration
 
@@ -246,7 +242,47 @@ You will be prompted for your `BACKUP_ENCRYPTION_KEY` to decrypt and bring the c
 | `MONGO_PASSWORD` | MongoDB root password | Random secret |
 | `NVIDIA_NIM_API_KEY` | NVIDIA NIM API key for AI assistant | `nvapi-...` |
 | `NVIDIA_NIM_BASE_URL` | OpenAI-compatible NIM base URL | `https://integrate.api.nvidia.com/v1` |
-| `NVIDIA_NIM_MODEL` | Model ID for AI assistant | `meta/llama-3.1-70b-instruct` |
+| `NVIDIA_NIM_MODEL` | Model ID for AI assistant | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+
+## OAuth & GitHub App Setup
+
+Replace `yourdomain.com` with your `BASE_DOMAIN` (or `http://localhost:3000` / `http://localhost:3001` for local dev).
+
+### 1. Google OAuth (User Sign-In & Google Drive Backups)
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services → Library** and enable **Google Drive API**.
+2. Go to **APIs & Services → OAuth consent screen**:
+   - Add scopes: `userinfo.email`, `userinfo.profile`, and `https://www.googleapis.com/auth/drive.file` *(per-file access to `KH-Cloud-Backups` folder only)*.
+3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID (Web application)**:
+   - **Authorized JavaScript origins:**
+     - `https://auth.yourdomain.com`
+     - `https://cloud.yourdomain.com`
+   - **Authorized redirect URIs:**
+     - `https://auth.yourdomain.com/auth/callback/google` *(User Sign-In)*
+     - `https://cloud.yourdomain.com/auth/callback/google` *(Dashboard Linking)*
+     - `https://api.yourdomain.com/api/backups/google-drive/callback` *(Google Drive Backups)*
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+
+### 2. GitHub OAuth App (User Sign-In)
+
+1. Open **GitHub → Settings → Developer settings → OAuth Apps → New OAuth App**:
+   - **Homepage URL:** `https://cloud.yourdomain.com`
+   - **Authorization callback URL:** `https://auth.yourdomain.com/auth/callback/github` *(also add `https://cloud.yourdomain.com/auth/callback/github` if linking from dashboard)*
+2. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `.env`.
+
+### 3. GitHub App (GitOps, Branches, Dockerfile Detection, Issues & Release Backups)
+
+1. Open **GitHub → Settings → Developer settings → GitHub Apps → New GitHub App**:
+   - **Homepage URL:** `https://cloud.yourdomain.com`
+   - **Callback / Setup URL:** `https://cloud.yourdomain.com` *(check **Redirect on update**)*
+   - **Webhook URL:** `https://api.yourdomain.com/api/github/webhook`
+   - **Webhook Secret:** Set a random string and put it in `GITHUB_APP_WEBHOOK_SECRET`.
+2. Under **Permissions & events → Repository permissions**:
+   - **Contents:** `Read and write` *(Read for cloning, branch listing, and Dockerfile detection; Write for GitHub Release backups)*
+   - **Issues:** `Read and write` *(Allows KH Cloud & AI Deploy Assistant to open GitHub issues on branches)*
+   - **Metadata:** `Read-only` *(Required)*
+3. Under **Subscribe to events**, check **Push**.
+4. Generate a **Private Key** (`.pem`), escape newlines as `\n`, and set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, and `GITHUB_APP_WEBHOOK_SECRET` in `.env`.
 
 ## Endpoints
 

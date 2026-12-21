@@ -99,6 +99,8 @@ model Team {
   mailDomains         MailDomain[]
   mailApiKeys         MailApiKey[]
   mailLogs            MailLog[]
+  backupDestinations  TeamBackupDestination[]
+  backupSnapshots     TeamBackupSnapshot[]
 }
 
 enum TeamRole {
@@ -523,5 +525,48 @@ model MailLog {
   @@index([teamId, createdAt])
   @@index([status])
   @@map("mail_log")
+}
+
+// --- Zero-VPS-Storage Per-Team Backup & Recovery Schema ---
+
+model TeamBackupDestination {
+  id               String   @id @default(uuid())
+  teamId           String
+  team             Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  provider         String   // GOOGLE_DRIVE | GITHUB_RELEASE | S3
+  label            String?
+  configEncrypted  String
+  enabled          Boolean  @default(true)
+  scheduleEnabled  Boolean  @default(true)
+  scheduleInterval String   @default("daily") // daily | weekly | manual
+  retentionCount   Int      @default(7)
+  lastBackupAt     DateTime?
+  lastStatus       String?  // SUCCESS | FAILED
+  lastError        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  snapshots        TeamBackupSnapshot[]
+
+  @@unique([teamId, provider])
+  @@index([teamId])
+}
+
+model TeamBackupSnapshot {
+  id            String                @id @default(uuid())
+  teamId        String
+  team          Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  destinationId String
+  destination   TeamBackupDestination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  provider      String                // GOOGLE_DRIVE | GITHUB_RELEASE | S3
+  filename      String
+  remoteFileId  String
+  remoteUrl     String?
+  sizeBytes     Int                   @default(0)
+  includes      String                @default("projects,envVars,databases")
+  status        String                @default("SUCCESS")
+  createdAt     DateTime              @default(now())
+
+  @@index([teamId, createdAt])
 }
 
