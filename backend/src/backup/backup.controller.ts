@@ -167,6 +167,7 @@ export class BackupController {
       teamId: string;
       projectIds?: string[];
       databaseIds?: string[];
+      edgeFunctionIds?: string[];
       bucketNames?: string[];
       s3Files?: { bucketName: string; key: string }[];
     },
@@ -175,6 +176,7 @@ export class BackupController {
     return this.teamBackupService.restoreSnapshot(req.user.id, body.teamId, id, {
       projectIds: body.projectIds,
       databaseIds: body.databaseIds,
+      edgeFunctionIds: body.edgeFunctionIds,
       bucketNames: body.bucketNames,
       s3Files: body.s3Files,
     });

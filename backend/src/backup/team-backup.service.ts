@@ -622,6 +622,8 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
         },
         databases: true,
         buckets: true,
+        edgeFunctions: true,
+        mailDomains: true,
       },
     });
     if (!team) throw new NotFoundException('Team not found.');
@@ -803,6 +805,14 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
         port: d.port,
       })),
       dbDumps,
+      edgeFunctions: (team.edgeFunctions || []).map((fn) => ({
+        id: fn.id,
+        name: fn.name,
+        slug: fn.slug,
+        code: fn.code,
+        envVars: fn.envVars,
+      })),
+      mailDomains: (team.mailDomains || []).map((m) => ({ domain: m.domain })),
       s3Buckets: (team.buckets || []).map((b) => ({ name: b.name, isPublic: b.isPublic })),
       s3Objects,
     };
@@ -815,6 +825,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
     const includesList = ['projects', 'envVars'];
     if (team.databases.length > 0) includesList.push('databases');
     if (Object.keys(dbDumps).length > 0) includesList.push('dbDumps');
+    if ((team.edgeFunctions || []).length > 0) includesList.push('edgeFunctions');
     if (s3Objects.length > 0) includesList.push(`s3Files(${s3Objects.length})`);
 
     return { filename, encryptedBuffer, includes: includesList.join(',') };
@@ -1047,10 +1058,20 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    const edgeFunctions = Array.isArray(data.edgeFunctions)
+      ? data.edgeFunctions.map((fn: any) => ({
+          id: fn.id,
+          name: fn.name,
+          slug: fn.slug,
+          codeLength: typeof fn.code === 'string' ? fn.code.length : 0,
+        }))
+      : [];
+
     return {
       createdAt: data.createdAt,
       projects,
       databases,
+      edgeFunctions,
       s3Buckets: Array.from(bucketMap.values()),
     };
   }
@@ -1062,6 +1083,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
     options?: {
       projectIds?: string[];
       databaseIds?: string[];
+      edgeFunctionIds?: string[];
       bucketNames?: string[];
       s3Files?: { bucketName: string; key: string }[];
     },
@@ -1073,6 +1095,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
       options &&
         (options.projectIds !== undefined ||
           options.databaseIds !== undefined ||
+          options.edgeFunctionIds !== undefined ||
           options.bucketNames !== undefined ||
           options.s3Files !== undefined),
     );
@@ -1273,23 +1296,79 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // Selective or full S3 bucket / individual file restore
+    // Selective or full Edge Function code restore
+    let restoredEdgeFnCount = 0;
+    if (Array.isArray(data.edgeFunctions)) {
+      for (const fn of data.edgeFunctions) {
+        if (selectiveMode && (!options?.edgeFunctionIds || !options.edgeFunctionIds.includes(fn.id))) {
+          continue;
+        }
+        try {
+          await this.prisma.edgeFunction.upsert({
+            where: { teamId_slug: { teamId, slug: fn.slug } },
+            update: { name: fn.name, code: fn.code, envVars: fn.envVars || '{}' },
+            create: {
+              teamId,
+              name: fn.name,
+              slug: fn.slug,
+              code: fn.code,
+              envVars: fn.envVars || '{}',
+            },
+          });
+          restoredEdgeFnCount++;
+        } catch (err: any) {
+          this.logger.warn(`Could not restore Edge Function ${fn.name}: ${err.message}`);
+        }
+      }
+    }
+
+    // Selective or full S3 bucket / individual file restore (re-creates bucket if accidentally deleted)
     let restoredS3Count = 0;
     const minio = this.getInternalMinioClient();
-    if (minio && Array.isArray(data.s3Objects) && data.s3Objects.length > 0) {
-      const teamBuckets = await this.prisma.bucket.findMany({ where: { teamId } });
-      const selectedBucketSet = new Set(options?.bucketNames || []);
-      const selectedFileSet = new Set(
-        (options?.s3Files || []).map((f) => `${f.bucketName}::${f.key}`),
-      );
+    const teamBuckets: { id: string; teamId: string; name: string }[] = await this.prisma.bucket.findMany({
+      where: { teamId },
+      select: { id: true, teamId: true, name: true },
+    });
+    const selectedBucketSet = new Set(options?.bucketNames || []);
+    const selectedFileSet = new Set(
+      (options?.s3Files || []).map((f) => `${f.bucketName}::${f.key}`),
+    );
 
+    const ensureTeamBucket = async (bucketName: string) => {
+      let target = teamBuckets.find((b) => b.name === bucketName);
+      if (!target) {
+        const snapMeta = Array.isArray(data.s3Buckets)
+          ? data.s3Buckets.find((b: any) => b.name === bucketName)
+          : null;
+        try {
+          const created = await this.storage.createBucket(bucketName, Boolean(snapMeta?.isPublic), teamId);
+          target = { id: created.id, teamId: created.teamId, name: created.name };
+          teamBuckets.push(target);
+        } catch (err: any) {
+          this.logger.warn(`Could not recreate bucket ${bucketName}: ${err.message}`);
+          return null;
+        }
+      }
+      return target;
+    };
+
+    // Ensure selected (even empty) buckets exist
+    if (Array.isArray(data.s3Buckets)) {
+      for (const b of data.s3Buckets) {
+        if (!selectiveMode || selectedBucketSet.has(b.name)) {
+          await ensureTeamBucket(b.name);
+        }
+      }
+    }
+
+    if (minio && Array.isArray(data.s3Objects) && data.s3Objects.length > 0) {
       for (const obj of data.s3Objects) {
         if (selectiveMode) {
           const inBucket = selectedBucketSet.has(obj.bucketName);
           const isSpecificFile = selectedFileSet.has(`${obj.bucketName}::${obj.key}`);
           if (!inBucket && !isSpecificFile) continue;
         }
-        const targetBucket = teamBuckets.find((b) => b.name === obj.bucketName);
+        const targetBucket = await ensureTeamBucket(obj.bucketName);
         if (!targetBucket || !obj.dataBase64) continue;
         try {
           const physicalBucket = this.storage.getPhysicalBucketName(targetBucket);
@@ -1314,6 +1393,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
       restoredEnvCount,
       restoredDbCount,
       databasesRestored,
+      restoredEdgeFnCount,
       restoredS3Count,
       dbDumpsIncluded: Object.keys(data.dbDumps || {}).length,
     };
