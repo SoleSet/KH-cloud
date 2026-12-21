@@ -12,6 +12,8 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import { SignJWT, jwtVerify } from 'jose';
 import Redis from 'ioredis';
+import { Client as PgClient } from 'pg';
+import * as mysql from 'mysql2/promise';
 import {
   S3Client,
   PutObjectCommand,
@@ -105,7 +107,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
 
   async getTeamBackupOverview(userId: string, teamId: string) {
     if (!teamId) throw new BadRequestException('teamId is required.');
-    await this.rbac.verifyTeamRole(userId, teamId, 'VIEWER');
+    await this.rbac.verifyTeamRole(userId, teamId, 'ADMIN');
 
     const [destinations, snapshots] = await Promise.all([
       (this.prisma as any).teamBackupDestination.findMany({
@@ -624,36 +626,99 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
     });
     if (!team) throw new NotFoundException('Team not found.');
 
+    const isProd = process.env.NODE_ENV === 'production';
     const dbDumps: Record<string, { type: string; format: string; data: string }> = {};
     for (const db of team.databases) {
-      if (!db.host || !db.dbName) continue;
+      if (!db.dbName) continue;
       try {
-        if (db.type === 'POSTGRESQL' && db.username) {
-          const { stdout } = await execAsync(
-            `PGPASSWORD="${db.password || ''}" pg_dump -h "${db.host}" -p ${db.port} -U "${db.username}" "${db.dbName}"`,
-            { maxBuffer: 25 * 1024 * 1024, timeout: 30000 },
-          );
-          if (stdout) dbDumps[db.id] = { type: 'POSTGRESQL', format: 'sql', data: stdout };
-        } else if (db.type === 'MYSQL' && db.username) {
-          const { stdout } = await execAsync(
-            `mysqldump -h "${db.host}" -P ${db.port} -u"${db.username}" -p"${db.password || ''}" "${db.dbName}"`,
-            { maxBuffer: 25 * 1024 * 1024, timeout: 30000 },
-          );
-          if (stdout) dbDumps[db.id] = { type: 'MYSQL', format: 'sql', data: stdout };
+        if (db.type === 'POSTGRESQL') {
+          const pgUser = db.username || process.env.POSTGRES_USER || 'khclouduser';
+          const pgPass = db.password || process.env.POSTGRES_PASSWORD || '';
+          try {
+            const { stdout } = await execAsync(
+              `docker exec -e PGPASSWORD="${pgPass}" kh-cloud-postgres pg_dump -U "${pgUser}" "${db.dbName}"`,
+              { maxBuffer: 25 * 1024 * 1024, timeout: 30000 },
+            );
+            if (stdout) {
+              dbDumps[db.id] = { type: 'POSTGRESQL', format: 'sql', data: stdout };
+              continue;
+            }
+          } catch {
+            // Fallback to pure Node.js pg export
+          }
+          const pgHost = isProd ? 'postgres' : (process.env.POSTGRES_HOST || db.host || 'localhost');
+          const client = new PgClient({
+            host: pgHost,
+            port: isProd ? 5432 : db.port,
+            user: pgUser,
+            password: pgPass,
+            database: db.dbName,
+            connectionTimeoutMillis: 5000,
+          });
+          await client.connect();
+          try {
+            const tablesRes = await client.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`);
+            const tableData: Record<string, any[]> = {};
+            for (const row of tablesRes.rows) {
+              const tName = String(row.tablename).replace(/"/g, '""');
+              const rowsRes = await client.query(`SELECT * FROM "${tName}" LIMIT 50000`);
+              tableData[row.tablename] = rowsRes.rows;
+            }
+            dbDumps[db.id] = { type: 'POSTGRESQL', format: 'json-tables', data: JSON.stringify(tableData) };
+          } finally {
+            await client.end().catch(() => {});
+          }
+        } else if (db.type === 'MYSQL') {
+          const myUser = db.username || 'root';
+          const myPass = db.password || process.env.MYSQL_ROOT_PASSWORD || '';
+          try {
+            const { stdout } = await execAsync(
+              `docker exec kh-cloud-mysql mysqldump -u"${myUser}" -p"${myPass}" "${db.dbName}"`,
+              { maxBuffer: 25 * 1024 * 1024, timeout: 30000 },
+            );
+            if (stdout) {
+              dbDumps[db.id] = { type: 'MYSQL', format: 'sql', data: stdout };
+              continue;
+            }
+          } catch {
+            // Fallback to pure Node.js mysql2 export
+          }
+          const myHost = isProd ? 'mysql' : (process.env.MYSQL_HOST || db.host || 'localhost');
+          const conn = await mysql.createConnection({
+            host: myHost,
+            port: isProd ? 3306 : db.port,
+            user: myUser,
+            password: myPass,
+            database: db.dbName,
+            connectTimeout: 5000,
+          });
+          try {
+            const [tables] = await conn.query('SHOW TABLES');
+            const tableData: Record<string, any[]> = {};
+            for (const row of tables as any[]) {
+              const tName = String(Object.values(row)[0]);
+              const [rows] = await conn.query(`SELECT * FROM \`${tName.replace(/`/g, '``')}\` LIMIT 50000`);
+              tableData[tName] = rows as any[];
+            }
+            dbDumps[db.id] = { type: 'MYSQL', format: 'json-tables', data: JSON.stringify(tableData) };
+          } finally {
+            await conn.end().catch(() => {});
+          }
         } else if (db.type === 'MONGODB') {
           const authPart = db.username
             ? `${encodeURIComponent(db.username)}:${encodeURIComponent(db.password || '')}@`
             : '';
-          const uri = `mongodb://${authPart}${db.host}:${db.port}/${db.dbName}?authSource=${db.dbName}`;
+          const uri = `mongodb://${authPart}127.0.0.1:27017/${db.dbName}?authSource=${db.dbName}`;
           const { stdout } = await execAsync(
-            `mongodump --uri="${uri}" --archive --gzip | base64 -w 0`,
+            `docker exec kh-cloud-mongodb sh -c "mongodump --uri='${uri}' --archive --gzip | base64 | tr -d '\\n'"`,
             { maxBuffer: 25 * 1024 * 1024, timeout: 30000 },
           );
           if (stdout) dbDumps[db.id] = { type: 'MONGODB', format: 'archive-gz-base64', data: stdout.trim() };
         } else if (db.type === 'REDIS') {
+          const redisHost = isProd ? 'redis' : (process.env.REDIS_HOST || db.host || 'localhost');
           const client = new Redis({
-            host: db.host,
-            port: db.port,
+            host: redisHost,
+            port: isProd ? 6379 : db.port,
             password: db.password || undefined,
             connectTimeout: 5000,
             maxRetriesPerRequest: 1,
@@ -757,7 +822,7 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
 
   async runTeamBackup(userId: string | null, teamId: string, destinationId?: string) {
     if (userId) {
-      await this.rbac.verifyTeamRole(userId, teamId, 'DEVELOPER');
+      await this.rbac.verifyTeamRole(userId, teamId, 'ADMIN');
     }
 
     const destinations = await (this.prisma as any).teamBackupDestination.findMany({
@@ -1062,14 +1127,16 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
         try {
           const dumpFormat = typeof dump === 'string' ? 'sql' : dump.format;
           const dumpData = typeof dump === 'string' ? dump : dump.data;
+          const isProd = process.env.NODE_ENV === 'production';
 
-          if (targetDb.type === 'POSTGRESQL' && dumpFormat === 'sql' && targetDb.username) {
+          if (targetDb.type === 'POSTGRESQL' && dumpFormat === 'sql') {
+            const pgUser = targetDb.username || process.env.POSTGRES_USER || 'khclouduser';
+            const pgPass = targetDb.password || process.env.POSTGRES_PASSWORD || '';
             const { spawn } = await import('child_process');
             await new Promise<void>((resolve, reject) => {
               const child = spawn(
-                'psql',
-                ['-h', targetDb.host, '-p', String(targetDb.port), '-U', targetDb.username!, targetDb.dbName!],
-                { env: { ...process.env, PGPASSWORD: targetDb.password || '' } },
+                'docker',
+                ['exec', '-i', '-e', `PGPASSWORD=${pgPass}`, 'kh-cloud-postgres', 'psql', '-U', pgUser, targetDb.dbName!],
               );
               child.stdin.write(dumpData);
               child.stdin.end();
@@ -1078,16 +1145,47 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
             });
             restoredDbCount++;
             databasesRestored.push(targetDb.name);
-          } else if (targetDb.type === 'MYSQL' && dumpFormat === 'sql' && targetDb.username) {
+          } else if (targetDb.type === 'POSTGRESQL' && dumpFormat === 'json-tables') {
+            const tableData = JSON.parse(dumpData) as Record<string, any[]>;
+            const pgHost = isProd ? 'postgres' : (process.env.POSTGRES_HOST || targetDb.host || 'localhost');
+            const client = new PgClient({
+              host: pgHost,
+              port: isProd ? 5432 : targetDb.port,
+              user: targetDb.username || process.env.POSTGRES_USER || 'khclouduser',
+              password: targetDb.password || process.env.POSTGRES_PASSWORD || '',
+              database: targetDb.dbName!,
+            });
+            await client.connect();
+            try {
+              for (const [tName, rows] of Object.entries(tableData)) {
+                for (const row of rows) {
+                  const cols = Object.keys(row);
+                  if (cols.length === 0) continue;
+                  const colSql = cols.map((c) => `"${c.replace(/"/g, '""')}"`).join(', ');
+                  const valSql = cols.map((_, idx) => `$${idx + 1}`).join(', ');
+                  await client.query(
+                    `INSERT INTO "${tName.replace(/"/g, '""')}" (${colSql}) VALUES (${valSql}) ON CONFLICT DO NOTHING`,
+                    cols.map((c) => row[c]),
+                  );
+                }
+              }
+            } finally {
+              await client.end().catch(() => {});
+            }
+            restoredDbCount++;
+            databasesRestored.push(targetDb.name);
+          } else if (targetDb.type === 'MYSQL' && dumpFormat === 'sql') {
+            const myUser = targetDb.username || 'root';
+            const myPass = targetDb.password || process.env.MYSQL_ROOT_PASSWORD || '';
             const { spawn } = await import('child_process');
             await new Promise<void>((resolve, reject) => {
-              const child = spawn('mysql', [
-                '-h',
-                targetDb.host,
-                '-P',
-                String(targetDb.port),
-                `-u${targetDb.username}`,
-                `-p${targetDb.password || ''}`,
+              const child = spawn('docker', [
+                'exec',
+                '-i',
+                'kh-cloud-mysql',
+                'mysql',
+                `-u${myUser}`,
+                `-p${myPass}`,
                 targetDb.dbName!,
               ]);
               child.stdin.write(dumpData);
@@ -1097,14 +1195,51 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
             });
             restoredDbCount++;
             databasesRestored.push(targetDb.name);
+          } else if (targetDb.type === 'MYSQL' && dumpFormat === 'json-tables') {
+            const tableData = JSON.parse(dumpData) as Record<string, any[]>;
+            const myHost = isProd ? 'mysql' : (process.env.MYSQL_HOST || targetDb.host || 'localhost');
+            const conn = await mysql.createConnection({
+              host: myHost,
+              port: isProd ? 3306 : targetDb.port,
+              user: targetDb.username || 'root',
+              password: targetDb.password || process.env.MYSQL_ROOT_PASSWORD || '',
+              database: targetDb.dbName!,
+            });
+            try {
+              for (const [tName, rows] of Object.entries(tableData)) {
+                for (const row of rows) {
+                  const cols = Object.keys(row);
+                  if (cols.length === 0) continue;
+                  const colSql = cols.map((c) => `\`${c.replace(/`/g, '``')}\``).join(', ');
+                  const valSql = cols.map(() => '?').join(', ');
+                  await conn.query(
+                    `INSERT IGNORE INTO \`${tName.replace(/`/g, '``')}\` (${colSql}) VALUES (${valSql})`,
+                    cols.map((c) => row[c]),
+                  );
+                }
+              }
+            } finally {
+              await conn.end().catch(() => {});
+            }
+            restoredDbCount++;
+            databasesRestored.push(targetDb.name);
           } else if (targetDb.type === 'MONGODB' && dumpFormat === 'archive-gz-base64') {
             const authPart = targetDb.username
               ? `${encodeURIComponent(targetDb.username)}:${encodeURIComponent(targetDb.password || '')}@`
               : '';
-            const uri = `mongodb://${authPart}${targetDb.host}:${targetDb.port}/${targetDb.dbName}?authSource=${targetDb.dbName}`;
+            const uri = `mongodb://${authPart}127.0.0.1:27017/${targetDb.dbName}?authSource=${targetDb.dbName}`;
             const { spawn } = await import('child_process');
             await new Promise<void>((resolve, reject) => {
-              const child = spawn('mongorestore', [`--uri=${uri}`, '--archive', '--gzip', '--drop']);
+              const child = spawn('docker', [
+                'exec',
+                '-i',
+                'kh-cloud-mongodb',
+                'mongorestore',
+                `--uri=${uri}`,
+                '--archive',
+                '--gzip',
+                '--drop',
+              ]);
               child.stdin.write(Buffer.from(dumpData, 'base64'));
               child.stdin.end();
               child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`mongorestore exited ${code}`))));
@@ -1114,9 +1249,10 @@ export class TeamBackupService implements OnModuleInit, OnModuleDestroy {
             databasesRestored.push(targetDb.name);
           } else if (targetDb.type === 'REDIS' && dumpFormat === 'json') {
             const entries = JSON.parse(dumpData) as Record<string, string | null>;
+            const redisHost = isProd ? 'redis' : (process.env.REDIS_HOST || targetDb.host || 'localhost');
             const client = new Redis({
-              host: targetDb.host,
-              port: targetDb.port,
+              host: redisHost,
+              port: isProd ? 6379 : targetDb.port,
               password: targetDb.password || undefined,
               connectTimeout: 5000,
               maxRetriesPerRequest: 1,
