@@ -313,7 +313,12 @@ export class AiService {
 
     const baseUrl =
       (process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
-    const model = process.env.NVIDIA_NIM_MODEL || 'meta/llama-3.1-70b-instruct';
+    const model = process.env.NVIDIA_NIM_MODEL?.trim();
+    if (!model) {
+      throw new ServiceUnavailableException(
+        'AI Assistant is not configured yet. Please set NVIDIA_NIM_MODEL in the server environment.',
+      );
+    }
 
     const contextLine = context?.activeTab
       ? `User UI context: activeTab="${context.activeTab}"${context.selectedProjectId ? `, selectedProjectId="${context.selectedProjectId}"` : ''}${context.selectedBucketId ? `, selectedBucketId="${context.selectedBucketId}"` : ''}.`
@@ -867,10 +872,11 @@ export class AiService {
     // Optionally enrich with NVIDIA NIM summary if API key is configured
     let aiSummary = `Detected ${framework} project on port ${port}.`;
     const apiKey = process.env.NVIDIA_NIM_API_KEY;
-    if (apiKey && fileNames.length > 0) {
+    const repoAnalysisModel = process.env.NVIDIA_NIM_MODEL?.trim();
+    if (apiKey && repoAnalysisModel && fileNames.length > 0) {
       try {
         const baseUrl = (process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
-        const model = process.env.NVIDIA_NIM_MODEL || 'meta/llama-3.1-70b-instruct';
+        const model = repoAnalysisModel;
         const nimRes = await axios.post(
           `${baseUrl}/chat/completions`,
           {
