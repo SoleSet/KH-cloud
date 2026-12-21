@@ -1748,6 +1748,76 @@ export class AppController {
     };
   }
 
+  private async resolveUserInstallationForRepo(userId: string, repo: string): Promise<string> {
+    const cleanRepo = (repo || '').trim();
+    if (!cleanRepo || !cleanRepo.includes('/')) {
+      throw new BadRequestException('repo must be in owner/repo format.');
+    }
+    const userInstalls = await this.reconcileUserGithubInstallations(userId);
+    if (userInstalls.length === 0) {
+      throw new BadRequestException('No connected GitHub App installation found for your account.');
+    }
+    const owner = cleanRepo.split('/')[0].toLowerCase();
+    const matched = userInstalls.find((i) => i.accountLogin?.toLowerCase() === owner) || userInstalls[0];
+    return matched.installationId;
+  }
+
+  @Get('github-app/branches')
+  async getGithubRepoBranches(
+    @Query('repo') repo: string,
+    @Req() req?: express.Request,
+  ) {
+    const userId = (req as any).user.id as string;
+    const installationId = await this.resolveUserInstallationForRepo(userId, repo);
+    const branches = await this.githubApp.listRepoBranches(installationId, repo.trim());
+    return { repo: repo.trim(), branches };
+  }
+
+  @Get('github-app/dockerfile')
+  async getGithubRepoDockerfile(
+    @Query('repo') repo: string,
+    @Query('branch') branch?: string,
+    @Query('rootDir') rootDir?: string,
+    @Req() req?: express.Request,
+  ) {
+    const userId = (req as any).user.id as string;
+    const installationId = await this.resolveUserInstallationForRepo(userId, repo);
+    return this.githubApp.inspectRepoDockerfile(
+      installationId,
+      repo.trim(),
+      branch?.trim() || 'main',
+      rootDir?.trim() || '',
+    );
+  }
+
+  @Post('github-app/issues')
+  async createGithubRepoIssue(
+    @Body()
+    body: {
+      repo: string;
+      branch?: string;
+      title: string;
+      body: string;
+      labels?: string[];
+    },
+    @Req() req?: express.Request,
+  ) {
+    const userId = (req as any).user.id as string;
+    if (!body?.repo || !body?.title || !body?.body) {
+      throw new BadRequestException('repo, title, and body are required.');
+    }
+    const installationId = await this.resolveUserInstallationForRepo(userId, body.repo);
+    const branchNote = body.branch
+      ? `\n\n---\n*Target Branch:* \`${body.branch}\` · *Created via KH Cloud*`
+      : '\n\n---\n*Created via KH Cloud*';
+    const fullBody = body.body.includes('Target Branch:') ? body.body : `${body.body}${branchNote}`;
+    return this.githubApp.createIssue(installationId, body.repo.trim(), {
+      title: body.title.trim(),
+      body: fullBody,
+      labels: body.labels,
+    });
+  }
+
   @Get('github-app/installation')
   async getGithubAppInstallation(@Query('teamId') teamId: string, @Req() req?: express.Request) {
     const userId = (req as any).user.id as string;

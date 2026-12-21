@@ -296,6 +296,116 @@ export class GithubAppService {
     }
   }
 
+  async listRepoBranches(
+    installationId: string,
+    repo: string,
+  ): Promise<{ name: string; protected: boolean }[]> {
+    const token = await this.getInstallationToken(installationId);
+    const res = await fetch(`https://api.github.com/repos/${repo}/branches?per_page=100`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'KH-Cloud-Backend',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Failed to list branches for ${repo}: ${res.status} ${text}`);
+    }
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+    return data.map((b: any) => ({
+      name: String(b.name),
+      protected: Boolean(b.protected),
+    }));
+  }
+
+  async inspectRepoDockerfile(
+    installationId: string,
+    repo: string,
+    branch?: string,
+    rootDir?: string,
+  ): Promise<{
+    hasDockerfile: boolean;
+    hasDockerignore: boolean;
+    exposedPort?: number;
+    dockerfilePath: string;
+    dockerfileContent?: string;
+  }> {
+    const cleanRoot = (rootDir || '').trim().replace(/^\/|\/$/g, '');
+    const files = await this.fetchRepoContents(installationId, repo, cleanRoot, branch);
+    const dockerfileItem = files.find((f: any) => f.name === 'Dockerfile');
+    const hasDockerignore = files.some((f: any) => f.name === '.dockerignore');
+    const dockerfilePath = cleanRoot ? `${cleanRoot}/Dockerfile` : 'Dockerfile';
+
+    if (!dockerfileItem) {
+      return {
+        hasDockerfile: false,
+        hasDockerignore,
+        dockerfilePath,
+      };
+    }
+
+    let dockerfileContent: string | undefined;
+    let exposedPort: number | undefined;
+    if (dockerfileItem.download_url) {
+      const content = await this.fetchFileContent(installationId, dockerfileItem.download_url);
+      if (content) {
+        dockerfileContent = content.slice(0, 6000);
+        const exposeMatch = content.match(/^\s*EXPOSE\s+(\d{2,5})/im);
+        if (exposeMatch) {
+          const parsed = Number(exposeMatch[1]);
+          if (Number.isFinite(parsed) && parsed > 0 && parsed <= 65535) {
+            exposedPort = parsed;
+          }
+        }
+      }
+    }
+
+    return {
+      hasDockerfile: true,
+      hasDockerignore,
+      exposedPort,
+      dockerfilePath,
+      dockerfileContent,
+    };
+  }
+
+  async createIssue(
+    installationId: string,
+    repo: string,
+    params: { title: string; body: string; labels?: string[] },
+  ): Promise<{ number: number; title: string; htmlUrl: string; state: string }> {
+    const token = await this.getInstallationToken(installationId);
+    const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'KH-Cloud-Backend',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({
+        title: params.title,
+        body: params.body,
+        ...(params.labels && params.labels.length > 0 ? { labels: params.labels } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Failed to create GitHub issue on ${repo}: ${res.status} ${text}`);
+    }
+    const data = await res.json();
+    return {
+      number: data.number,
+      title: data.title,
+      htmlUrl: data.html_url,
+      state: data.state,
+    };
+  }
+
   verifyWebhookSignature(rawBody: Buffer | string, signatureHeader: string): boolean {
     if (!this.webhookSecret) {
       this.logger.error('GITHUB_APP_WEBHOOK_SECRET not set - rejecting webhook payload.');

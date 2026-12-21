@@ -259,6 +259,149 @@ export default function ProjectsTab() {
   const [aiRepoAnalysis, setAiRepoAnalysis] = useState<any>(null);
   const [buildSettingsOpen, setBuildSettingsOpen] = useState(true);
 
+  // Branch & Dockerfile inspection states
+  const [repoBranches, setRepoBranches] = useState<{ name: string; protected: boolean }[]>([]);
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  const [dockerfileInfo, setDockerfileInfo] = useState<{
+    hasDockerfile: boolean;
+    hasDockerignore?: boolean;
+    exposedPort?: number;
+    dockerfilePath?: string;
+  } | null>(null);
+  const [dockerfileChecking, setDockerfileChecking] = useState(false);
+  const [wizardBranches, setWizardBranches] = useState<{ name: string; protected: boolean }[]>([]);
+  const [wizardBranchesLoading, setWizardBranchesLoading] = useState(false);
+  const [wizardDockerfileInfo, setWizardDockerfileInfo] = useState<{
+    hasDockerfile: boolean;
+    hasDockerignore?: boolean;
+    exposedPort?: number;
+    dockerfilePath?: string;
+  } | null>(null);
+  const [issueModalOpen, setIssueModalOpen] = useState(false);
+  const [issueTitle, setIssueTitle] = useState('');
+  const [issueBody, setIssueBody] = useState('');
+  const [creatingIssue, setCreatingIssue] = useState(false);
+  const [createdIssue, setCreatedIssue] = useState<{ number: number; title: string; htmlUrl: string } | null>(null);
+
+  // Fetch branches for active project repo
+  useEffect(() => {
+    const repo = projectDetails?.githubRepo;
+    if (!repo || !repo.includes('/')) {
+      setRepoBranches([]);
+      return;
+    }
+    let cancelled = false;
+    setBranchesLoading(true);
+    apiRequest(`/github-app/branches?repo=${encodeURIComponent(repo)}`)
+      .then((res) => {
+        if (!cancelled) setRepoBranches(Array.isArray(res?.branches) ? res.branches : []);
+      })
+      .catch(() => {
+        if (!cancelled) setRepoBranches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setBranchesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectDetails?.githubRepo]);
+
+  // Check Dockerfile presence for active project repo + branch
+  useEffect(() => {
+    const repo = projectDetails?.githubRepo;
+    if (!repo || !repo.includes('/')) {
+      setDockerfileInfo(null);
+      return;
+    }
+    const branch = editBranch || projectDetails?.githubBranch || 'main';
+    const rDir = editRootDir ?? projectDetails?.rootDirectory ?? '';
+    let cancelled = false;
+    setDockerfileChecking(true);
+    apiRequest(
+      `/github-app/dockerfile?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}&rootDir=${encodeURIComponent(rDir)}`,
+    )
+      .then((res) => {
+        if (!cancelled) setDockerfileInfo(res);
+      })
+      .catch(() => {
+        if (!cancelled) setDockerfileInfo(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDockerfileChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectDetails?.githubRepo, projectDetails?.githubBranch, projectDetails?.rootDirectory, editBranch, editRootDir]);
+
+  // Fetch branches & Dockerfile status in New Project Wizard Step 2
+  useEffect(() => {
+    if (!wizardOpen || wizardStep !== 2 || !selectedRepo || !selectedRepo.includes('/')) return;
+    let cancelled = false;
+    setWizardBranchesLoading(true);
+    apiRequest(`/github-app/branches?repo=${encodeURIComponent(selectedRepo)}`)
+      .then((res) => {
+        if (!cancelled) setWizardBranches(Array.isArray(res?.branches) ? res.branches : []);
+      })
+      .catch(() => {
+        if (!cancelled) setWizardBranches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setWizardBranchesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wizardOpen, wizardStep, selectedRepo]);
+
+  useEffect(() => {
+    if (!wizardOpen || wizardStep !== 2 || !selectedRepo || !selectedRepo.includes('/')) return;
+    let cancelled = false;
+    apiRequest(
+      `/github-app/dockerfile?repo=${encodeURIComponent(selectedRepo)}&branch=${encodeURIComponent(selectedBranch || 'main')}&rootDir=${encodeURIComponent(rootDir || '')}`,
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setWizardDockerfileInfo(res);
+          if (res?.hasDockerfile && res?.exposedPort) {
+            setPort(res.exposedPort);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setWizardDockerfileInfo(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wizardOpen, wizardStep, selectedRepo, selectedBranch, rootDir]);
+
+  const handleCreateGithubIssue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!projectDetails?.githubRepo || !issueTitle.trim() || !issueBody.trim()) return;
+    setCreatingIssue(true);
+    try {
+      const res = await apiRequest('/github-app/issues', {
+        method: 'POST',
+        body: JSON.stringify({
+          repo: projectDetails.githubRepo,
+          branch: editBranch || projectDetails.githubBranch || 'main',
+          title: issueTitle.trim(),
+          body: issueBody.trim(),
+        }),
+      });
+      setCreatedIssue(res);
+      setIssueModalOpen(false);
+      setIssueTitle('');
+      setIssueBody('');
+    } catch (err: any) {
+      alert({ title: 'GitHub Issue Error', message: err.message || 'Could not create GitHub issue.', type: 'error' });
+    } finally {
+      setCreatingIssue(false);
+    }
+  };
+
   // Env vars UI state
   const [envSaving, setEnvSaving] = useState(false);
   const [envSaved, setEnvSaved] = useState(false);
@@ -2172,7 +2315,17 @@ export default function ProjectsTab() {
                       </div>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[#6B7280]">Production Branch</span>
-                        <code className="cf-code text-[11px]">{projectDetails?.branch || 'main'}</code>
+                        <code className="cf-code text-[11px]">{projectDetails?.githubBranch || projectDetails?.branch || 'main'}</code>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6B7280]">Build Method</span>
+                        {dockerfileInfo?.hasDockerfile || projectDetails?.deployments?.[0]?.buildLogs?.includes('Dockerfile detected') ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+                            Dockerfile
+                          </span>
+                        ) : (
+                          <span className="text-[12px] font-medium text-[#4A5568]">Auto-Build</span>
+                        )}
                       </div>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[#6B7280]">Runtime Port</span>
@@ -3105,24 +3258,146 @@ export default function ProjectsTab() {
               {detailsTab === 'settings' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1200px' }}>
                   <form onSubmit={handleSaveSettings} style={{ backgroundColor: '#ffffff', border: '1px solid #e2e5e9', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>Project Configuration</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-                      {[
-                        { label: 'Project Name', value: editName, setter: setEditName, type: 'text', required: true, mono: false, placeholder: 'my-project' },
-                        { label: 'Git Branch', value: editBranch, setter: setEditBranch, type: 'text', required: true, mono: true, placeholder: 'main' },
-                        { label: 'Root Directory', value: editRootDir, setter: setEditRootDir, type: 'text', required: false, mono: true, placeholder: 'e.g. frontend' },
-                        { label: 'Target Port', value: String(editPort), setter: (v: string) => setEditPort(parseInt(v)), type: 'number', required: true, mono: true, placeholder: '3000' },
-                        { label: 'Install Command', value: editInstallCmd, setter: setEditInstallCmd, type: 'text', required: true, mono: true, placeholder: 'npm install' },
-                        { label: 'Build Command', value: editBuildCmd, setter: setEditBuildCmd, type: 'text', required: true, mono: true, placeholder: 'npm run build' },
-                        { label: 'Start Command', value: editStartCmd, setter: setEditStartCmd, type: 'text', required: true, mono: true, placeholder: 'npm start' },
-                      ].map(field => (
-                        <div key={field.label}>
-                          <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>{field.label}</div>
-                          <input type={field.type} required={field.required} value={field.value} onChange={e => field.setter(e.target.value)} placeholder={field.placeholder}
-                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: field.mono ? 'monospace' : 'inherit', fontWeight: field.mono ? 500 : 400, outline: 'none', boxSizing: 'border-box' }} />
-                        </div>
-                      ))}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1d1f20' }}>Project Configuration</div>
+                      {dockerfileChecking ? (
+                        <span style={{ fontSize: '11px', color: '#6b7280', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <Loader2 size={12} className="animate-spin text-[#F6821F]" /> Checking deployment mode...
+                        </span>
+                      ) : dockerfileInfo?.hasDockerfile ? (
+                        <span style={{ fontSize: '11px', fontWeight: 600, color: '#059669', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', padding: '4px 10px', borderRadius: '9999px' }}>
+                          Dockerfile detected on deployment ({dockerfileInfo.dockerfilePath || 'Dockerfile'})
+                        </span>
+                      ) : null}
                     </div>
+
+                    {dockerfileInfo?.hasDockerfile && (
+                      <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '8px', padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                        <div style={{ fontSize: '12px', color: '#92400E', lineHeight: 1.5 }}>
+                          <strong>Deployed from Dockerfile:</strong> Your repository&apos;s <code style={{ fontFamily: 'monospace' }}>{dockerfileInfo.dockerfilePath || 'Dockerfile'}</code> controls install, build, and start steps{dockerfileInfo.exposedPort ? ` (EXPOSE ${dockerfileInfo.exposedPort})` : ''}. Manual build commands are hidden because they are not used.
+                        </div>
+                        {projectDetails?.githubRepo && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIssueTitle(`Update Dockerfile on branch ${editBranch || 'main'}`);
+                              setIssueBody(`Please update \`${dockerfileInfo.dockerfilePath || 'Dockerfile'}\` on branch \`${editBranch || 'main'}\` for **${projectDetails.name}**.\n\n### Suggested Change\n- `);
+                              setIssueModalOpen(true);
+                            }}
+                            style={{ height: '30px', padding: '0 12px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #F59E0B', color: '#92400E', fontSize: '11px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                          >
+                            Create GitHub Issue
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {createdIssue && (
+                      <div style={{ backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '10px 14px', fontSize: '12px', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                        <span>
+                          Created GitHub Issue <strong>#{createdIssue.number}</strong>: {createdIssue.title}
+                        </span>
+                        <a href={createdIssue.htmlUrl} target="_blank" rel="noreferrer" style={{ color: '#0051C3', fontWeight: 600, textDecoration: 'underline', whiteSpace: 'nowrap' }}>
+                          View on GitHub ↗
+                        </a>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>Project Name</div>
+                        <input type="text" required value={editName} onChange={e => setEditName(e.target.value)} placeholder="my-project"
+                          style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
+                      </div>
+
+                      <div>
+                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span>Git Branch</span>
+                          {branchesLoading && <span style={{ fontSize: '10px', color: '#9ca3af', textTransform: 'none' }}>Loading branches...</span>}
+                        </div>
+                        {repoBranches.length > 0 ? (
+                          <select
+                            value={editBranch}
+                            onChange={e => setEditBranch(e.target.value)}
+                            style={{ width: '100%', height: '36px', padding: '0 10px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: 'monospace', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }}
+                          >
+                            {!repoBranches.some(b => b.name === editBranch) && editBranch && (
+                              <option value={editBranch}>{editBranch}</option>
+                            )}
+                            {repoBranches.map(b => (
+                              <option key={b.name} value={b.name}>{b.name}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input type="text" required value={editBranch} onChange={e => setEditBranch(e.target.value)} placeholder="main"
+                            style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: 'monospace', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }} />
+                        )}
+                      </div>
+
+                      <div>
+                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>Root Directory</div>
+                        <input type="text" value={editRootDir} onChange={e => setEditRootDir(e.target.value)} placeholder="e.g. frontend"
+                          style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: 'monospace', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }} />
+                      </div>
+
+                      <div>
+                        <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>Target Port</div>
+                        <input type="number" required value={String(editPort)} onChange={e => setEditPort(parseInt(e.target.value) || 3000)} placeholder="3000"
+                          style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: 'monospace', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }} />
+                      </div>
+
+                      {!dockerfileInfo?.hasDockerfile && (
+                        <>
+                          {[
+                            { label: 'Install Command', value: editInstallCmd, setter: setEditInstallCmd, placeholder: 'npm install' },
+                            { label: 'Build Command', value: editBuildCmd, setter: setEditBuildCmd, placeholder: 'npm run build' },
+                            { label: 'Start Command', value: editStartCmd, setter: setEditStartCmd, placeholder: 'npm start' },
+                          ].map(field => (
+                            <div key={field.label}>
+                              <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4b5563', marginBottom: '6px' }}>{field.label}</div>
+                              <input type="text" required value={field.value} onChange={e => field.setter(e.target.value)} placeholder={field.placeholder}
+                                style={{ width: '100%', height: '36px', padding: '0 12px', borderRadius: '7px', backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', color: '#1d1f20', fontSize: '13px', fontFamily: 'monospace', fontWeight: 500, outline: 'none', boxSizing: 'border-box' }} />
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    </div>
+
+                    {issueModalOpen && (
+                      <div style={{ backgroundColor: '#f7f8fa', border: '1px solid #e2e5e9', borderRadius: '8px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 600, color: '#1d1f20' }}>
+                          New GitHub Issue on <code style={{ fontFamily: 'monospace' }}>{projectDetails?.githubRepo}</code> (branch: <code style={{ fontFamily: 'monospace' }}>{editBranch || 'main'}</code>)
+                        </div>
+                        <input
+                          type="text"
+                          value={issueTitle}
+                          onChange={e => setIssueTitle(e.target.value)}
+                          placeholder="Issue title"
+                          style={{ width: '100%', height: '34px', padding: '0 10px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', fontSize: '12px', outline: 'none' }}
+                        />
+                        <textarea
+                          rows={4}
+                          value={issueBody}
+                          onChange={e => setIssueBody(e.target.value)}
+                          placeholder="Describe the Dockerfile or repository update needed..."
+                          style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', fontSize: '12px', fontFamily: 'monospace', outline: 'none' }}
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                          <button type="button" onClick={() => setIssueModalOpen(false)} style={{ height: '30px', padding: '0 12px', borderRadius: '6px', backgroundColor: '#ffffff', border: '1px solid #e2e5e9', fontSize: '11px', fontWeight: 600, color: '#4b5563', cursor: 'pointer' }}>
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={creatingIssue || !issueTitle.trim() || !issueBody.trim()}
+                            onClick={handleCreateGithubIssue}
+                            style={{ height: '30px', padding: '0 14px', borderRadius: '6px', backgroundColor: '#1d1f20', border: 'none', fontSize: '11px', fontWeight: 600, color: '#ffffff', cursor: 'pointer', opacity: creatingIssue ? 0.6 : 1 }}
+                          >
+                            {creatingIssue ? 'Creating...' : 'Submit Issue to GitHub'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px', borderTop: '1px solid #e2e5e9' }}>
                       <span style={{ fontSize: '11px', color: '#4b5563', flex: 1 }}>Repository: <strong style={{ color: '#4a5568' }}>{projectDetails?.githubRepo}</strong></span>
                       <button type="submit" disabled={settingsSaving}
@@ -3716,14 +3991,34 @@ export default function ProjectsTab() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Git Branch</label>
-                        <input
-                          type="text"
-                          required
-                          value={selectedBranch}
-                          onChange={(e) => setSelectedBranch(e.target.value)}
-                          className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
-                        />
+                        <div className="flex items-center justify-between">
+                          <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Git Branch</label>
+                          {wizardBranchesLoading && <span className="text-[10px] text-[#9CA3AF]">Loading...</span>}
+                        </div>
+                        {wizardBranches.length > 0 ? (
+                          <select
+                            value={selectedBranch}
+                            onChange={(e) => setSelectedBranch(e.target.value)}
+                            className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                          >
+                            {!wizardBranches.some((b) => b.name === selectedBranch) && selectedBranch && (
+                              <option value={selectedBranch}>{selectedBranch}</option>
+                            )}
+                            {wizardBranches.map((b) => (
+                              <option key={b.name} value={b.name}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            required
+                            value={selectedBranch}
+                            onChange={(e) => setSelectedBranch(e.target.value)}
+                            className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                          />
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Target Port</label>
@@ -3736,6 +4031,14 @@ export default function ProjectsTab() {
                         />
                       </div>
                     </div>
+
+                    {wizardDockerfileInfo?.hasDockerfile && (
+                      <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-[11px] text-[#065F46] flex items-center justify-between gap-2">
+                        <span>
+                          <strong>Dockerfile detected on deployment</strong> ({wizardDockerfileInfo.dockerfilePath || 'Dockerfile'}). Your Dockerfile will be used directly instead of manual build commands.
+                        </span>
+                      </div>
+                    )}
 
                     {/* AI Auto-Analyze & Faster Deploy Guidance */}
                     <div className="rounded-xl border border-[#F6821F]/20 bg-[#FFF4ED] p-3.5 space-y-3">
@@ -3860,39 +4163,43 @@ export default function ProjectsTab() {
                             </div>
                           </div>
 
-                          <div className="space-y-1.5">
-                            <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Install Command</label>
-                            <input
-                              type="text"
-                              required
-                              value={installCommand}
-                              onChange={(e) => setInstallCommand(e.target.value)}
-                              className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
-                            />
-                          </div>
+                          {!wizardDockerfileInfo?.hasDockerfile && (
+                            <>
+                              <div className="space-y-1.5">
+                                <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Install Command</label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={installCommand}
+                                  onChange={(e) => setInstallCommand(e.target.value)}
+                                  className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                />
+                              </div>
 
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                              <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Build Command</label>
-                              <input
-                                type="text"
-                                required
-                                value={buildCommand}
-                                onChange={(e) => setBuildCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
-                              />
-                            </div>
-                            <div className="space-y-1.5">
-                              <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Start Command</label>
-                              <input
-                                type="text"
-                                required
-                                value={startCommand}
-                                onChange={(e) => setStartCommand(e.target.value)}
-                                className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
-                              />
-                            </div>
-                          </div>
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1.5">
+                                  <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Build Command</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={buildCommand}
+                                    onChange={(e) => setBuildCommand(e.target.value)}
+                                    className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <label className="text-[10px] text-[#6B7280] font-bold uppercase tracking-wider block">Start Command</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={startCommand}
+                                    onChange={(e) => setStartCommand(e.target.value)}
+                                    className="w-full h-10 px-3 rounded-xl border border-[#E2E5E9] bg-[#FAFBFB] text-xs font-semibold text-[#1D1F20] focus:outline-none focus:border-[#F6821F]/50"
+                                  />
+                                </div>
+                              </div>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
