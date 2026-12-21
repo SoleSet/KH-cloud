@@ -215,22 +215,6 @@ Every workspace can connect its own free external storage in **Backups & Recover
 
 Each snapshot bundles **Projects & Env Vars**, live **Database dumps** (PostgreSQL, MySQL, MongoDB, Redis), and **S3/MinIO files** compressed at `gzip` level 9 and encrypted with **AES-256-GCM** in memory. Scheduled daily backups run in a staggered queue with configurable **7 / 14 / 30-day** auto-delete retention, and **Selective Restore** lets users restore any individual project, database, bucket, or file.
 
-### Full VPS Disaster Recovery (Platform Admin)
-
-Host-wide snapshots bundle the SQLite state DB, MinIO objects, `acme.json` SSL certificates, and `.env`, encrypted with AES-256-CBC (PBKDF2). Backups can be triggered from the admin section or via CLI:
-
-```bash
-./backup.sh
-```
-
-To restore onto a fresh Ubuntu/Debian server from a private GitHub backup repo, Cloudflare R2/S3, or a local archive:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash
-```
-
-You will be prompted for your `BACKUP_ENCRYPTION_KEY` to decrypt and bring the cluster back up.
-
 ## Configuration
 
 | Variable | Description | Default / Example |

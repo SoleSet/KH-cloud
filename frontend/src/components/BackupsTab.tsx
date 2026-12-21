@@ -1080,12 +1080,12 @@ export default function BackupsTab() {
           )}
         </div>
 
-        {/* Platform Admin Only: Full VPS Disaster Recovery */}
+        {/* Platform Admin Only: Host Snapshots */}
         {isPlatformAdmin && (
           <div className="space-y-4 pt-4 border-t border-[#E2E5E9]">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-[#1D1F20]">Platform Admin — Full VPS Disaster Recovery</h2>
+                <h2 className="text-sm font-semibold text-[#1D1F20]">Platform Admin — Host Snapshots</h2>
                 <p className="text-xs text-[#6B7280]">Server-wide SQLite/MinIO/SSL snapshots stored on the host.</p>
               </div>
               <button
@@ -1095,32 +1095,8 @@ export default function BackupsTab() {
                 className="cf-btn-secondary text-xs"
               >
                 <Shield size={13} />
-                <span>{creatingVps ? 'Creating VPS Snapshot...' : 'Create VPS Snapshot'}</span>
+                <span>{creatingVps ? 'Creating Host Snapshot...' : 'Create Host Snapshot'}</span>
               </button>
-            </div>
-
-            <div className="bg-white border border-[#E2E5E9] rounded-md p-4">
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-8 h-8 rounded-md bg-[#FFF4ED] flex items-center justify-center text-[#F6821F] shrink-0">
-                  <Terminal size={15} />
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-[#1D1F20]">1-Command VPS Disaster Recovery</h3>
-                  <p className="text-[11px] text-[#6B7280]">
-                    Run this on a fresh server to restore platform DB, MinIO S3 buckets, SSL certificates, and secrets.
-                  </p>
-                </div>
-              </div>
-              <div className="bg-[#FAFBFB] border border-[#E2E5E9] rounded-md px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <code className="font-mono text-xs text-[#1D1F20] overflow-x-auto whitespace-nowrap">
-                  <span className="text-[#F6821F] select-none mr-2">$</span>
-                  {restoreCommand}
-                </code>
-                <button type="button" onClick={() => copyToClipboard(restoreCommand)} className="cf-btn-secondary shrink-0 text-xs">
-                  {copiedCmd ? <Check size={12} className="text-[#059669]" /> : <Copy size={12} />}
-                  <span>{copiedCmd ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
             </div>
 
             {vpsLoading ? (
