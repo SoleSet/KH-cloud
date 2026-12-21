@@ -9,7 +9,7 @@ import {
   UserCheck, UserX, Trash2, Sparkles, Key, RefreshCw, Search, X, ArrowRight
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, StatCard, StatusBadge, SubNavTabs } from './ui';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs, StatCardSkeleton, TableSkeleton } from './ui';
 
 type TeamSubTab = 'members' | 'keys' | 'audit';
 
@@ -497,9 +497,13 @@ export default function TeamsTab() {
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center py-24 gap-3 text-[#6B7280]">
-            <Loader2 size={18} className="animate-spin text-[#F6821F]" />
-            <span className="text-[13px]">Loading team data...</span>
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+              <StatCardSkeleton />
+            </div>
+            <TableSkeleton rows={5} cols={4} />
           </div>
         ) : currentTab === 'members' ? (
           <>

@@ -7,7 +7,7 @@ import { useTeamRole } from '@/lib/rbac';
 import { Layers, Plus, Settings, RefreshCw, Terminal, Eye, EyeOff, Globe, Server, Play, ArrowLeft, Loader2, Database, Lock, Unlock, ChevronDown, Building2, User, ExternalLink, Link2, Check, Sparkles, FolderGit2, Trash2, Search, ArrowRight, ArrowDown, ShieldCheck, Rocket, Activity, BarChart3, KeyRound, GitBranch, CheckCircle2, XCircle, RotateCcw, X, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
+import { PageHeader, StatCard, StatusBadge, EmptyState, TableSkeleton } from './ui';
 import NetworkMonitorTab from './NetworkMonitorTab';
 import ProxiesPanel from './ProxiesPanel';
 
@@ -1530,10 +1530,7 @@ export default function ProjectsTab() {
             </div>
 
             {loading ? (
-              <div className="bg-white border border-[#E2E5E9] rounded-md py-16 flex items-center justify-center gap-3 text-[#6B7280]">
-                <Loader2 size={18} className="animate-spin text-[#F6821F]" />
-                <span className="text-[13px]">Loading projects...</span>
-              </div>
+              <TableSkeleton rows={5} cols={5} />
             ) : allProjects.length === 0 ? (
               <EmptyState
                 icon={<Layers size={20} className="text-[#F6821F]" />}

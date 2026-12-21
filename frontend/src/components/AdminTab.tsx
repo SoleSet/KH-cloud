@@ -9,7 +9,7 @@ import {
   ShieldCheck, ShieldOff
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, StatCard, StatusBadge, SubNavTabs } from './ui';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs, TableSkeleton } from './ui';
 
 type AdminSubTab = 'users' | 'vps-storage' | 'billing';
 
@@ -507,10 +507,7 @@ export default function AdminTab() {
           </div>
 
           {resourcesLoading && projects.length === 0 && buckets.length === 0 ? (
-            <div className="bg-white border border-[#E5E7EB] rounded-lg py-16 flex items-center justify-center gap-3 text-[#6B7280]">
-              <Loader2 className="animate-spin text-[#F6821F]" size={20} />
-              <span className="text-[13px]">Loading user resources...</span>
-            </div>
+            <TableSkeleton rows={5} cols={4} />
           ) : (
             <>
               {/* Workspaces & Subscription Plans */}
@@ -892,10 +889,7 @@ export default function AdminTab() {
         )}
 
         {loading ? (
-          <div className="bg-white border border-[#E5E7EB] rounded-lg py-20 flex flex-col items-center justify-center gap-3 text-[#6B7280]">
-            <Loader2 className="animate-spin text-[#F6821F]" size={22} />
-            <span className="text-[13px]">Loading system records...</span>
-          </div>
+          <TableSkeleton rows={6} cols={5} />
         ) : subTab === 'users' ? (
           /* USERS TABLE CARD */
           <div className="bg-white border border-[#E5E7EB] rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">

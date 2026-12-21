@@ -721,6 +721,26 @@
     text-transform: uppercase;
     color: var(--text-muted);
   }
+
+  .cf-skeleton {
+    background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+    background-size: 200% 100%;
+    animation: cf-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .cf-tab-enter {
+    animation: cf-tab-fade 0.14s ease-out forwards;
+  }
+}
+
+@keyframes cf-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes cf-tab-fade {
+  from { opacity: 0.6; transform: translateY(3px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes cf-spin {

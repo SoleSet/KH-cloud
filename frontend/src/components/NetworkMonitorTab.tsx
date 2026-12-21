@@ -31,7 +31,7 @@ import {
   Cell,
 } from 'recharts';
 import { useDialog } from './CustomDialogProvider';
-import { StatCard, StatusBadge } from './ui';
+import { StatCard, StatusBadge, StatCardSkeleton, TableSkeleton } from './ui';
 
 export default function NetworkMonitorTab({ projectId }: { projectId: string }) {
   const { user } = useAppStore();
@@ -144,9 +144,14 @@ export default function NetworkMonitorTab({ projectId }: { projectId: string }) 
 
   if (loading && !stats) {
     return (
-      <div className="bg-white border border-[#E5E7EB] rounded-lg py-20 flex items-center justify-center gap-3 text-[#6B7280]">
-        <Loader2 size={18} className="animate-spin text-[#F6821F]" />
-        <span className="text-[13px] font-medium">Loading network monitor metrics...</span>
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+          <StatCardSkeleton />
+        </div>
+        <TableSkeleton rows={5} cols={4} />
       </div>
     );
   }

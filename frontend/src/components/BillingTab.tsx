@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { apiRequest } from '@/lib/api';
 import { Loader2, Layers, Database, HardDrive, Check, Lock, ShieldCheck } from 'lucide-react';
-import { PageHeader, StatCard, StatusBadge } from './ui';
+import { PageHeader, StatCard, StatusBadge, TableSkeleton } from './ui';
 
 const WORKSPACE_TIERS = [
   {
@@ -60,9 +60,13 @@ export default function BillingTab() {
 
       <div className="cf-page-content space-y-5">
         {loading ? (
-          <div className="flex items-center justify-center py-24 gap-3 text-[#6B7280]">
-            <Loader2 size={18} className="animate-spin text-[#F6821F]" />
-            <span className="text-[13px]">Loading workspace usage...</span>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="cf-skeleton h-28 rounded-lg" />
+              <div className="cf-skeleton h-28 rounded-lg" />
+              <div className="cf-skeleton h-28 rounded-lg" />
+            </div>
+            <TableSkeleton rows={4} cols={4} showToolbar={false} />
           </div>
         ) : (
           <>

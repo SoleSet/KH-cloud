@@ -19,7 +19,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { getApiBase } from '@/lib/api';
-import { PageHeader, StatCard, StatusBadge, EmptyState } from './ui';
+import { PageHeader, StatCard, StatusBadge, EmptyState, TableSkeleton } from './ui';
 
 interface BackupItem {
   id: string;
@@ -274,10 +274,7 @@ export default function BackupsTab() {
           </div>
 
           {loading ? (
-            <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
-              <RefreshCw size={15} className="animate-spin text-[#F6821F]" />
-              <span>Loading backup archives...</span>
-            </div>
+            <TableSkeleton rows={4} cols={4} showToolbar={false} />
           ) : backups.length === 0 ? (
             <EmptyState
               icon={<Archive size={20} className="text-[#F6821F]" />}

@@ -22,6 +22,8 @@ export interface Team {
 }
 
 interface AppState {
+  _hasHydrated: boolean;
+  setHasHydrated: (val: boolean) => void;
   user: User | null;
   teams: Team[];
   activeTeam: Team | null;
@@ -59,6 +61,8 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
+      _hasHydrated: false,
+      setHasHydrated: (_hasHydrated) => set({ _hasHydrated }),
       user: null,
       teams: [],
       activeTeam: null,
@@ -107,9 +111,12 @@ export const useAppStore = create<AppState>()(
       partialize: (state) =>
         Object.fromEntries(
           Object.entries(state).filter(
-            ([key]) => !['selectedProjectId', 'selectedBucketId'].includes(key)
+            ([key]) => !['_hasHydrated', 'selectedProjectId', 'selectedBucketId'].includes(key)
           )
         ),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );
