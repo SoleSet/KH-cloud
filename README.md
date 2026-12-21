@@ -205,7 +205,19 @@ CI (`.github/workflows/ci.yml`) runs Jest, `nest build`, `next build`, and Docke
 
 ## Backup & Restore
 
-Snapshots bundle the SQLite state DB, MinIO objects, `acme.json` SSL certificates, and `.env`, encrypted with AES-256-CBC (PBKDF2). Backups can be triggered from the dashboard or via CLI:
+### Per-Team Cloud Backups (Zero VPS Storage)
+
+Every workspace can connect its own free external storage in **Backups & Recovery** so user backups never consume VPS disk space:
+
+- **Google Drive (15 GB Free):** OAuth (`drive.file` scope) uploads encrypted `.khbak` snapshots to a `KH-Cloud-Backups` folder in the user's Drive. *(Add `https://<your-api-domain>/api/backups/google-drive/callback` as an Authorized Redirect URI in Google Cloud Console and enable the Google Drive API.)*
+- **GitHub Private Repo Releases (Free):** Uploads encrypted snapshots as Release assets inside a connected private repository.
+- **BYO Cloudflare R2 / Backblaze B2 / S3 (10 GB Free):** Streams encrypted snapshots directly to any S3-compatible bucket.
+
+Each snapshot bundles **Projects & Env Vars**, live **Database dumps** (PostgreSQL, MySQL, MongoDB, Redis), and **S3/MinIO files** compressed at `gzip` level 9 and encrypted with **AES-256-GCM** in memory. Scheduled daily backups run in a staggered queue with configurable **7 / 14 / 30-day** auto-delete retention, and **Selective Restore** lets users restore any individual project, database, bucket, or file.
+
+### Full VPS Disaster Recovery (Platform Admin)
+
+Host-wide snapshots bundle the SQLite state DB, MinIO objects, `acme.json` SSL certificates, and `.env`, encrypted with AES-256-CBC (PBKDF2). Backups can be triggered from the admin section or via CLI:
 
 ```bash
 ./backup.sh
