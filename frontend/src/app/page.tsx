@@ -18,14 +18,16 @@ import BackupsTab from '@/components/BackupsTab';
 import MailTab from '@/components/MailTab';
 import AiDeployChat from '@/components/AiDeployChat';
 import CustomNotFound from '@/components/CustomNotFound';
+import { DashboardShellSkeleton, AuthSkeleton, Skeleton } from '@/components/ui';
 import { apiRequest, getDomainUrl, getBaseDomain, getApiBase, getSafeRedirectUrl } from '@/lib/api';
 import { Shield } from 'lucide-react';
 
-type ViewMode = 'landing' | 'auth' | 'dashboard';
+type ViewMode = 'loading' | 'landing' | 'auth' | 'dashboard';
 
 export default function Home() {
-  const { user, setUser, setTeams, activeTab, setActiveTab } = useAppStore();
-  const [view, setView] = useState<ViewMode>('landing');
+  const { _hasHydrated, setHasHydrated, user, setUser, setTeams, activeTab, setActiveTab } = useAppStore();
+  const [view, setView] = useState<ViewMode>('loading');
+  const [bootHint, setBootHint] = useState<'neutral' | 'auth' | 'dashboard'>('neutral');
   const [isAuthSubdomain, setIsAuthSubdomain] = useState(false);
   const [isAdminSubdomain, setIsAdminSubdomain] = useState(false);
   const [isUnknownSubdomain, setIsUnknownSubdomain] = useState(false);
@@ -38,11 +40,21 @@ export default function Home() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    if (useAppStore.persist?.hasHydrated?.()) {
+      setHasHydrated(true);
+    }
+
     const hostname = window.location.hostname;
     const isAuth = hostname.startsWith('auth.');
     const isAdmin = hostname.startsWith('admin.');
     setIsAuthSubdomain(isAuth);
     setIsAdminSubdomain(isAdmin);
+
+    if (isAuth) {
+      setBootHint('auth');
+    } else if (isAdmin || hostname.startsWith('cloud.') || Boolean(localStorage.getItem('kh-cloud-session'))) {
+      setBootHint('dashboard');
+    }
 
     const base = getBaseDomain();
     const knownHosts = new Set([
@@ -182,9 +194,9 @@ export default function Home() {
     setLoadingSession(false);
   }, []);
 
-  // Attempt auto-login with query parameters or session simulation
+  // Resolve view only after Zustand persist hydration AND session checks finish
   useEffect(() => {
-    if (loadingSession) return;
+    if (!_hasHydrated || loadingSession) return;
 
     if (!window.location.hostname.includes('localhost')) {
       if (isAuthSubdomain) {
@@ -239,7 +251,7 @@ export default function Home() {
         setView('landing');
       }
     }
-  }, [user, isAuthSubdomain, isAdminSubdomain, loadingSession]);
+  }, [_hasHydrated, user, isAuthSubdomain, isAdminSubdomain, loadingSession, setActiveTab]);
 
   const handleAuthSuccess = (data: { user: any; teams: any[] }) => {
     setUser(data.user);
@@ -354,6 +366,32 @@ export default function Home() {
     return <CustomNotFound />;
   }
 
+  if (view === 'loading' || !_hasHydrated || loadingSession) {
+    if (bootHint === 'auth' || isAuthSubdomain) {
+      return <AuthSkeleton />;
+    }
+    if (bootHint === 'dashboard') {
+      return <DashboardShellSkeleton />;
+    }
+    return (
+      <div className="min-h-screen w-screen bg-[#F9FAFB] flex flex-col">
+        <header className="h-14 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo-transparent-512x512.png" alt="KH Cloud" className="w-7 h-7 object-contain" />
+            <span className="text-[15px] font-bold text-[#1D1F20] tracking-tight">KH Cloud</span>
+          </div>
+          <Skeleton className="h-8 w-24 rounded-md" />
+        </header>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="w-full max-w-md space-y-3 text-center">
+            <Skeleton className="h-6 w-48 mx-auto" />
+            <Skeleton className="h-4 w-72 mx-auto" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'landing') {
     return (
       <LandingPage
@@ -385,7 +423,9 @@ export default function Home() {
       <div className="flex-1 flex min-h-0 min-w-0">
         <Sidebar mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} />
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#F7F8FA]">
-          {renderActiveTab()}
+          <div key={activeTab} className="flex-1 flex flex-col min-w-0 min-h-0 cf-tab-enter">
+            {renderActiveTab()}
+          </div>
         </main>
       </div>
       <AiDeployChat />

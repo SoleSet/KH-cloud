@@ -9,7 +9,7 @@ import {
   Check, AlertCircle, Settings, Copy, Clock, Hash, Search
 } from 'lucide-react';
 import { useDialog } from './CustomDialogProvider';
-import { PageHeader, StatCard, StatusBadge, SubNavTabs, EmptyState } from './ui';
+import { PageHeader, StatCard, StatusBadge, SubNavTabs, EmptyState, TableSkeleton } from './ui';
 
 const DEFAULT_CODE = `// KH Cloud Edge Function
 // Available context: { req, env, storage }
@@ -485,10 +485,7 @@ export default function EdgeFunctionsTab() {
         </div>
 
         {loading ? (
-          <div className="bg-white border border-[#E2E5E9] rounded-md py-16 flex items-center justify-center gap-3 text-[#6B7280]">
-            <Loader2 size={18} className="animate-spin text-[#F6821F]" />
-            <span className="text-[13px]">Loading edge functions...</span>
-          </div>
+          <TableSkeleton rows={5} cols={4} />
         ) : allFunctions.length === 0 ? (
           <EmptyState
             icon={<Zap size={20} className="text-[#F6821F]" />}
