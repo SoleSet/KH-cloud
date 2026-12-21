@@ -23,8 +23,9 @@ import {
   FolderGit2,
   Database,
 } from 'lucide-react';
-import { apiRequest, getApiBase } from '@/lib/api';
+import { apiRequest } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
+import { useTeamRole } from '@/lib/rbac';
 import { useDialog } from './CustomDialogProvider';
 import { PageHeader, StatCard, StatusBadge, EmptyState, TableSkeleton } from './ui';
 
@@ -88,9 +89,10 @@ function providerLabel(p: string): string {
 }
 
 export default function BackupsTab() {
-  const { activeTeam, user } = useAppStore();
+  const { activeTeam } = useAppStore();
   const { confirm } = useDialog();
-  const isPlatformAdmin = user?.role === 'ADMIN';
+  const { isOwner, isAdmin } = useTeamRole();
+  const isTeamAdmin = isOwner || isAdmin;
 
   // Per-team zero-VPS-storage backup state
   const [destinations, setDestinations] = useState<TeamDestination[]>([]);
@@ -127,18 +129,10 @@ export default function BackupsTab() {
     label: '',
   });
 
-  // Platform Admin VPS Disaster Recovery state
-  const [vpsBackups, setVpsBackups] = useState<BackupItem[]>([]);
-  const [vpsConfig, setVpsConfig] = useState<BackupConfig | null>(null);
-  const [vpsLoading, setVpsLoading] = useState(false);
-  const [creatingVps, setCreatingVps] = useState(false);
-  const [copiedCmd, setCopiedCmd] = useState(false);
-
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const restoreCommand = 'curl -fsSL https://raw.githubusercontent.com/SoleSet/KH-cloud/main/restore.sh | bash';
 
   const fetchTeamBackups = useCallback(async () => {
-    if (!activeTeam?.id) return;
+    if (!activeTeam?.id || !isTeamAdmin) return;
     try {
       setTeamLoading(true);
       const data = await apiRequest(`/backups/team/overview?teamId=${encodeURIComponent(activeTeam.id)}`);
@@ -150,32 +144,11 @@ export default function BackupsTab() {
     } finally {
       setTeamLoading(false);
     }
-  }, [activeTeam?.id]);
-
-  const fetchAdminVpsBackups = useCallback(async () => {
-    if (!isPlatformAdmin) return;
-    try {
-      setVpsLoading(true);
-      const [listData, configData] = await Promise.all([
-        apiRequest('/backups/list'),
-        apiRequest('/backups/config'),
-      ]);
-      setVpsBackups(listData.backups || []);
-      setVpsConfig(configData.config || null);
-    } catch {
-      // Ignore if non-admin or disabled
-    } finally {
-      setVpsLoading(false);
-    }
-  }, [isPlatformAdmin]);
+  }, [activeTeam?.id, isTeamAdmin]);
 
   useEffect(() => {
     void fetchTeamBackups();
   }, [fetchTeamBackups]);
-
-  useEffect(() => {
-    void fetchAdminVpsBackups();
-  }, [fetchAdminVpsBackups]);
 
   // Show OAuth callback banner if redirected back from Google Drive
   useEffect(() => {
@@ -390,49 +363,27 @@ export default function BackupsTab() {
     }
   };
 
-  // Admin VPS-level backup handlers
-  const handleCreateVpsBackup = async () => {
-    try {
-      setCreatingVps(true);
-      setMessage(null);
-      const data = await apiRequest('/backups/create', { method: 'POST' });
-      if (data.success) {
-        setMessage({ type: 'success', text: `VPS snapshot created (${data.backup?.filename}).` });
-        await fetchAdminVpsBackups();
-      } else {
-        setMessage({ type: 'error', text: data.error || 'Failed to create VPS snapshot.' });
-      }
-    } catch (err: any) {
-      setMessage({ type: 'error', text: err.message || 'Error creating VPS snapshot.' });
-    } finally {
-      setCreatingVps(false);
-    }
-  };
-
-  const handleDeleteVpsBackup = async (filename: string) => {
-    const ok = await confirm({
-      title: 'Delete VPS Snapshot?',
-      message: `Are you sure you want to delete "${filename}"?`,
-      confirmText: 'Delete',
-    });
-    if (!ok) return;
-    try {
-      await apiRequest(`/backups/${encodeURIComponent(filename)}`, { method: 'DELETE' });
-      setVpsBackups((prev) => prev.filter((b) => b.filename !== filename));
-    } catch {
-      setMessage({ type: 'error', text: 'Failed to delete VPS backup.' });
-    }
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCmd(true);
-    setTimeout(() => setCopiedCmd(false), 2500);
-  };
-
   const gdriveDest = destinations.find((d) => d.provider === 'GOOGLE_DRIVE');
   const githubDest = destinations.find((d) => d.provider === 'GITHUB_RELEASE');
   const s3Dest = destinations.find((d) => d.provider === 'S3');
+
+  if (!isTeamAdmin) {
+    return (
+      <div className="cf-page">
+        <PageHeader
+          title="Backups & Recovery"
+          subtitle="Automated AES-256 encrypted workspace backups."
+        />
+        <div className="cf-page-content">
+          <EmptyState
+            icon={<Shield size={20} className="text-[#F6821F]" />}
+            title="Team Admin Access Required"
+            description="Backups & Recovery can only be viewed and managed by Team Owners and Admins."
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="cf-page">
@@ -443,10 +394,7 @@ export default function BackupsTab() {
           <>
             <button
               type="button"
-              onClick={() => {
-                void fetchTeamBackups();
-                if (isPlatformAdmin) void fetchAdminVpsBackups();
-              }}
+              onClick={() => void fetchTeamBackups()}
               disabled={teamLoading}
               className="cf-btn-secondary"
             >
@@ -1079,71 +1027,6 @@ export default function BackupsTab() {
             </div>
           )}
         </div>
-
-        {/* Platform Admin Only: Host Snapshots */}
-        {isPlatformAdmin && (
-          <div className="space-y-4 pt-4 border-t border-[#E2E5E9]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-[#1D1F20]">Platform Admin — Host Snapshots</h2>
-                <p className="text-xs text-[#6B7280]">Server-wide SQLite/MinIO/SSL snapshots stored on the host.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleCreateVpsBackup()}
-                disabled={creatingVps}
-                className="cf-btn-secondary text-xs"
-              >
-                <Shield size={13} />
-                <span>{creatingVps ? 'Creating Host Snapshot...' : 'Create Host Snapshot'}</span>
-              </button>
-            </div>
-
-            {vpsLoading ? (
-              <TableSkeleton rows={3} cols={4} showToolbar={false} />
-            ) : vpsBackups.length > 0 && (
-              <div className="bg-white border border-[#E2E5E9] rounded-md overflow-hidden">
-                <table className="cf-table">
-                  <thead>
-                    <tr>
-                      <th>VPS Archive Filename</th>
-                      <th>Size</th>
-                      <th>Created</th>
-                      <th className="text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vpsBackups.map((b) => (
-                      <tr key={b.id}>
-                        <td className="font-mono text-xs text-[#1D1F20]">{b.filename}</td>
-                        <td className="text-xs text-[#4A5568] tabular-nums">{b.sizeFormatted}</td>
-                        <td className="text-xs text-[#6B7280] tabular-nums">{new Date(b.createdAt).toLocaleString()}</td>
-                        <td className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <a
-                              href={`${getApiBase()}/backups/download/${encodeURIComponent(b.filename)}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E2E5E9] bg-white hover:bg-[#F7F8FA] text-xs font-medium text-[#1D1F20]"
-                            >
-                              <Download size={12} />
-                              <span>Download</span>
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteVpsBackup(b.filename)}
-                              className="p-1.5 rounded border border-[#E2E5E9] text-[#6B7280] hover:text-[#DC2626] hover:bg-[#FEF2F2]"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

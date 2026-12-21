@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useAppStore } from '@/lib/store';
+import { useTeamRole } from '@/lib/rbac';
 import { getDomainUrl } from '@/lib/api';
 import {
   Layers,
@@ -75,6 +76,8 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
     logout,
   } = useAppStore();
   const [mobileTeamOpen, setMobileTeamOpen] = useState(false);
+  const { isOwner, isAdmin } = useTeamRole();
+  const isTeamAdmin = isOwner || isAdmin;
 
   // When inside a deployed project on desktop, ProjectsTab renders the Scoped Project Context Rail
   const hideDesktopRail = activeTab === 'projects' && Boolean(selectedProjectId);
@@ -105,7 +108,9 @@ export default function Sidebar({ mobileOpen = false, onMobileClose }: SidebarPr
             {group.label}
           </div>
           <nav className="space-y-0.5">
-            {group.items.map((item) => {
+            {group.items
+              .filter((item) => item.id !== 'backups' || isTeamAdmin)
+              .map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
