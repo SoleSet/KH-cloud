@@ -106,10 +106,12 @@ export default function BackupsTab() {
   const [snapshotManifest, setSnapshotManifest] = useState<{
     projects: { id: string; name: string; envCount: number }[];
     databases: { id: string; name: string; type: string; hasDump: boolean }[];
+    edgeFunctions?: { id: string; name: string; slug: string; codeLength: number }[];
     s3Buckets: { name: string; files: { key: string; sizeBytes: number }[] }[];
   } | null>(null);
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
   const [selectedDatabaseIds, setSelectedDatabaseIds] = useState<Set<string>>(new Set());
+  const [selectedEdgeFunctionIds, setSelectedEdgeFunctionIds] = useState<Set<string>>(new Set());
   const [selectedBucketNames, setSelectedBucketNames] = useState<Set<string>>(new Set());
   const [selectedS3Files, setSelectedS3Files] = useState<Set<string>>(new Set());
 
@@ -304,6 +306,7 @@ export default function BackupsTab() {
       setSnapshotManifest(manifest);
       setSelectedProjectIds(new Set((manifest.projects || []).map((p: any) => p.id)));
       setSelectedDatabaseIds(new Set((manifest.databases || []).filter((d: any) => d.hasDump).map((d: any) => d.id)));
+      setSelectedEdgeFunctionIds(new Set((manifest.edgeFunctions || []).map((f: any) => f.id)));
       setSelectedBucketNames(new Set((manifest.s3Buckets || []).map((b: any) => b.name)));
       setSelectedS3Files(new Set());
     } catch (err: any) {
@@ -329,13 +332,14 @@ export default function BackupsTab() {
           teamId: activeTeam.id,
           projectIds: Array.from(selectedProjectIds),
           databaseIds: Array.from(selectedDatabaseIds),
+          edgeFunctionIds: Array.from(selectedEdgeFunctionIds),
           bucketNames: Array.from(selectedBucketNames),
           s3Files,
         }),
       });
       setMessage({
         type: 'success',
-        text: `Restored ${res.restoredEnvCount || 0} env var(s), ${res.restoredDbCount || 0} database(s), and ${res.restoredS3Count || 0} S3 file(s).`,
+        text: `Restored ${res.restoredEnvCount || 0} env var(s), ${res.restoredDbCount || 0} database(s), ${res.restoredEdgeFnCount || 0} edge function(s), and ${res.restoredS3Count || 0} S3 file(s).`,
       });
       setRestoreModalSnap(null);
     } catch (err: any) {
@@ -817,7 +821,7 @@ export default function BackupsTab() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* Projects */}
                   <div className="border border-[#E2E5E9] rounded-md p-3 space-y-2 bg-[#FAFBFB]">
                     <div className="text-xs font-semibold text-[#1D1F20]">Projects &amp; Env Vars ({snapshotManifest.projects.length})</div>
@@ -838,6 +842,34 @@ export default function BackupsTab() {
                             />
                             <span className="truncate">{p.name}</span>
                             <span className="text-[10px] text-[#6B7280] ml-auto">{p.envCount} vars</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Edge Functions */}
+                  <div className="border border-[#E2E5E9] rounded-md p-3 space-y-2 bg-[#FAFBFB]">
+                    <div className="text-xs font-semibold text-[#1D1F20]">
+                      Edge Functions ({(snapshotManifest.edgeFunctions || []).length})
+                    </div>
+                    {(snapshotManifest.edgeFunctions || []).length === 0 ? (
+                      <div className="text-[11px] text-[#6B7280]">No edge functions in snapshot.</div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                        {(snapshotManifest.edgeFunctions || []).map((fn) => (
+                          <label key={fn.id} className="flex items-center gap-2 text-xs text-[#1D1F20] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={selectedEdgeFunctionIds.has(fn.id)}
+                              onChange={(e) => {
+                                const next = new Set(selectedEdgeFunctionIds);
+                                e.target.checked ? next.add(fn.id) : next.delete(fn.id);
+                                setSelectedEdgeFunctionIds(next);
+                              }}
+                            />
+                            <span className="truncate">{fn.name}</span>
+                            <span className="text-[10px] text-[#6B7280] ml-auto">{fn.codeLength} chars</span>
                           </label>
                         ))}
                       </div>
