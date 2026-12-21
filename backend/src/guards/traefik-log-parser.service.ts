@@ -200,16 +200,27 @@ export class TraefikLogParserService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async processLogEntry(logEntry: any) {
-    // Expected JSON fields from Traefik:
-    // ClientHost, RequestHost, RequestMethod, RequestPath, DownstreamStatus, Duration, request_User-Agent, StartUTC, time
-    let ip = logEntry.ClientHost || '0.0.0.0';
+  private extractRealClientIp(logEntry: any): string {
+    const cfIp = String(logEntry['request_CF-Connecting-IP'] || '').trim();
+    const xffRaw = String(logEntry['request_X-Forwarded-For'] || '').trim();
+    const xffFirst = xffRaw ? xffRaw.split(',')[0].trim() : '';
+    const realIp = String(logEntry['request_X-Real-IP'] || '').trim();
+    let ip = cfIp || xffFirst || realIp || String(logEntry.ClientHost || '0.0.0.0').trim();
+
+    // Strip :port from IPv4 addresses without corrupting IPv6
     if (ip.includes(':')) {
       const parts = ip.split(':');
       if (parts.length === 2) {
         ip = parts[0];
       }
     }
+    return ip || '0.0.0.0';
+  }
+
+  private async processLogEntry(logEntry: any) {
+    // Expected JSON fields from Traefik:
+    // request_CF-Connecting-IP, request_X-Forwarded-For, request_X-Real-IP, ClientHost, RequestHost, RequestMethod, RequestPath, DownstreamStatus, Duration, request_User-Agent, StartUTC, time
+    const ip = this.extractRealClientIp(logEntry);
     
     let host = (logEntry.RequestHost || '').toLowerCase().trim();
     if (host.includes(':')) {

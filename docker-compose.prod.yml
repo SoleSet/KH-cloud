@@ -17,6 +17,11 @@ services:
       - "--accesslog=true"
       - "--accesslog.filepath=/var/log/kh-cloud/traefik-access.log"
       - "--accesslog.format=json"
+      - "--accesslog.fields.headers.defaultmode=drop"
+      - "--accesslog.fields.headers.names.User-Agent=keep"
+      - "--accesslog.fields.headers.names.CF-Connecting-IP=keep"
+      - "--accesslog.fields.headers.names.X-Forwarded-For=keep"
+      - "--accesslog.fields.headers.names.X-Real-IP=keep"
     environment:
       - DOCKER_API_VERSION=1.40
     ports:
